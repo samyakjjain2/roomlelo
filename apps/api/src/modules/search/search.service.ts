@@ -36,6 +36,19 @@ export interface SearchFilterInput {
   limit?: number;
 }
 
+function hubName(locality: string): string {
+  const lower = locality.toLowerCase();
+  if (lower.includes('palasia')) return 'Palasia';
+  return locality.trim();
+}
+
+function toLocalitySlug(name: string): string {
+  return hubName(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
 }
@@ -230,7 +243,7 @@ export class SearchService {
         .slice(0, 4)
         .map((loc) => ({
           name: loc.name,
-          slug: loc.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          slug: toLocalitySlug(loc.name),
           count: loc.count,
           medianRentPaise: loc.medianRentPaise,
         }));
@@ -320,7 +333,7 @@ export class SearchService {
     const groups = new Map<string, ListingSummary[]>();
 
     for (const item of items) {
-      const hub = item.locality.split(' ').slice(0, 2).join(' ');
+      const hub = hubName(item.locality);
       const arr = groups.get(hub) ?? [];
       arr.push(item);
       groups.set(hub, arr);

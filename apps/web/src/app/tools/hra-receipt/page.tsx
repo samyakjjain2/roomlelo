@@ -33,6 +33,7 @@ export default function HraReceiptGeneratorPage() {
   const safeRent = Number.isFinite(monthlyRent) && monthlyRent > 0 ? monthlyRent : 0;
   const annualRent = safeRent * 12;
   const panRequired = annualRent > 100000;
+  const validPan = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(landlordPan.trim());
   const stampRequired = paymentMode === 'Cash' && safeRent > 5000;
 
   const receipts = useMemo(
@@ -102,7 +103,17 @@ export default function HraReceiptGeneratorPage() {
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700"># of Months</label>
-                  <input type="number" min={1} max={12} value={monthsCount} onChange={(e) => setMonthsCount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={monthsCount || ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? 0 : Number(e.target.value);
+                      setMonthsCount(Number.isFinite(v) ? Math.min(12, Math.max(0, Math.round(v))) : 0);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums"
+                  />
                 </div>
               </div>
               <div>
@@ -126,12 +137,14 @@ export default function HraReceiptGeneratorPage() {
               </div>
             </div>
 
-            {panRequired && !landlordPan && (
+            {panRequired && !validPan && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <span>
                   Annual rent is <strong>{formatInrFromPaise(annualRent * 100)}</strong> (&gt; ₹1,00,000/yr).
-                  Income Tax rules mandate adding Landlord PAN for HRA claim.
+                  {landlordPan.trim()
+                    ? ' Enter a valid 10-character Landlord PAN (e.g. ABCDE1234F).'
+                    : ' Income Tax rules mandate adding Landlord PAN for HRA claim.'}
                 </span>
               </div>
             )}

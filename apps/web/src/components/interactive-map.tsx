@@ -153,8 +153,8 @@ export function InteractiveMap({
     const dy = e.clientY - dragRef.current.startY;
     const baseX = lngToX(dragRef.current.baseLng, zoom);
     const baseY = latToY(dragRef.current.baseLat, zoom);
-    const nextLng = xToLng(baseX - dx, zoom);
-    const nextLat = yToLat(baseY - dy, zoom);
+    const nextLng = Math.min(180, Math.max(-180, xToLng(baseX - dx, zoom)));
+    const nextLat = Math.min(85, Math.max(-85, yToLat(baseY - dy, zoom)));
     emitViewport(nextLat, nextLng, zoom);
   }
 
@@ -163,11 +163,18 @@ export function InteractiveMap({
     setDragging(false);
   }
 
-  function handleWheel(e: React.WheelEvent<HTMLDivElement>) {
-    e.preventDefault();
-    const nextZoom = e.deltaY < 0 ? Math.min(16, zoom + 1) : Math.max(11, zoom - 1);
-    if (nextZoom !== zoom) emitViewport(centerLat, centerLng, nextZoom);
-  }
+  // Native non-passive wheel listener so zooming the map never scrolls the outer page
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const nextZoom = e.deltaY < 0 ? Math.min(16, zoom + 1) : Math.max(11, zoom - 1);
+      if (nextZoom !== zoom) emitViewport(centerLat, centerLng, nextZoom);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [centerLat, centerLng, emitViewport, zoom]);
 
   // Stylized Indore Ring Road polyline
   const ringRoadPath = useMemo(() => {
@@ -197,8 +204,8 @@ export function InteractiveMap({
     return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
   }, [project]);
 
-  // Live Web-Mercator raster tile grid covering current viewport
-  const [tilesFailed, setTilesFailed] = useState(false);
+  // Live Web-Mercator raster tile grid covering current viewport (per-tile failure tracking)
+  const [failedTileKeys, setFailedTileKeys] = useState<Set<string>>(() => new Set());
   const visibleTiles = useMemo(() => {
     const z = Math.round(zoom);
     const maxTile = 2 ** z;
@@ -228,39 +235,51 @@ export function InteractiveMap({
     return tiles;
   }, [centerLat, centerLng, size.height, size.width, zoom]);
 
+  const allTilesFailed =
+    visibleTiles.length > 0 && visibleTiles.every((t) => failedTileKeys.has(t.key));
+
   return (
     <div
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onWheel={handleWheel}
+      onPointerCancel={handlePointerUp}
       className={`relative h-full w-full select-none overflow-hidden bg-[#eef3f1] ${
         dragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
-      {/* Live raster street tiles (Carto Positron / Ola Maps override), falling back gracefully offline */}
-      {!tilesFailed && (
+      {/* Live raster street tiles (Carto Positron / Ola Maps override), falling back gracefully only if all tiles fail */}
+      {!allTilesFailed && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-90">
-          {visibleTiles.map((tile) => (
-            <img
-              key={tile.key}
-              src={tile.url}
-              alt=""
-              width={TILE_SIZE}
-              height={TILE_SIZE}
-              draggable={false}
-              onError={() => setTilesFailed(true)}
-              style={{ left: tile.left, top: tile.top }}
-              className="absolute h-[256px] w-[256px] max-w-none"
-            />
-          ))}
+          {visibleTiles.map((tile) =>
+            failedTileKeys.has(tile.key) ? null : (
+              <img
+                key={tile.key}
+                src={tile.url}
+                alt=""
+                width={TILE_SIZE}
+                height={TILE_SIZE}
+                draggable={false}
+                onError={() =>
+                  setFailedTileKeys((prev) => {
+                    if (prev.has(tile.key)) return prev;
+                    const next = new Set(prev);
+                    next.add(tile.key);
+                    return next;
+                  })
+                }
+                style={{ left: tile.left, top: tile.top }}
+                className="absolute h-[256px] w-[256px] max-w-none"
+              />
+            ),
+          )}
         </div>
       )}
 
       {/* Offline vector map fallback + subtle Indore Metro corridor overlay */}
       <svg className="pointer-events-none absolute inset-0 h-full w-full">
-        {tilesFailed && (
+        {allTilesFailed && (
           <>
             <defs>
               <pattern id="rr-grid" width="48" height="48" patternUnits="userSpaceOnUse">
@@ -295,7 +314,7 @@ export function InteractiveMap({
 
         <path d={metroLinePath} fill="none" stroke="#a855f7" strokeWidth="2.5" strokeDasharray="6 6" opacity="0.55" />
 
-        {tilesFailed &&
+        {allTilesFailed &&
           LANDMARK_LABELS.map((l) => {
             const p = project(l.lat, l.lng);
             return (
@@ -424,7 +443,7 @@ export function InteractiveMap({
           <span className="h-2 w-4 rounded-full bg-purple-500/60" />
           Metro Line
         </span>
-        {!tilesFailed && (
+        {!allTilesFailed && (
           <span className="text-[9px] text-slate-400">© OpenStreetMap · © CARTO</span>
         )}
       </div>

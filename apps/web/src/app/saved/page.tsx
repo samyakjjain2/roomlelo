@@ -63,6 +63,9 @@ function SavedContent() {
       setSavedItems((prev) => prev.filter((x) => x.id !== listingId));
       setCompareIds((prev) => prev.filter((x) => x !== listingId));
       setToast('Removed from shortlist.');
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setToast(b.message ?? 'Could not remove from shortlist.');
     }
   }
 
@@ -107,6 +110,9 @@ function SavedContent() {
       setLabel('');
       setLabelDirty(false);
       setToast(`Alert "${created.label}" activated!`);
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setToast(b.message ?? 'Could not create alert.');
     }
   }
 
@@ -114,6 +120,9 @@ function SavedContent() {
     const res = await apiFetch(`/api/v1/alerts/${id}`, { method: 'DELETE' });
     if (res.ok) {
       setAlerts((prev) => prev.filter((a) => a.id !== id));
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setToast(b.message ?? 'Could not delete alert.');
     }
   }
 

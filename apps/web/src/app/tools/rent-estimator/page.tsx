@@ -59,8 +59,9 @@ export default function FairRentEstimatorPage() {
         : bhkMatches.filter((x) => x.locality.toLowerCase().includes(locality.toLowerCase()));
 
     const pool = localMatches.length > 0 ? localMatches : bhkMatches;
+    if (pool.length === 0) return null;
     const rents = pool.map((x) => x.rentMonthlyPaise / 100).sort((a, b) => a - b);
-    const baseMedian = rents[Math.floor(rents.length / 2)] ?? 20000;
+    const baseMedian = rents[Math.floor(rents.length / 2)]!;
 
     // Furnishing adjustment factor
     const furnFactor = furnishing === 'fully_furnished' ? 1.12 : furnishing === 'unfurnished' ? 0.88 : 1;
