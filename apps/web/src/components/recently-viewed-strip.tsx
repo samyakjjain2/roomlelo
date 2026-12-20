@@ -43,7 +43,7 @@ export function RecentlyViewedStrip() {
         {items.map((item) => (
           <Link
             key={item.id}
-            href={`/listings/${item.slug}`}
+            href={`/listings/${encodeURIComponent(item.slug)}`}
             className="w-56 shrink-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-teal-400 hover:shadow-sm"
           >
             <div className="text-[10px] font-semibold uppercase text-teal-700">

@@ -98,7 +98,12 @@ export default function AccountPage() {
         await loadConsents();
         const label = CONSENT_LABELS[purpose] ?? purpose;
         setStatusMsg(`${label} updated to ${granted ? 'Active' : 'Revoked'}.`);
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setStatusMsg(b.message ?? 'Could not update privacy preference right now.');
       }
+    } catch {
+      setStatusMsg('Network error updating privacy preference.');
     } finally {
       setBusy(false);
     }

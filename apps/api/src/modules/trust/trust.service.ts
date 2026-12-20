@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -265,6 +266,12 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   ): Promise<ReportFlag> {
     const report = this.reports.get(reportId);
     if (!report) throw new NotFoundException({ code: 'REPORT_NOT_FOUND', message: 'Report not found' });
+    if (report.status !== 'open') {
+      throw new ConflictException({
+        code: 'REPORT_ALREADY_RESOLVED',
+        message: `Report is already "${report.status}".`,
+      });
+    }
 
     const nextStatus: ReportFlag['status'] = resolution === 'valid_pause' ? 'resolved_valid' : 'dismissed';
     const resolvedAt = new Date().toISOString();

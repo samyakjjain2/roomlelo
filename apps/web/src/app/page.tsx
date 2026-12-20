@@ -115,7 +115,9 @@ export default function HomePage() {
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=6`);
+        const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=6`, {
+          signal: AbortSignal.timeout(6000),
+        });
         if (res.ok) setFeatured((await res.json()) as SearchListingsResponse);
       } catch {
         // Keep hero fully usable when API is cold
@@ -576,9 +578,9 @@ export default function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/captain">
+              <Link href="/landlord">
                 <Button size="lg" variant="ghost" className="text-white hover:bg-white/10 hover:text-white">
-                  Captain Portal
+                  Owner Dashboard
                 </Button>
               </Link>
             </div>

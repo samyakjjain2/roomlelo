@@ -48,3 +48,7 @@ services:
         sync: false
       - key: MSG91_OTP_TEMPLATE_ID
         sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: EXOTEL_WEBHOOK_SECRET
+        sync: false

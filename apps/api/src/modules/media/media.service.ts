@@ -388,12 +388,19 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       const id = assetIds[i];
       if (!id) continue;
       const asset = this.assets.get(id);
-      if (asset && asset.ownerId === ownerId) {
+      if (
+        asset &&
+        asset.ownerId === ownerId &&
+        (asset.listingId === null || asset.listingId === listingId)
+      ) {
         if (this.db.isConnected) {
-          await this.db.query(
-            `UPDATE media_assets SET listing_id = $2, sort_order = $3 WHERE id = $1 AND uploader_id = $4`,
+          const upd = await this.db.query(
+            `UPDATE media_assets
+             SET listing_id = $2, sort_order = $3
+             WHERE id = $1 AND uploader_id = $4 AND (listing_id IS NULL OR listing_id = $2)`,
             [id, listingId, i, ownerId],
           );
+          if (!upd.rowCount) continue;
         }
         asset.listingId = listingId;
         asset.sortOrder = i;

@@ -52,7 +52,6 @@ export function trackEvent(
     keepalive: true,
     body: JSON.stringify({
       eventName,
-      userId: meta?.userId ?? undefined,
       sessionId,
       listingId: meta?.listingId ?? undefined,
       locality: meta?.locality ?? undefined,

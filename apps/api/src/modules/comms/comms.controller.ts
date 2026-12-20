@@ -132,13 +132,28 @@ export class CommsController {
     return this.service.initiateMaskedCall(user.sub, parsed.data.listingId);
   }
 
+  @Post('calls/:id/end')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'End an active masked call as caller or callee' })
+  endCall(
+    @Param('id') id: string,
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() body?: { durationSec?: number },
+  ) {
+    const rawDuration = Number(body?.durationSec ?? 0);
+    const durationSec = Number.isFinite(rawDuration) ? Math.max(0, Math.round(rawDuration)) : 0;
+    return this.service.endCallByParticipant(id, user.sub, isAdmin(user), durationSec);
+  }
+
   @Post('calls/:id/webhook-complete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Exotel call completion callback with duration & status (requires token in production)' })
   callWebhook(
     @Param('id') id: string,
     @Headers('x-exotel-token') exotelToken: string | undefined,
-    @Body() body: { durationSec?: number; status?: 'completed' | 'no_answer' | 'busy' | 'failed' },
+    @Body() body?: { durationSec?: number; status?: 'completed' | 'no_answer' | 'busy' | 'failed' },
   ) {
     const expected = this.config.get<string>('EXOTEL_WEBHOOK_SECRET')?.trim();
     if (expected) {
@@ -154,11 +169,22 @@ export class CommsController {
         message: 'EXOTEL_WEBHOOK_SECRET must be configured in production.',
       });
     }
-    return this.service.completeCallWebhook(
-      id,
-      Number(body.durationSec ?? 64),
-      body.status ?? 'completed',
-    );
+    const allowedStatuses = new Set(['completed', 'no_answer', 'busy', 'failed']);
+    const status = body?.status ?? 'completed';
+    if (!allowedStatuses.has(status)) {
+      throw new BadRequestException({
+        code: 'INVALID_CALL_STATUS',
+        message: 'status must be one of: completed, no_answer, busy, failed',
+      });
+    }
+    const rawDuration = Number(body?.durationSec ?? 0);
+    if (!Number.isFinite(rawDuration) || rawDuration < 0) {
+      throw new BadRequestException({
+        code: 'INVALID_DURATION',
+        message: 'durationSec must be a non-negative number.',
+      });
+    }
+    return this.service.completeCallWebhook(id, rawDuration, status);
   }
 
   @Get('calls/logs')

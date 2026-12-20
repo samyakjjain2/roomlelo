@@ -164,8 +164,9 @@ function ExploreContent() {
     ],
   );
 
-  // Fetch Listings & Map Clusters (debounced slightly for silky dragging)
+  // Fetch Listings & Map Clusters (debounced + AbortController prevents stale responses)
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       void (async () => {
         setLoading(true);
@@ -173,30 +174,46 @@ function ExploreContent() {
           const listQs = buildQueryString(searchByMap);
           const mapQs = `${buildQueryString(false)}&zoom=${viewport.zoom}`;
           const [listRes, mapRes] = await Promise.all([
-            fetch(`${API_BASE}/api/v1/search/listings?${listQs}`),
-            fetch(`${API_BASE}/api/v1/search/map-clusters?${mapQs}`),
+            fetch(`${API_BASE}/api/v1/search/listings?${listQs}`, { signal: controller.signal }),
+            fetch(`${API_BASE}/api/v1/search/map-clusters?${mapQs}`, { signal: controller.signal }),
           ]);
           if (listRes.ok) setSearchData((await listRes.json()) as SearchListingsResponse);
           if (mapRes.ok) setMapData((await mapRes.json()) as MapClustersResponse);
+        } catch (err) {
+          if ((err as { name?: string })?.name !== 'AbortError') {
+            // Keep last valid results on transient network errors
+          }
         } finally {
-          setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         }
       })();
     }, 100);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [buildQueryString, searchByMap, viewport.zoom]);
 
   // Locality autocomplete
   useEffect(() => {
+    const controller = new AbortController();
     const t = setTimeout(() => {
       void (async () => {
-        const res = await fetch(
-          `${API_BASE}/api/v1/search/localities?q=${encodeURIComponent(query)}`,
-        );
-        if (res.ok) setSuggestions((await res.json()) as LocalitySuggestion[]);
+        try {
+          const res = await fetch(
+            `${API_BASE}/api/v1/search/localities?q=${encodeURIComponent(query)}`,
+            { signal: controller.signal },
+          );
+          if (res.ok) setSuggestions((await res.json()) as LocalitySuggestion[]);
+        } catch {
+          // Ignore aborted / offline autocomplete requests
+        }
       })();
     }, 120);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
   }, [query]);
 
   const handleSelectPin = useCallback(

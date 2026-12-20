@@ -17,10 +17,11 @@ export function recordRecentlyViewed(item: Omit<RecentlyViewedItem, 'viewedAt'>)
   if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(KEY);
-    const list = raw ? (JSON.parse(raw) as RecentlyViewedItem[]) : [];
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    const list = Array.isArray(parsed) ? (parsed as RecentlyViewedItem[]) : [];
     const next = [
       { ...item, viewedAt: Date.now() },
-      ...list.filter((x) => x.id !== item.id),
+      ...list.filter((x) => x && x.id !== item.id),
     ].slice(0, MAX_ITEMS);
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
@@ -32,7 +33,8 @@ export function getRecentlyViewed(): RecentlyViewedItem[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as RecentlyViewedItem[]) : [];
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? (parsed as RecentlyViewedItem[]) : [];
   } catch {
     return [];
   }

@@ -126,8 +126,14 @@ export class AuthService {
     }
 
     if (hasMsg91) {
-      await this.dispatchMsg91Otp(phoneE164, otp);
-      this.logger.log(`OTP dispatched via MSG91 to ${phoneE164.slice(0, 5)}*****`);
+      try {
+        await this.dispatchMsg91Otp(phoneE164, otp);
+        this.logger.log(`OTP dispatched via MSG91 to ${phoneE164.slice(0, 5)}*****`);
+      } catch (err) {
+        // Do not burn user's OTP rate-limit quota on upstream carrier delivery failures
+        await this.store.deleteOtpChallenge(phoneE164).catch(() => undefined);
+        throw err;
+      }
     } else {
       this.logger.log(`[DEV/BETA OTP] ${phoneE164} -> ${otp}`);
     }

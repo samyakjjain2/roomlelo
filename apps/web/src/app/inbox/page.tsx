@@ -40,6 +40,7 @@ function InboxContent() {
 
   const [callLogs, setCallLogs] = useState<MaskedCallLog[]>([]);
   const [activeCall, setActiveCall] = useState<MaskedCallLog | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const loadThreads = useCallback(async () => {
@@ -121,8 +122,14 @@ function InboxContent() {
           prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
         );
         if (!customText) setDraft('');
+        setToast(null);
         void loadThreads();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not send message.');
       }
+    } catch {
+      setToast('Network error sending message.');
     } finally {
       setSending(false);
     }
@@ -130,6 +137,7 @@ function InboxContent() {
 
   async function handleSafeCall() {
     if (!activeThread) return;
+    setToast(null);
     const res = await apiFetch('/api/v1/calls/masked-bridge', {
       method: 'POST',
       body: JSON.stringify({ listingId: activeThread.listingId, threadId: activeThread.id }),
@@ -138,18 +146,24 @@ function InboxContent() {
       const call = (await res.json()) as MaskedCallLog;
       setActiveCall(call);
       setCallLogs((prev) => [call, ...prev]);
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setToast(b.message ?? 'Could not initiate masked call.');
     }
   }
 
   async function handleHangUp() {
     if (!activeCall) return;
-    const res = await apiFetch(`/api/v1/calls/${activeCall.id}/webhook-complete`, {
+    const res = await apiFetch(`/api/v1/calls/${activeCall.id}/end`, {
       method: 'POST',
-      body: JSON.stringify({ durationSec: 48, status: 'completed' }),
+      body: JSON.stringify({ durationSec: 48 }),
     });
+    setActiveCall(null);
     if (res.ok) {
-      setActiveCall(null);
       await loadThreads();
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setToast(b.message ?? 'Call closed locally.');
     }
   }
 
@@ -181,6 +195,12 @@ function InboxContent() {
           </Link>
         </div>
       </header>
+
+      {toast && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900">
+          {toast}
+        </div>
+      )}
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 overflow-hidden border-x border-slate-200 bg-white lg:grid-cols-[320px_1fr]">
         {/* Left Sidebar */}

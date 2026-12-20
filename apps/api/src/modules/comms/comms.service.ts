@@ -395,7 +395,7 @@ export class CommsService implements OnModuleInit {
   ): Promise<MaskedCallLog> {
     const found = this.callLogs.find((c) => c.id === callId);
     if (!found) throw new NotFoundException({ code: 'CALL_NOT_FOUND', message: 'Call log not found' });
-    const rounded = Math.max(0, Math.round(durationSec));
+    const rounded = Number.isFinite(durationSec) ? Math.max(0, Math.round(durationSec)) : 0;
     if (this.db.isConnected) {
       await this.db.query(
         `UPDATE masked_call_logs SET duration_sec = $2, status = $3 WHERE id = $1`,
@@ -405,6 +405,23 @@ export class CommsService implements OnModuleInit {
     found.durationSec = rounded;
     found.status = status;
     return found;
+  }
+
+  async endCallByParticipant(
+    callId: string,
+    actorId: string,
+    isAdmin: boolean,
+    durationSec: number,
+  ): Promise<MaskedCallLog> {
+    const found = this.callLogs.find((c) => c.id === callId);
+    if (!found) throw new NotFoundException({ code: 'CALL_NOT_FOUND', message: 'Call log not found' });
+    if (!isAdmin && found.callerId !== actorId && found.calleeId !== actorId) {
+      throw new ForbiddenException({
+        code: 'CALL_FORBIDDEN',
+        message: 'Only call participants can end this call.',
+      });
+    }
+    return this.completeCallWebhook(callId, durationSec, 'completed');
   }
 
   listCallLogs(userId: string, isAdmin: boolean): MaskedCallLog[] {

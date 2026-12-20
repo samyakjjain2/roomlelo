@@ -22,9 +22,15 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const safeNext = (() => {
+    if (typeof window === 'undefined') return '/account';
+    const raw = new URLSearchParams(window.location.search).get('next') ?? '';
+    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/account';
+  })();
+
   useEffect(() => {
-    if (user) router.replace('/account');
-  }, [router, user]);
+    if (user) router.replace(safeNext);
+  }, [router, safeNext, user]);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -76,7 +82,6 @@ export default function LoginPage() {
           { purpose: 'marketing_comms', policyVersion: 'v1.0', granted: marketingConsent },
         ],
       });
-      router.push('/account');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
     } finally {
