@@ -10,7 +10,7 @@ const BUILD_STAGES = [
   { id: '0', label: 'Repo, Infra & Design System', status: 'done' },
   { id: '1', label: 'Auth (Phone OTP), Roles & Consent', status: 'done' },
   { id: '2', label: 'Landlord Wizard & Media Pipeline', status: 'done' },
-  { id: '3', label: 'Typesense Search & Map Clusters', status: 'done' },
+  { id: '3', label: 'Search Engine & H3 Map Clusters', status: 'done' },
   { id: '4', label: 'Listing Detail & SEO Pages', status: 'done' },
   { id: '5', label: 'Visits & H3 Captain Dispatch', status: 'done' },
   { id: '6', label: 'Masked Chat & Virtual Calls', status: 'done' },
@@ -56,7 +56,7 @@ export default function StatusPage() {
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
               <Home className="h-4 w-4 text-teal-600" />
-              System Status (Dev Console)
+              System Status
             </span>
           </div>
           <Button size="sm" variant="secondary" onClick={() => void probeApi()} disabled={loading}>

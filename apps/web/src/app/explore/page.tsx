@@ -30,6 +30,7 @@ import {
   type MapViewport,
 } from '../../components/interactive-map';
 import { trackEvent } from '../../lib/analytics';
+import { useAuth } from '../../lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -53,14 +54,19 @@ function relativeConfirmed(iso: string | null): string {
 
 function ExploreContent() {
   const sp = useSearchParams();
-  // Search & Filter State (hydrated from homepage search URL params!)
+  const { user, apiFetch } = useAuth();
+  // Search & Filter State (hydrated from homepage search URL params with safe numeric parsing)
   const [query, setQuery] = useState(sp.get('q') ?? '');
   const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [bhk, setBhk] = useState<BhkType | 'all'>((sp.get('bhk') as BhkType) || 'all');
   const [furnishing, setFurnishing] = useState<Furnishing[]>([]);
-  const [maxRent, setMaxRent] = useState<number>(sp.get('maxRent') ? Number(sp.get('maxRent')) : 60000);
+  const [maxRent, setMaxRent] = useState<number>(() => {
+    const raw = sp.get('maxRent');
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.min(60000, Math.round(parsed)) : 60000;
+  });
   const [tenantPref, setTenantPref] = useState<string>('any');
   const [bathroomType, setBathroomType] = useState<string>('');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -97,6 +103,20 @@ function ExploreContent() {
   useEffect(() => {
     trackEvent('map_view', { locality: sp.get('q') ?? 'Indore' });
   }, [sp]);
+
+  useEffect(() => {
+    if (!user) {
+      setSavedIds([]);
+      return;
+    }
+    void (async () => {
+      const res = await apiFetch('/api/v1/saved/ids');
+      if (res.ok) {
+        const body = (await res.json()) as { ids: string[] };
+        setSavedIds(body.ids);
+      }
+    })();
+  }, [apiFetch, user]);
 
   const buildQueryString = useCallback(
     (includeBbox: boolean) => {
@@ -222,9 +242,25 @@ function ExploreContent() {
     setSort('recommended');
   }
 
-  function toggleLocalHeart(e: React.MouseEvent, id: string) {
+  async function toggleLocalHeart(e: React.MouseEvent, id: string) {
     e.stopPropagation();
-    setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    const prev = savedIds;
+    setSavedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    if (!user) return;
+    try {
+      const res = await apiFetch(`/api/v1/saved/${id}/toggle`, { method: 'POST' });
+      if (res.ok) {
+        const body = (await res.json()) as { saved: boolean };
+        setSavedIds((cur) =>
+          body.saved ? Array.from(new Set([...cur, id])) : cur.filter((x) => x !== id),
+        );
+        if (body.saved) trackEvent('shortlist_toggle', { userId: user.id, listingId: id });
+      } else {
+        setSavedIds(prev);
+      }
+    } catch {
+      setSavedIds(prev);
+    }
   }
 
   return (
@@ -238,6 +274,9 @@ function ExploreContent() {
             </div>
             <span className="hidden font-display text-base font-extrabold tracking-[-0.025em] text-slate-950 sm:inline">
               RoomLelo
+            </span>
+            <span className="hidden rounded-full border border-[#0b6e63]/20 bg-[#e6f4f1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#08564d] md:inline">
+              Indore
             </span>
           </Link>
 
@@ -374,7 +413,7 @@ function ExploreContent() {
             <Card className="p-8 text-center">
               <p className="text-sm font-semibold text-slate-800">No listings in Indore match yet</p>
               <p className="mt-1 text-xs text-slate-500">
-                Demo data has been cleared. Adjust filters or list the first verified room or flat in Indore!
+                No verified homes match these filters right now. Adjust your budget or list the first room or flat in this area.
               </p>
               <div className="mt-4 flex justify-center gap-2">
                 <Button size="sm" variant="secondary" onClick={resetAllFilters}>

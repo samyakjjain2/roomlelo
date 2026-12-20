@@ -7,9 +7,9 @@ import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, Button, Card } from '@roomrenter/ui';
 
 function monthList(startMonth: string, count: number): string[] {
-  const [yStr, mStr] = startMonth.split('-');
-  const y = Number(yStr || 2026);
-  const m = Number(mStr || 4) - 1;
+  const match = /^(\d{4})-(\d{2})$/.exec(startMonth ?? '');
+  const y = match ? Number(match[1]) : 2026;
+  const m = match ? Number(match[2]) - 1 : 3;
   const out: string[] = [];
   for (let i = 0; i < count; i++) {
     const dt = new Date(y, m + i, 1);
@@ -30,12 +30,13 @@ export default function HraReceiptGeneratorPage() {
   const [landlordPan, setLandlordPan] = useState('');
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'NEFT / Bank Transfer' | 'Cash'>('UPI');
 
-  const annualRent = monthlyRent * 12;
+  const safeRent = Number.isFinite(monthlyRent) && monthlyRent > 0 ? monthlyRent : 0;
+  const annualRent = safeRent * 12;
   const panRequired = annualRent > 100000;
-  const stampRequired = paymentMode === 'Cash' && monthlyRent > 5000;
+  const stampRequired = paymentMode === 'Cash' && safeRent > 5000;
 
   const receipts = useMemo(
-    () => monthList(startMonth, Math.min(12, Math.max(1, monthsCount))),
+    () => monthList(startMonth, Math.min(12, Math.max(1, Number.isFinite(monthsCount) ? monthsCount : 1))),
     [monthsCount, startMonth],
   );
 
@@ -83,7 +84,7 @@ export default function HraReceiptGeneratorPage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">Monthly Rent (₹)</label>
-                  <input type="number" min={1000} value={monthlyRent} onChange={(e) => setMonthlyRent(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                  <input type="number" min={1000} value={monthlyRent || ''} onChange={(e) => setMonthlyRent(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">Payment Mode</label>

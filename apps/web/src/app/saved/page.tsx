@@ -30,11 +30,9 @@ function SavedContent() {
 
   // Alert creation form (pre-filled when coming from SEO/Listing pages!)
   const [label, setLabel] = useState(
-    searchParams.get('label') ??
-      (searchParams.get('alertLocality')
-        ? `New homes in ${searchParams.get('alertLocality')}`
-        : ''),
+    searchParams.get('label') ?? '',
   );
+  const [labelDirty, setLabelDirty] = useState(Boolean(searchParams.get('label')));
   const [locality, setLocality] = useState(searchParams.get('alertLocality') ?? 'Vijay Nagar');
   const [maxRent, setMaxRent] = useState(25000);
   const [selectedBhk, setSelectedBhk] = useState<BhkType[]>(['1bhk', 'private_room']);
@@ -89,7 +87,9 @@ function SavedContent() {
 
   async function handleCreateAlert(e: React.FormEvent) {
     e.preventDefault();
-    const effectiveLabel = label.trim() || `${selectedBhk.join('/').toUpperCase()} in ${locality}`;
+    const effectiveLabel =
+      (labelDirty ? label.trim() : '') ||
+      `New ${selectedBhk.map((b) => (b === 'private_room' ? 'Room' : b.toUpperCase())).join('/')} in ${locality}`;
     const res = await apiFetch('/api/v1/alerts', {
       method: 'POST',
       body: JSON.stringify({
@@ -105,6 +105,7 @@ function SavedContent() {
       const created = (await res.json()) as SearchAlert;
       setAlerts((prev) => [created, ...prev]);
       setLabel('');
+      setLabelDirty(false);
       setToast(`Alert "${created.label}" activated!`);
     }
   }
@@ -331,8 +332,11 @@ function SavedContent() {
                   <label className="mb-1 block font-semibold text-slate-700">Alert Name</label>
                   <input
                     value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                    placeholder="e.g. 1BHK near Vijay Nagar"
+                    onChange={(e) => {
+                      setLabel(e.target.value);
+                      setLabelDirty(e.target.value.trim().length > 0);
+                    }}
+                    placeholder={`e.g. New homes in ${locality}`}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
                   />
                 </div>

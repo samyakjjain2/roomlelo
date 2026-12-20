@@ -418,8 +418,8 @@ export default function LiveVisitTrackerPage({
             {visit.status === 'completed' && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
                 <strong>Visit Completed!</strong> Accuracy rated {visit.accuracyRating}/5. Check-in
-                verified at {visit.checkinDistanceMeters}m from property door. Next up (Stage 7):
-                Escrow token booking!
+                verified at {visit.checkinDistanceMeters}m from property door. Ready to move in?
+                Proceed to Escrow Vault to reserve safely.
               </div>
             )}
           </Card>

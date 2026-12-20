@@ -159,7 +159,7 @@ export default function OfferVaultDetailPage({
                     )
                   }
                 >
-                  Pay {formatInrFromPaise(offer.tokenPaise)} (HMAC-Signed Webhook Demo)
+                  Pay {formatInrFromPaise(offer.tokenPaise)} into Protected Escrow
                 </Button>
               ) : (
                 <p className="text-[11px] text-slate-500">

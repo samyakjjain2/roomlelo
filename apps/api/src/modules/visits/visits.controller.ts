@@ -107,8 +107,9 @@ export class VisitsController {
     @Body() body: unknown,
   ) {
     const dto = parseOrThrow(OwnerConfirmVisitRequestSchema, body);
-    const devMode = process.env.NODE_ENV !== 'production';
-    return this.service.ownerRespond(id, user.sub, dto.action, isAdmin(user) || devMode);
+    const allowDevOverride =
+      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV !== 'production';
+    return this.service.ownerRespond(id, user.sub, dto.action, isAdmin(user) || allowDevOverride);
   }
 
   @Post(':id/start-route')
@@ -194,7 +195,8 @@ export class CaptainsController {
     @Body() body: unknown,
   ) {
     const dto = parseOrThrow(DispatchRespondRequestSchema, body);
-    const devMode = process.env.NODE_ENV !== 'production';
-    return this.service.respondDispatch(id, user.sub, dto.accept, devMode);
+    const allowDevOverride =
+      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV !== 'production';
+    return this.service.respondDispatch(id, user.sub, dto.accept, allowDevOverride);
   }
 }

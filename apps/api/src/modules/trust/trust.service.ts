@@ -406,10 +406,10 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   private buildHeatmap(allListings: ListingSummary[]): GeoHeatmapCell[] {
     const map = new Map<string, ListingSummary[]>();
     for (const item of allListings) {
-      const tokens = item.locality.split(' ');
-      const hub = tokens[0] === 'HSR' || tokens[0] === 'BTM' || tokens[0] === 'JP'
-        ? tokens.slice(0, 2).join(' ')
-        : (tokens[0] ?? item.locality);
+      const lower = item.locality.toLowerCase();
+      const hub = lower.includes('palasia')
+        ? 'Palasia'
+        : item.locality.trim() || 'Indore';
       const arr = map.get(hub) ?? [];
       arr.push(item);
       map.set(hub, arr);

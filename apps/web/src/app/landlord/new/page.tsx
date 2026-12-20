@@ -493,15 +493,15 @@ export default function NewListingWizardPage() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">Monthly Rent (₹)</label>
-                    <input type="number" value={rentRupees} onChange={(e) => setRentRupees(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                    <input type="number" min={0} value={rentRupees || ''} onChange={(e) => setRentRupees(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">Maintenance (₹)</label>
-                    <input type="number" value={maintRupees} onChange={(e) => setMaintRupees(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                    <input type="number" min={0} value={maintRupees || ''} onChange={(e) => setMaintRupees(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">Deposit (₹)</label>
-                    <input type="number" value={depositRupees} onChange={(e) => setDepositRupees(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                    <input type="number" min={0} value={depositRupees || ''} onChange={(e) => setDepositRupees(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">

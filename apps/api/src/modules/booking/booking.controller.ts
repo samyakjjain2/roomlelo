@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -71,9 +72,11 @@ export class BookingController {
   @ApiOperation({ summary: 'HMAC-SHA256 verified Razorpay/Cashfree payment capture webhook' })
   paymentWebhook(
     @Body() body: unknown,
+    @Req() req: { rawBody?: Buffer },
     @Headers('x-razorpay-signature') sig?: string,
   ) {
-    return this.service.handlePaymentWebhook(JSON.stringify(body), sig ?? '');
+    const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(body);
+    return this.service.handlePaymentWebhook(raw, sig ?? '');
   }
 
   @Post('offers/:id/simulate-payment')

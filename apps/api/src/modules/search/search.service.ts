@@ -54,7 +54,7 @@ function fuzzyTokenMatch(haystack: string, query: string): number {
     if (h.includes(t)) {
       hits += 1;
     } else if (t.length >= 4 && h.includes(t.slice(0, t.length - 1))) {
-      // Lightweight prefix typo tolerance (e.g., "koramngla" -> "koraman")
+      // Lightweight prefix typo tolerance (e.g., "vijayngr" -> "vijay")
       hits += 0.65;
     } else if (t.length >= 4) {
       // Character-bigram overlap check for transposed letters

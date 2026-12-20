@@ -405,11 +405,26 @@ export class BookingService implements OnModuleInit {
       });
     }
 
-    const parsed = JSON.parse(rawPayload) as {
-      offerId: string;
-      pgPaymentId: string;
-      event: 'payment.captured';
+    let parsed: {
+      offerId?: string;
+      pgPaymentId?: string;
+      event?: string;
     };
+    try {
+      parsed = JSON.parse(rawPayload) as typeof parsed;
+    } catch {
+      throw new BadRequestException({
+        code: 'WEBHOOK_INVALID_JSON',
+        message: 'Webhook payload is not valid JSON.',
+      });
+    }
+    if (!parsed.offerId || !parsed.pgPaymentId) {
+      throw new BadRequestException({
+        code: 'WEBHOOK_MISSING_FIELDS',
+        message: 'Webhook payload must include offerId and pgPaymentId.',
+      });
+    }
+    const paymentId = parsed.pgPaymentId;
     const offer = this.getInternal(parsed.offerId);
 
     if (offer.status !== 'accepted_awaiting_token') {
@@ -422,15 +437,15 @@ export class BookingService implements OnModuleInit {
         accountCode: 'pg:razorpay_clearing',
         direction: 'debit' as const,
         amountPaise: offer.tokenPaise,
-        description: `Token captured via PA (${parsed.pgPaymentId})`,
-        pgReferenceId: parsed.pgPaymentId,
+        description: `Token captured via PA (${paymentId})`,
+        pgReferenceId: paymentId,
       },
       {
         accountCode: `escrow:offer:${offer.id}`,
         direction: 'credit' as const,
         amountPaise: offer.tokenPaise,
         description: 'Token held in regulated PA escrow until move-in',
-        pgReferenceId: parsed.pgPaymentId,
+        pgReferenceId: paymentId,
       },
     ];
 
@@ -444,7 +459,7 @@ export class BookingService implements OnModuleInit {
 
         await client.query(
           `UPDATE offers SET pg_payment_id = $2, status = 'token_paid_escrow', hold_expires_at = $3 WHERE id = $1`,
-          [offer.id, parsed.pgPaymentId, holdExpiresAt],
+          [offer.id, paymentId, holdExpiresAt],
         );
         await this.ledger.postJournalAsync(offer.id, `token_capture:${offer.id}`, lines, client);
       });
@@ -452,7 +467,7 @@ export class BookingService implements OnModuleInit {
       this.ledger.postJournal(offer.id, `token_capture:${offer.id}`, lines);
     }
 
-    offer.pgPaymentId = parsed.pgPaymentId;
+    offer.pgPaymentId = paymentId;
     offer.status = 'token_paid_escrow';
     offer.holdExpiresAt = holdExpiresAt;
     offer.updatedAt = new Date().toISOString();

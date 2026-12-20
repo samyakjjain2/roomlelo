@@ -353,7 +353,7 @@ export default function HomePage() {
                   Be the first verified home in Indore
                 </h3>
                 <p className="mx-auto max-w-md text-sm text-slate-600">
-                  Zero demo clutter — we&apos;re onboarding real rooms &amp; flats across Vijay Nagar, Palasia, and Bhawarkua right now.
+                  We&apos;re onboarding verified rooms &amp; flats across Vijay Nagar, Palasia, and Bhawarkua right now.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
