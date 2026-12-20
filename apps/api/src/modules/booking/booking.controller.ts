@@ -108,9 +108,10 @@ export class BookingController {
   signAgreement(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id') id: string,
-    @Body() body: { party?: 'seeker' | 'landlord' },
+    @Body() body?: { party?: 'seeker' | 'landlord' },
   ) {
-    return this.service.signAgreement(id, body.party ?? 'seeker', user.sub, isAdmin(user));
+    const party = body?.party === 'landlord' ? 'landlord' : 'seeker';
+    return this.service.signAgreement(id, party, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/move-in-confirm')

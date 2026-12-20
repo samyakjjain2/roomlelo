@@ -30,9 +30,11 @@ interface RawBodyRequest {
 }
 
 interface HttpResponse {
+  headersSent?: boolean;
   setHeader: (key: string, val: string) => void;
   status: (code: number) => HttpResponse;
   send: (body: unknown) => void;
+  end: () => void;
 }
 
 async function readBinaryBody(req: RawBodyRequest): Promise<Buffer> {
@@ -107,7 +109,11 @@ export class MediaController {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     const stream = fs.createReadStream(filePath);
     stream.on('error', () => {
-      res.status(404).send({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
+      if (!res.headersSent) {
+        res.status(404).send({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
+      } else {
+        res.end();
+      }
     });
     stream.pipe(res);
   }

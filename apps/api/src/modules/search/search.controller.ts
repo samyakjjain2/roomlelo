@@ -9,10 +9,16 @@ function splitList(val?: string): string[] | undefined {
   return list.length > 0 ? list : undefined;
 }
 
+function parseFiniteNum(val?: string): number | undefined {
+  if (val === undefined || val === '') return undefined;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 function parseBbox(val?: string) {
   if (!val) return undefined;
   const parts = val.split(',').map(Number);
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return undefined;
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return undefined;
   return {
     swLng: parts[0]!,
     swLat: parts[1]!,
@@ -26,8 +32,8 @@ function toFilters(query: Record<string, string | undefined>): SearchFilterInput
     q: query.q,
     bhk: splitList(query.bhk),
     furnishing: splitList(query.furnishing),
-    minRentRupees: query.minRent ? Number(query.minRent) : undefined,
-    maxRentRupees: query.maxRent ? Number(query.maxRent) : undefined,
+    minRentRupees: parseFiniteNum(query.minRent),
+    maxRentRupees: parseFiniteNum(query.maxRent),
     tenantPref: query.tenantPref,
     bathroomType: query.bathroomType,
     kitchenType: query.kitchenType,
@@ -38,12 +44,12 @@ function toFilters(query: Record<string, string | undefined>): SearchFilterInput
     hasLift: query.hasLift === 'true',
     isGated: query.isGated === 'true',
     nonVegAllowed: query.nonVegAllowed === 'true',
-    depositCapMonths: query.depositCapMonths ? Number(query.depositCapMonths) : undefined,
-    confirmedWithinHours: query.confirmedWithinHours ? Number(query.confirmedWithinHours) : undefined,
+    depositCapMonths: parseFiniteNum(query.depositCapMonths),
+    confirmedWithinHours: parseFiniteNum(query.confirmedWithinHours),
     bbox: parseBbox(query.bbox),
     sort: (query.sort as SearchSort) || 'recommended',
-    cursor: query.cursor ? Number(query.cursor) : 0,
-    limit: query.limit ? Number(query.limit) : 20,
+    cursor: parseFiniteNum(query.cursor) ?? 0,
+    limit: parseFiniteNum(query.limit) ?? 20,
   };
 }
 
@@ -61,7 +67,7 @@ export class SearchController {
   @Get('map-clusters')
   @ApiOperation({ summary: 'Return Uber H3 clusters (zoom < 13) or individual price pins (zoom >= 13)' })
   mapClusters(@Query() query: Record<string, string | undefined>) {
-    const zoom = query.zoom ? Number(query.zoom) : 12;
+    const zoom = parseFiniteNum(query.zoom) ?? 12;
     return this.searchService.getMapClusters(toFilters(query), zoom);
   }
 

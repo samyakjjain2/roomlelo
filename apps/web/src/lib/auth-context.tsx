@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type {
   AuthSessionResponse,
   AuthUser,
@@ -44,6 +44,7 @@ interface PersistedSession {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<PersistedSession | null>(null);
   const [ready, setReady] = useState(false);
+  const refreshInFlightRef = useRef<Promise<AuthSessionResponse> | null>(null);
 
   const persist = useCallback((next: PersistedSession | null) => {
     setSession(next);
@@ -117,24 +118,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const rotateWithToken = useCallback(
     async (token: string): Promise<AuthSessionResponse> => {
-      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: token }),
-      });
-      if (!res.ok) {
-        persist(null);
-        throw new Error(await parseError(res));
+      // Deduplicate concurrent 401 refreshes so parallel requests never trigger reuse revocation
+      if (refreshInFlightRef.current) {
+        return refreshInFlightRef.current;
       }
-      const data = (await res.json()) as AuthSessionResponse;
-      persist({
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
-        storageMode: data.storageMode,
-        user: data.user,
-      });
-      return data;
+      const pending = (async () => {
+        const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: token }),
+        });
+        if (!res.ok) {
+          persist(null);
+          throw new Error(await parseError(res));
+        }
+        const data = (await res.json()) as AuthSessionResponse;
+        persist({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          storageMode: data.storageMode,
+          user: data.user,
+        });
+        return data;
+      })();
+      refreshInFlightRef.current = pending;
+      try {
+        return await pending;
+      } finally {
+        refreshInFlightRef.current = null;
+      }
     },
     [persist],
   );

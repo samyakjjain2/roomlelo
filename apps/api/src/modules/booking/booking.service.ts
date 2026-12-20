@@ -279,6 +279,18 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     this.lockedListings.add(listing.id);
     try {
       const seeker = await this.authStore.findById(seekerId);
+      if (seekerId === listing.ownerId) {
+        throw new BadRequestException({
+          code: 'CANNOT_BOOK_OWN_LISTING',
+          message: 'Property owners cannot create a booking offer on their own listing.',
+        });
+      }
+      if (listing.status !== 'active_verified' && listing.status !== 'stale_warning') {
+        throw new ConflictException({
+          code: 'LISTING_NOT_BOOKABLE',
+          message: `Listing is currently "${listing.status}" and cannot be reserved.`,
+        });
+      }
       const platformFeePaise = listing.isPrivateRoom
         ? Math.round(listing.rentMonthlyPaise * 0.35)
         : Math.round(listing.rentMonthlyPaise * 0.5);
@@ -304,10 +316,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
             [listing.id],
           );
           const dbStatus = lockRes.rows[0]?.status ?? listing.status;
-          if (dbStatus === 'reserved' || dbStatus === 'occupied' || dbStatus === 'delisted') {
+          if (dbStatus !== 'active_verified' && dbStatus !== 'stale_warning') {
             throw new ConflictException({
               code: 'LISTING_ALREADY_RESERVED',
-              message: `Listing is currently "${dbStatus}" and cannot be double-booked.`,
+              message: `Listing is currently "${dbStatus}" and cannot be booked.`,
             });
           }
 
@@ -357,13 +369,6 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
             ],
           );
         });
-      } else {
-        if (listing.status === 'reserved' || listing.status === 'occupied' || listing.status === 'delisted') {
-          throw new ConflictException({
-            code: 'LISTING_ALREADY_RESERVED',
-            message: `Listing is currently "${listing.status}" and cannot be double-booked.`,
-          });
-        }
       }
 
       await this.inventory.updateStatus(listing.id, 'reserved', listing.ownerId, true);
@@ -461,10 +466,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: 'Webhook payload is not valid JSON.',
       });
     }
-    if (parsed.event && parsed.event !== 'payment.captured') {
+    if (parsed.event !== 'payment.captured') {
       throw new BadRequestException({
         code: 'WEBHOOK_UNSUPPORTED_EVENT',
-        message: `Ignoring unsupported webhook event "${parsed.event}".`,
+        message: `Ignoring unsupported webhook event "${parsed.event ?? 'missing'}".`,
       });
     }
     if (!parsed.offerId || !parsed.pgPaymentId) {
@@ -546,9 +551,15 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: 'Pay escrow token before generating e-Agreement.',
       });
     }
+    if (offer.agreement?.status === 'completed') {
+      throw new ConflictException({
+        code: 'AGREEMENT_ALREADY_SIGNED',
+        message: 'Both parties have already signed this agreement; it cannot be overwritten.',
+      });
+    }
 
     const digest = sha256Hex(`${offer.id}:${offer.agreedRentPaise}:${offer.moveInDate}`);
-    const agreementId = randomUUID();
+    let agreementId = offer.agreement?.id ?? randomUUID();
     const landlord = await this.authStore.findById(offer.landlordId);
     const { provider, providerDocId, estampRef } = await createLeegalityAgreement(
       {
@@ -566,7 +577,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
     if (this.db.isConnected) {
       await this.db.withTransaction(async (client) => {
-        await client.query(
+        const upRes = await client.query<{ id: string }>(
           `INSERT INTO agreements (
             id, offer_id, provider, provider_doc_id, estamp_ref, estamp_state, signed_pdf_sha256,
             seeker_signed, landlord_signed, police_verif_status, status
@@ -576,9 +587,18 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
             provider_doc_id = EXCLUDED.provider_doc_id,
             estamp_ref = EXCLUDED.estamp_ref,
             signed_pdf_sha256 = EXCLUDED.signed_pdf_sha256,
-            status = 'awaiting_signatures'`,
+            status = 'awaiting_signatures'
+          WHERE agreements.status <> 'completed'
+          RETURNING id`,
           [agreementId, offer.id, provider, providerDocId, estampRef, digest],
         );
+        if (!upRes.rows[0]) {
+          throw new ConflictException({
+            code: 'AGREEMENT_ALREADY_SIGNED',
+            message: 'Both parties have already signed this agreement; it cannot be overwritten.',
+          });
+        }
+        agreementId = upRes.rows[0].id;
         await client.query(
           `UPDATE offers SET status = 'kyc_and_esign' WHERE id = $1`,
           [offer.id],
@@ -788,6 +808,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   async refundEscrow(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
     this.assertParty(offer, viewerId, isAdmin);
+    if (offer.status === 'disputed' && !isAdmin) {
+      throw new ForbiddenException({
+        code: 'DISPUTE_ADMIN_REQUIRED',
+        message: 'Disputed escrows must be resolved by Trust & Safety before refund.',
+      });
+    }
     if (offer.status !== 'disputed' && offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
       throw new BadRequestException({ code: 'CANNOT_REFUND', message: `Offer in "${offer.status}" cannot be refunded.` });
     }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -213,6 +214,12 @@ export class CommsService implements OnModuleInit {
 
   async createOrGetThread(seekerId: string, listingId: string): Promise<ChatThreadSummary> {
     const listing = this.inventory.findByIdOrSlug(listingId);
+    if (seekerId === listing.ownerId) {
+      throw new BadRequestException({
+        code: 'CANNOT_CHAT_OWN_LISTING',
+        message: 'You cannot start a chat thread with yourself on your own listing.',
+      });
+    }
     for (const t of this.threads.values()) {
       if (t.listingId === listing.id && t.seekerId === seekerId) {
         return this.toSummary(t);
@@ -332,7 +339,13 @@ export class CommsService implements OnModuleInit {
       const existingThread = Array.from(this.threads.values()).find(
         (t) => t.listingId === listing.id && t.landlordId === callerId,
       );
-      calleeId = existingThread?.seekerId ?? callerId;
+      if (!existingThread) {
+        throw new BadRequestException({
+          code: 'NO_CALL_RECIPIENT',
+          message: 'No active seeker conversation found for this listing to call.',
+        });
+      }
+      calleeId = existingThread.seekerId;
     }
     const caller = await this.authStore.findById(callerId);
     const counterparty = await this.authStore.findById(calleeId);

@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
 import type {
@@ -45,15 +46,37 @@ const MIME_TO_EXT: Record<string, string> = {
 };
 
 @Injectable()
-export class MediaService implements OnModuleInit {
+export class MediaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MediaService.name);
   private readonly uploadDir = path.resolve(process.cwd(), 'uploads');
   private readonly pending = new Map<string, PendingUpload>();
   private readonly assets = new Map<string, MediaAsset & { filePath: string; ownerId: string }>();
   private readonly seenHashes = new Map<string, string>(); // sha256 -> first assetId
+  private cleanupTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly db: DatabaseService) {
     fs.mkdirSync(this.uploadDir, { recursive: true });
+    this.cleanupTimer = setInterval(() => this.pruneExpiredPending(), 5 * 60_000);
+    this.cleanupTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+      this.cleanupTimer = null;
+    }
+  }
+
+  private pruneExpiredPending() {
+    const now = Date.now();
+    for (const [id, slot] of this.pending) {
+      if (slot.expiresAt < now) {
+        if (slot.uploadedPath) {
+          fs.promises.unlink(slot.uploadedPath).catch(() => undefined);
+        }
+        this.pending.delete(id);
+      }
+    }
   }
 
   async onModuleInit() {
@@ -126,6 +149,7 @@ export class MediaService implements OnModuleInit {
   }
 
   presign(ownerId: string, req: PresignMediaRequest): PresignMediaResponse {
+    this.pruneExpiredPending();
     const assetId = randomUUID();
     const token = randomBytes(20).toString('hex');
     const expiresInSec = 600;

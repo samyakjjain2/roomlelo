@@ -479,7 +479,8 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getFunnelMetrics(windowDays = 30): Promise<FunnelMetricsResponse> {
-    const safeDays = Math.min(90, Math.max(1, Math.round(windowDays)));
+    const validDays = Number.isFinite(windowDays) ? windowDays : 30;
+    const safeDays = Math.min(90, Math.max(1, Math.round(validDays)));
     const counts = new Map<string, number>();
     const locCounts = new Map<string, number>();
 

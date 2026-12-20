@@ -4,10 +4,12 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -26,39 +28,82 @@ import { isRazorpayConfigured } from '../booking/razorpay.util';
 import { isExotelConfigured } from '../comms/exotel.util';
 import { resolveR2Config } from '../media/r2-sigv4.util';
 
+const CLIENT_ALLOWED_FUNNEL_EVENTS = new Set<FunnelEventName>([
+  'map_view',
+  'listing_view',
+  'shortlist_toggle',
+  'visit_requested',
+  'whatsapp_share',
+]);
+const EVENT_RATE_WINDOW_MS = 60_000;
+const EVENT_RATE_MAX = 60;
+const EVENT_MAX_PROPS_BYTES = 2048;
+
 @ApiTags('trust-and-admin')
 @Controller()
 export class TrustController {
+  private readonly eventHits = new Map<string, { count: number; windowStart: number }>();
+
   constructor(private readonly service: TrustService) {}
 
   @Post('events')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Ingest closed-beta funnel telemetry event (persisted to Neon analytics_events)' })
   trackEvent(
+    @Req() req: { ip?: string; headers?: Record<string, string | string[] | undefined> },
     @Body()
-    body: {
+    body?: {
       eventName?: string;
-      userId?: string;
       sessionId?: string;
       listingId?: string;
       locality?: string;
       properties?: Record<string, unknown>;
     },
   ) {
+    const fwd = req.headers?.['x-forwarded-for'];
+    const ipKey = (Array.isArray(fwd) ? fwd[0] : fwd?.split(',')[0])?.trim() || req.ip || 'unknown';
+    const now = Date.now();
+    const bucket = this.eventHits.get(ipKey);
+    if (!bucket || now - bucket.windowStart >= EVENT_RATE_WINDOW_MS) {
+      if (this.eventHits.size > 5000) {
+        for (const [k, v] of this.eventHits) {
+          if (now - v.windowStart >= EVENT_RATE_WINDOW_MS) this.eventHits.delete(k);
+        }
+      }
+      this.eventHits.set(ipKey, { count: 1, windowStart: now });
+    } else if (bucket.count >= EVENT_RATE_MAX) {
+      throw new HttpException(
+        { code: 'EVENT_RATE_LIMITED', message: 'Too many analytics events.' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    } else {
+      bucket.count += 1;
+    }
+
     const name = body?.eventName as FunnelEventName | undefined;
-    if (!name || !ALLOWED_FUNNEL_EVENTS.includes(name)) {
+    if (!name || !ALLOWED_FUNNEL_EVENTS.includes(name) || !CLIENT_ALLOWED_FUNNEL_EVENTS.has(name)) {
       throw new BadRequestException({
         code: 'INVALID_EVENT_NAME',
-        message: `eventName must be one of: ${ALLOWED_FUNNEL_EVENTS.join(', ')}`,
+        message: `Client eventName must be one of: ${Array.from(CLIENT_ALLOWED_FUNNEL_EVENTS).join(', ')}`,
+      });
+    }
+    const safeProps =
+      body?.properties && typeof body.properties === 'object' && !Array.isArray(body.properties)
+        ? body.properties
+        : {};
+    if (JSON.stringify(safeProps).length > EVENT_MAX_PROPS_BYTES) {
+      throw new BadRequestException({
+        code: 'EVENT_PAYLOAD_TOO_LARGE',
+        message: 'Event properties exceed 2 KB limit.',
       });
     }
     return this.service.recordAnalyticsEvent({
       eventName: name,
-      userId: body.userId ?? null,
-      sessionId: body.sessionId ?? null,
-      listingId: body.listingId ?? null,
-      locality: body.locality ?? null,
-      properties: body.properties && typeof body.properties === 'object' ? body.properties : {},
+      userId: null, // Never trust unauthenticated client-supplied userId
+      sessionId: typeof body?.sessionId === 'string' ? body.sessionId.slice(0, 80) : null,
+      listingId: typeof body?.listingId === 'string' ? body.listingId.slice(0, 80) : null,
+      locality: typeof body?.locality === 'string' ? body.locality.slice(0, 80) : null,
+      properties: safeProps,
     });
   }
 
@@ -68,7 +113,8 @@ export class TrustController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Admin conversion funnel & top Indore localities analytics' })
   funnel(@Query('days') days?: string) {
-    return this.service.getFunnelMetrics(days ? Number(days) : 30);
+    const parsedDays = days !== undefined ? Number(days) : 30;
+    return this.service.getFunnelMetrics(Number.isFinite(parsedDays) ? parsedDays : 30);
   }
 
   @Get('admin/integrations')
@@ -118,9 +164,9 @@ export class TrustController {
   verify(
     @Param('id') id: string,
     @CurrentUser() user: AccessTokenPayload,
-    @Body() body: { action?: 'approve' | 'reject' },
+    @Body() body?: { action?: 'approve' | 'reject' },
   ) {
-    return this.service.verifyListing(id, user.sub, body.action === 'reject' ? 'reject' : 'approve');
+    return this.service.verifyListing(id, user.sub, body?.action === 'reject' ? 'reject' : 'approve');
   }
 
   @Post('admin/reports/:id/resolve')
@@ -132,9 +178,9 @@ export class TrustController {
   resolveReport(
     @Param('id') id: string,
     @CurrentUser() user: AccessTokenPayload,
-    @Body() body: { resolution?: 'valid_pause' | 'dismiss' },
+    @Body() body?: { resolution?: 'valid_pause' | 'dismiss' },
   ) {
-    return this.service.resolveReport(id, user.sub, body.resolution === 'dismiss' ? 'dismiss' : 'valid_pause');
+    return this.service.resolveReport(id, user.sub, body?.resolution === 'dismiss' ? 'dismiss' : 'valid_pause');
   }
 
   @Post('admin/freshness-sweep')
