@@ -21,6 +21,10 @@ import {
   type FunnelEventName,
   TrustService,
 } from './trust.service';
+import { isLeegalityConfigured } from '../booking/leegality.util';
+import { isRazorpayConfigured } from '../booking/razorpay.util';
+import { isExotelConfigured } from '../comms/exotel.util';
+import { resolveR2Config } from '../media/r2-sigv4.util';
 
 @ApiTags('trust-and-admin')
 @Controller()
@@ -65,6 +69,23 @@ export class TrustController {
   @ApiOperation({ summary: 'Admin conversion funnel & top Indore localities analytics' })
   funnel(@Query('days') days?: string) {
     return this.service.getFunnelMetrics(days ? Number(days) : 30);
+  }
+
+  @Get('admin/integrations')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Readiness matrix for live cloud, SMS, payment, e-Sign & calling integrations (no secrets exposed)' })
+  integrations() {
+    return {
+      neonDb: Boolean(process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('YOUR_NEON')),
+      cloudflareR2: resolveR2Config() !== null,
+      msg91Sms: Boolean(process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()),
+      razorpay: isRazorpayConfigured(),
+      leegality: isLeegalityConfigured(),
+      exotel: isExotelConfigured(),
+      posthog: Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()),
+    };
   }
 
   @Post('reports')

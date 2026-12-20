@@ -37,6 +37,16 @@ interface FunnelResponse {
   topLocalities: Array<{ locality: string; count: number }>;
 }
 
+interface IntegrationsStatus {
+  neonDb: boolean;
+  cloudflareR2: boolean;
+  msg91Sms: boolean;
+  razorpay: boolean;
+  leegality: boolean;
+  exotel: boolean;
+  posthog: boolean;
+}
+
 const WHATSAPP_BETA_BLURB = `Finding a clean room or flat in Indore without random broker spam?
 Check RoomLelo (Indore Beta) — verified rooms & flats in Vijay Nagar, Palasia & Bhawarkua with real rent/deposit breakdown:
 https://roomlelo.in/explore`;
@@ -46,6 +56,7 @@ export default function AdminConsolePage() {
   const { user, ready, apiFetch } = useAuth();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [funnel, setFunnel] = useState<FunnelResponse | null>(null);
+  const [integrations, setIntegrations] = useState<IntegrationsStatus | null>(null);
   const [tab, setTab] = useState<Tab>('queue');
   const [sweepResult, setSweepResult] = useState<FreshnessSweepResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +79,10 @@ export default function AdminConsolePage() {
     const fRes = await apiFetch('/api/v1/admin/funnel?days=30');
     if (fRes.ok) {
       setFunnel((await fRes.json()) as FunnelResponse);
+    }
+    const iRes = await apiFetch('/api/v1/admin/integrations');
+    if (iRes.ok) {
+      setIntegrations((await iRes.json()) as IntegrationsStatus);
     }
   }, [apiFetch]);
 
@@ -453,6 +468,31 @@ export default function AdminConsolePage() {
                       Copy WhatsApp Blurb
                     </Button>
                   </Card>
+
+                  {integrations && (
+                    <Card className="p-4 space-y-2">
+                      <h3 className="font-display text-sm font-bold text-slate-900">
+                        Live Integrations Status
+                      </h3>
+                      <div className="space-y-1.5 text-xs">
+                        {([
+                          ['Neon PostgreSQL', integrations.neonDb],
+                          ['Cloudflare R2', integrations.cloudflareR2],
+                          ['MSG91 SMS OTP', integrations.msg91Sms],
+                          ['Razorpay Route', integrations.razorpay],
+                          ['Leegality e-Sign', integrations.leegality],
+                          ['Exotel Calling', integrations.exotel],
+                        ] as const).map(([label, live]) => (
+                          <div key={label} className="flex items-center justify-between">
+                            <span className="text-slate-700">{label}</span>
+                            <Badge tone={live ? 'verified' : 'neutral'}>
+                              {live ? 'Live' : 'Mock'}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
                 </div>
               </div>
             )}

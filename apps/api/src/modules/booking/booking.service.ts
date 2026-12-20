@@ -20,6 +20,8 @@ import { AuthStore } from '../auth/auth.store';
 import { safeCompareHex, sha256Hex } from '../auth/token.util';
 import { InventoryStore } from '../inventory/inventory.store';
 import { LedgerService } from '../ledger/ledger.service';
+import { createLeegalityAgreement } from './leegality.util';
+import { createRazorpayOrder } from './razorpay.util';
 
 interface InternalOffer extends OfferSummary {
   moveInOtpPlain: string | null;
@@ -247,7 +249,12 @@ export class BookingService implements OnModuleInit {
       const offerId = randomUUID();
       const moveInDate = input.moveInDate ?? new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10);
       const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-      const pgOrderId = `order_${offerId.slice(0, 12)}`;
+      const { orderId: pgOrderId } = await createRazorpayOrder({
+        offerId,
+        amountPaise: input.tokenPaise,
+        listingId: listing.id,
+        seekerId,
+      });
       let validClosingCaptainId: string | null = input.closingCaptainId ?? null;
 
       if (this.db.isConnected) {
@@ -476,22 +483,35 @@ export class BookingService implements OnModuleInit {
 
     const digest = sha256Hex(`${offer.id}:${offer.agreedRentPaise}:${offer.moveInDate}`);
     const agreementId = randomUUID();
-    const provider = process.env.LEEGALITY_AUTH_TOKEN ? 'leegality_live' : 'leegality_mock';
-    const estampRef = `IN-MP-${digest.slice(0, 10).toUpperCase()}`;
+    const landlord = await this.authStore.findById(offer.landlordId);
+    const { provider, providerDocId, estampRef } = await createLeegalityAgreement(
+      {
+        offerId: offer.id,
+        title: offer.listingTitle,
+        seekerName: offer.seekerName,
+        landlordName: landlord?.fullName ?? 'Property Owner',
+        monthlyRentInr: Math.round(offer.agreedRentPaise / 100),
+        depositInr: Math.round(offer.agreedDepositPaise / 100),
+        moveInDate: offer.moveInDate,
+        estampState: 'Madhya Pradesh',
+      },
+      digest,
+    );
 
     if (this.db.isConnected) {
       await this.db.withTransaction(async (client) => {
         await client.query(
           `INSERT INTO agreements (
-            id, offer_id, provider, estamp_ref, estamp_state, signed_pdf_sha256,
+            id, offer_id, provider, provider_doc_id, estamp_ref, estamp_state, signed_pdf_sha256,
             seeker_signed, landlord_signed, police_verif_status, status
-          ) VALUES ($1, $2, $3, $4, 'Madhya Pradesh', $5, FALSE, FALSE, 'packet_ready', 'awaiting_signatures')
+          ) VALUES ($1, $2, $3, $4, $5, 'Madhya Pradesh', $6, FALSE, FALSE, 'packet_ready', 'awaiting_signatures')
           ON CONFLICT (offer_id) DO UPDATE SET
             provider = EXCLUDED.provider,
+            provider_doc_id = EXCLUDED.provider_doc_id,
             estamp_ref = EXCLUDED.estamp_ref,
             signed_pdf_sha256 = EXCLUDED.signed_pdf_sha256,
             status = 'awaiting_signatures'`,
-          [agreementId, offer.id, provider, estampRef, digest],
+          [agreementId, offer.id, provider, providerDocId, estampRef, digest],
         );
         await client.query(
           `UPDATE offers SET status = 'kyc_and_esign' WHERE id = $1`,

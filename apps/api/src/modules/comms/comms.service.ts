@@ -15,6 +15,7 @@ import type {
 import { DatabaseService } from '../../common/database.service';
 import { AuthStore } from '../auth/auth.store';
 import { InventoryStore } from '../inventory/inventory.store';
+import { initiateExotelBridge } from './exotel.util';
 import { redactPreBookingPii } from './pii-redactor.util';
 
 interface InternalThread {
@@ -333,19 +334,25 @@ export class CommsService implements OnModuleInit {
       );
       calleeId = existingThread?.seekerId ?? callerId;
     }
+    const caller = await this.authStore.findById(callerId);
     const counterparty = await this.authStore.findById(calleeId);
     const virtualNumber = process.env.EXOTEL_VIRTUAL_NUMBER || VIRTUAL_NUMBER;
-    const provider: MaskedCallLog['provider'] = process.env.EXOTEL_API_KEY ? 'exotel_live' : 'exotel_mock';
     let callId: string = randomUUID();
+    const exotel = await initiateExotelBridge({
+      fromPhoneE164: caller?.phoneE164 ?? '',
+      toPhoneE164: counterparty?.phoneE164 ?? '',
+      customField: callId,
+    });
+    const provider: MaskedCallLog['provider'] = exotel.provider;
     let createdAt = new Date().toISOString();
 
     if (this.db.isConnected) {
       const res = await this.db.query<{ id: string; created_at: Date }>(
         `INSERT INTO masked_call_logs (
-          id, listing_id, caller_id, callee_id, virtual_number, provider, duration_sec, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, 0, 'bridging')
+          id, listing_id, caller_id, callee_id, provider_call_id, virtual_number, provider, duration_sec, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'bridging')
         RETURNING id, created_at`,
-        [callId, listing.id, callerId, calleeId, virtualNumber, provider],
+        [callId, listing.id, callerId, calleeId, exotel.providerCallId, virtualNumber, provider],
       );
       callId = res.rows[0]!.id;
       createdAt = res.rows[0]!.created_at.toISOString();
