@@ -30,10 +30,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locality } = await params;
   const data = await fetchLocality(locality);
-  if (!data) return { title: 'Locality Not Found | RoomRenter' };
+  if (!data) return { title: 'Locality Not Found | RoomLelo' };
 
   return {
-    title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomRenter`,
+    title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomLelo`,
     description: `Browse ${data.totalListings} verified rooms & flats in ${data.name}. Median rent ${formatInrFromPaise(data.medianRentPaise)}/mo. Instant visit dispatch & transparent pricing.`,
   };
 }
@@ -91,7 +91,7 @@ export default async function LocalitySeoPage({
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
               <Home className="h-4 w-4" />
             </div>
-            <span className="font-display text-sm font-bold text-slate-900">RoomRenter</span>
+            <span className="font-display text-sm font-bold text-slate-900">RoomLelo</span>
           </Link>
         </div>
       </header>

@@ -34,7 +34,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1');
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('RoomRenter API')
+    .setTitle('RoomLelo API')
     .setDescription('Verified Rooms & Flats Marketplace API (v1.1 Scope)')
     .setVersion('0.1.0')
     .addBearerAuth()
@@ -44,7 +44,7 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
-  console.log(`RoomRenter API running on http://0.0.0.0:${port}/api/v1`);
+  console.log(`RoomLelo API running on http://0.0.0.0:${port}/api/v1`);
   console.log(`Swagger docs available at http://0.0.0.0:${port}/api/docs`);
 }
 

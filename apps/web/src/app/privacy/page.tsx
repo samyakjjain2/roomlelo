@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Privacy Policy & DPDP Notice — RoomRenter',
-  description: 'Digital Personal Data Protection Act (DPDP 2023) privacy notice and Grievance Officer details for RoomRenter Indore.',
+  title: 'Privacy Policy & DPDP Notice — RoomLelo',
+  description: 'Digital Personal Data Protection Act (DPDP 2023) privacy notice and Grievance Officer details for RoomLelo Indore.',
 };
 
 export default function PrivacyPage() {
@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     <main className="mx-auto max-w-3xl px-4 py-12 space-y-8">
       <div className="space-y-2">
         <Link href="/" className="text-sm font-semibold text-teal-700 hover:underline">
-          ← Back to RoomRenter
+          ← Back to RoomLelo
         </Link>
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
           Privacy Policy &amp; DPDP Act 2023 Notice
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-1 text-sm text-slate-700">
         <h2 className="text-base font-bold text-slate-900">Grievance Officer (India)</h2>
-        <p>Email: grievance@roomrenter.in</p>
+        <p>Email: grievance@roomlelo.in</p>
         <p>Location: Indore, Madhya Pradesh, India</p>
         <p className="text-xs text-slate-500">
           We aim to acknowledge privacy grievances within 48 hours and resolve them within 15 business days.

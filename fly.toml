@@ -1,6 +1,6 @@
-# Fly.io config for RoomRenter API — Mumbai (bom) low-latency India region
+# Fly.io config for RoomLelo API — Mumbai (bom) low-latency India region
 # Deploy: fly launch --no-deploy --copy-config  ->  fly secrets set ...  ->  fly deploy
-app = "roomrenter-api"
+app = "roomlelo-api"
 primary_region = "bom"
 
 [build]

@@ -1,5 +1,5 @@
 -- =============================================================================
--- RoomRenter v1.1 — Production PostgreSQL 16 + PostGIS Schema
+-- RoomLelo v1.1 — Production PostgreSQL 16 + PostGIS Schema
 -- Scope: Private Rooms & Whole Flats (1RK / 1BHK / 2BHK / 3BHK+) ONLY
 -- Extensibility: Designed so PG/Hostel `beds` & Roommate matching plug in
 --                cleanly in Phase 2 without breaking existing tables.
@@ -565,7 +565,7 @@ CREATE INDEX idx_ledger_offer ON ledger_entries (offer_id) WHERE offer_id IS NOT
 
 CREATE TABLE invoices (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  invoice_number      TEXT NOT NULL UNIQUE,       -- e.g., RR/2026-27/000142
+  invoice_number      TEXT NOT NULL UNIQUE,       -- e.g., RL/2026-27/000142
   offer_id            UUID NOT NULL REFERENCES offers(id) ON DELETE RESTRICT,
   recipient_user_id   UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   sac_code            TEXT NOT NULL DEFAULT '997222', -- real estate agency/intermediary services

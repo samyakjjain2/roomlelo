@@ -232,7 +232,7 @@ function ExploreContent() {
               <Home className="h-5 w-5" />
             </div>
             <span className="hidden font-display text-base font-bold text-slate-900 sm:inline">
-              RoomRenter
+              RoomLelo
             </span>
           </Link>
 

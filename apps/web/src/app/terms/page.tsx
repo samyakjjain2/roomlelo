@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Terms of Service — RoomRenter',
-  description: 'Marketplace, listing verification, visit safety, and escrow terms for RoomRenter Indore.',
+  title: 'Terms of Service — RoomLelo',
+  description: 'Marketplace, listing verification, visit safety, and escrow terms for RoomLelo Indore.',
 };
 
 export default function TermsPage() {
@@ -10,7 +10,7 @@ export default function TermsPage() {
     <main className="mx-auto max-w-3xl px-4 py-12 space-y-8">
       <div className="space-y-2">
         <Link href="/" className="text-sm font-semibold text-teal-700 hover:underline">
-          ← Back to RoomRenter
+          ← Back to RoomLelo
         </Link>
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
           Terms of Service
@@ -23,8 +23,8 @@ export default function TermsPage() {
       <section className="space-y-3 text-sm leading-6 text-slate-700">
         <h2 className="text-lg font-bold text-slate-900">1. Platform Role</h2>
         <p>
-          RoomRenter operates as a technology marketplace connecting prospective tenants with
-          property owners and independent Visit Captains. RoomRenter does not own, manage, or
+          RoomLelo operates as a technology marketplace connecting prospective tenants with
+          property owners and independent Visit Captains. RoomLelo does not own, manage, or
           sub-lease listed properties.
         </p>
       </section>

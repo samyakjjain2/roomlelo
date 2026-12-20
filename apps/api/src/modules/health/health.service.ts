@@ -28,7 +28,7 @@ export class HealthService {
 
     return {
       status: leanMode ? 'ok' : 'degraded',
-      service: 'roomrenter-api',
+      service: 'roomlelo-api',
       version: '0.1.0',
       scope: 'rooms_and_flats_v1',
       timestamp: new Date().toISOString(),

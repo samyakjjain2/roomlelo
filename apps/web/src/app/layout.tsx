@@ -4,7 +4,7 @@ import { AuthProvider } from '../lib/auth-context';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'RoomRenter — Verified Rooms & Flats, On Demand',
+  title: 'RoomLelo — Verified Rooms & Flats, On Demand',
   description:
     'Find field-verified private rooms and flats with instant visit dispatch, true monthly cost transparency, and escrow-protected booking.',
 };
@@ -29,7 +29,7 @@ export default function RootLayout({
           <div className="flex-1">{children}</div>
           <footer className="border-t border-slate-200 bg-white/80 py-5 px-4 text-xs text-slate-500">
             <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
-              <p>© 2026 RoomRenter · Verified Rooms &amp; Flats · Indore, MP</p>
+              <p>© 2026 RoomLelo · Verified Rooms &amp; Flats · Indore, MP</p>
               <div className="flex items-center gap-4">
                 <Link href="/privacy" className="hover:text-teal-700">Privacy &amp; DPDP</Link>
                 <Link href="/terms" className="hover:text-teal-700">Terms</Link>

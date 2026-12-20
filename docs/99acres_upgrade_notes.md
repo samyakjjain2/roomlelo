@@ -1,6 +1,6 @@
-# 99acres Teardown & RoomRenter Upgrade Notes
+# 99acres Teardown & RoomLelo Upgrade Notes
 
-> **Goal:** Benchmark **99acres** against our live RoomRenter app and prioritize the **exact UX, filter, trust, and anti-scam upgrades** to ship next.
+> **Goal:** Benchmark **99acres** against our live RoomLelo app and prioritize the **exact UX, filter, trust, and anti-scam upgrades** to ship next.
 
 *(Mirrored from artifact for repo version control — see summary below.)*
 

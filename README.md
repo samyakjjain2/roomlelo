@@ -1,4 +1,4 @@
-# RoomRenter — Verified Rooms & Flats, On Demand
+# RoomLelo — Verified Rooms & Flats, On Demand
 
 > **Scope (v1.1):** Private Rooms & Whole Flats (`1RK / 1BHK / 2BHK / 3BHK+`) only.  
 > **All 9 Engineering Build Stages (Stages 0 → 9) Complete & Verified!**  

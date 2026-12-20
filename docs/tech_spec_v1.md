@@ -1,4 +1,4 @@
-# RoomRenter v1.1 — Phase 1 Technical & API Specification
+# RoomLelo v1.1 — Phase 1 Technical & API Specification
 
 > **Locked Scope:** Private Rooms & Whole Flats (`1RK / 1BHK / 2BHK / 3BHK+`) only.  
 > **Reference Blueprint:** [roomrenter_research_blueprint.md](./roomrenter_research_blueprint.md)  
@@ -162,13 +162,13 @@ TYPESENSE_API_KEY=dev_typesense_key
 # Auth & Crypto
 JWT_ACCESS_SECRET=change_me_min_32_chars
 JWT_REFRESH_SECRET=change_me_min_32_chars
-KMS_KEY_ARN=alias/roomrenter-kyc-dev
+KMS_KEY_ARN=alias/roomlelo-kyc-dev
 
 # Cloudflare R2 (Media)
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
-R2_BUCKET=roomrenter-media-dev
+R2_BUCKET=roomlelo-media-dev
 R2_PUBLIC_CDN_URL=
 
 # India External Integrations (Phase 1+)

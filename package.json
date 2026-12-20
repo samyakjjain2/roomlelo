@@ -2,7 +2,7 @@
   "name": "roomrenter",
   "private": true,
   "version": "0.1.0",
-  "description": "RoomRenter — Verified Rooms & Flats Marketplace (Stage 0 Foundation)",
+  "description": "RoomLelo — Verified Rooms & Flats Marketplace (Stage 0 Foundation)",
   "packageManager": "npm@11.16.0",
   "workspaces": [
     "apps/*",

@@ -100,7 +100,7 @@ export default function LoginPage() {
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-base font-bold text-slate-900">
-              RoomRenter
+              RoomLelo
             </span>
           </div>
         </div>
@@ -173,7 +173,7 @@ export default function LoginPage() {
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
                   />
                   <span>
-                    <strong className="text-slate-900">Required:</strong> I consent to RoomRenter
+                    <strong className="text-slate-900">Required:</strong> I consent to RoomLelo
                     processing my phone number to verify my account, manage visits, and send
                     essential transactional alerts (DPDP Policy v1.0).
                   </span>

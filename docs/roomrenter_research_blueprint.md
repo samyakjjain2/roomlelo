@@ -1,4 +1,4 @@
-# RoomRenter — Founder & Principal Architect Research Blueprint
+# RoomLelo — Founder & Principal Architect Research Blueprint
 
 > **Status:** Pre-Code Research & Strategy Blueprint (**v1.1 — Locked Wedge: Rooms & Flats Only**)  
 > **Scope Decision:** Start with **Private Rooms & Whole Flats (1RK / 1BHK / 2BHK / 3BHK+)** only. Defer **PG/Hostels (bed-level inventory)** and **Roommate Matching** to Phase 2+.  
@@ -12,7 +12,7 @@ Most founders copy the **wrong** part of Uber/Swiggy into real estate. Housing i
 
 The **right** Uber/Swiggy analogy maps to the **discovery, verification, and visit-dispatch layer**:
 
-| Uber / Swiggy Primitive | RoomRenter Equivalent | Why It Wins |
+| Uber / Swiggy Primitive | RoomLelo Equivalent | Why It Wins |
 | :--- | :--- | :--- |
 | Live nearby drivers/restaurants on map | **Live verified beds, rooms & flats** on map with freshness timers | Eliminates 80% dead/fake listings |
 | Real-time ETA & driver tracking | **Instant Visit Dispatch ("Visit Captain")** or confirmed landlord slot with live ETA | Turns 3 days of broker phone-tag into a 30-min guided visit |
@@ -22,7 +22,7 @@ The **right** Uber/Swiggy analogy maps to the **discovery, verification, and vis
 
 ### Competitive Landscape & Structural Failure Modes
 
-| Competitor Archetype | Examples | Model | Core Pain Point / Failure Mode | How RoomRenter Exploits It |
+| Competitor Archetype | Examples | Model | Core Pain Point / Failure Mode | How RoomLelo Exploits It |
 | :--- | :--- | :--- | :--- | :--- |
 | **Classifieds & Lead Aggregators** | 99acres, MagicBricks, Housing.com | Ads, featured listings, lead packs | Flooded with duplicate/stale broker listings; spam calls to seekers | Live-capture media, auto-expiry availability pings, masked calls only |
 | **Zero-Brokerage Subscriptions** | NoBroker | Freemium contact unlock packs | High offline **leakage**; owners stop responding; zero ground accountability | Keep value *inside* the platform (visit dispatch + escrow + e-lease + deposit shield) |
@@ -139,7 +139,7 @@ A **Listing** in Phase 1 is a marketable offer attached to either a `Unit` (whol
 ```mermaid
 sequenceDiagram
     actor S as Seeker
-    participant App as RoomRenter API
+    participant App as RoomLelo API
     participant Geo as Dispatch Engine (H3 + Redis)
     actor C as Visit Captain
     actor L as Landlord / Caretaker
@@ -204,7 +204,7 @@ stateDiagram-v2
 1. **Live-Camera Capture Only (Supply):** Disallow raw gallery uploads for primary verification photos — force in-app camera capturing GPS coordinates, timestamp, and device gyro orientation.
 2. **Perceptual Hash (`pHash` / CLIP embedding) Deduplication:** Every uploaded photo is hashed and compared against existing images across the city so brokers cannot repost stolen MagicBricks/Google images or duplicate the same flat 10 times.
 3. **Freshness Decay Engine:** Every listing gets a live **Freshness Score (0–100)**. Flat listings require a 1-tap WhatsApp confirmation every 7 days; PG bed counts sync every 72 hours (or live if using the PG SaaS!).
-4. **Watermarking & Owner-Doc Check:** Server-side diagonal faint watermark (`RoomRenter Verified • ID`); cross-match utility bill / property tax receipt / rental NOC name against landlord KYC PAN.
+4. **Watermarking & Owner-Doc Check:** Server-side diagonal faint watermark (`RoomLelo Verified • ID`); cross-match utility bill / property tax receipt / rental NOC name against landlord KYC PAN.
 5. **Two-Way Verification & Call Masking:** All pre-move-in calls routed via virtual numbers (`Exotel`/`Knowlarity`). Records call duration/missed-call rate (auto-penalizes owners who never pick up!).
 6. **Escrow Token Shield:** If a seeker pays a ₹2,000–₹5,000 token and discovers during move-in that the listing was materially fake (no AC, wrong room, owner refuses terms), the token is **100% auto-refunded from PA escrow** within 24–48 hrs.
 
@@ -428,7 +428,7 @@ When two seekers click **"Reserve with Token"** at the exact same millisecond:
 ## 10. UI/UX Design System & Screen-by-Screen Blueprint
 
 ### Brand & Visual Philosophy
-Competitors look like **noisy yellow-pages classifieds** (pop-ups, flashing phone icons, cluttered banners). RoomRenter should feel like **Airbnb clarity × Swiggy speed × fintech trust**: calm canvas, crisp photography, instant price honesty, zero ad clutter.
+Competitors look like **noisy yellow-pages classifieds** (pop-ups, flashing phone icons, cluttered banners). RoomLelo should feel like **Airbnb clarity × Swiggy speed × fintech trust**: calm canvas, crisp photography, instant price honesty, zero ad clutter.
 
 ### Design Tokens (Starter Specification)
 - **Color Palette:**
@@ -577,5 +577,5 @@ Before initializing the repository and writing a single line of code, please dec
    - *(A)* **Responsive Web App / PWA (Next.js)** first (fastest to ship + instant SEO + works on every phone, add Flutter once PMF hits), OR
    - *(B)* **Next.js Web + Flutter Mobile App** together from Phase 1?
 5. **Backend Language Preference:** **TypeScript (NestJS)** *(fastest MVP, shared types with Next.js)* vs **Go (Chi/Fiber)** *(highest concurrency/performance for dispatch & telemetry)*?
-6. **Brand Name & Positioning:** Keep working name **RoomRenter**, or do you have a brand name/domain direction in mind?
+6. **Brand Name & Positioning:** Keep working name **RoomLelo**, or do you have a brand name/domain direction in mind?
 7. **Build Budget & Team Reality:** Are you building **solo with AI pair-programming**, or with a small team? (This directly shapes how lean our Phase 1 scope should be!)

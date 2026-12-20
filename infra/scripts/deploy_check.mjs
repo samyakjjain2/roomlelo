@@ -21,7 +21,7 @@ const REQUIRED_FILES = [
 ];
 
 let failed = false;
-console.log('=== RoomRenter Phase 1 Pre-Flight Deployment Check ===');
+console.log('=== RoomLelo Phase 1 Pre-Flight Deployment Check ===');
 
 for (const rel of REQUIRED_FILES) {
   const exists = fs.existsSync(path.join(rootDir, rel));

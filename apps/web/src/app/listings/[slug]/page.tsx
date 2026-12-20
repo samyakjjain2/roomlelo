@@ -65,15 +65,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const item = await fetchListing(slug);
-  if (!item) return { title: 'Listing Not Found | RoomRenter' };
+  if (!item) return { title: 'Listing Not Found | RoomLelo' };
 
   const rentStr = formatInrFromPaise(item.rentMonthlyPaise);
   return {
-    title: `${item.title} — ${rentStr}/mo in ${item.locality} | RoomRenter`,
+    title: `${item.title} — ${rentStr}/mo in ${item.locality} | RoomLelo`,
     description: `Verified ${item.bhkType.replace('_', ' ')} at ${item.propertyName}, ${item.locality}, ${item.city}. Rent ${rentStr}/mo, deposit ${formatInrFromPaise(item.depositPaise)}. Zero hidden charges.`,
     openGraph: {
       title: `${item.title} · ${rentStr}/mo`,
-      description: `${item.propertyName}, ${item.locality} — Field-verified on RoomRenter`,
+      description: `${item.propertyName}, ${item.locality} — Field-verified on RoomLelo`,
       type: 'website',
     },
   };
@@ -179,7 +179,7 @@ export default async function ListingDetailPage({
               <Home className="h-4 w-4" />
             </div>
             <span className="hidden font-display text-sm font-bold text-slate-900 sm:inline">
-              RoomRenter
+              RoomLelo
             </span>
           </Link>
         </div>
@@ -201,7 +201,7 @@ export default async function ListingDetailPage({
                 {item.bhkType.replace('_', ' ')} · {item.furnishing.replace('_', ' ')}
               </span>
               <span className="text-xs text-slate-300">
-                Field-verified photos uploaded via RoomRenter live capture
+                Field-verified photos uploaded via RoomLelo live capture
               </span>
             </div>
           )}
@@ -383,7 +383,7 @@ export default async function ListingDetailPage({
                     <span className="font-semibold">{formatInrFromPaise(item.depositPaise)}</span>
                   </div>
                   <div className="mt-1 flex justify-between text-slate-700">
-                    <span>RoomRenter One-time Fee</span>
+                    <span>RoomLelo One-time Fee</span>
                     <span className="font-semibold">{formatInrFromPaise(platformFeePaise)}</span>
                   </div>
                 </div>
@@ -401,7 +401,7 @@ export default async function ListingDetailPage({
 
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
                 <strong>Scam Shield:</strong> Zero advance UPI required to visit. Never transfer
-                token money directly to anyone outside RoomRenter Escrow.
+                token money directly to anyone outside RoomLelo Escrow.
               </div>
             </Card>
           </div>

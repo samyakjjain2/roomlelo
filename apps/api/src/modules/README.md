@@ -1,4 +1,4 @@
-# RoomRenter Modular Monolith Boundaries
+# RoomLelo Modular Monolith Boundaries
 
 Add upcoming domain modules here (one folder per module, zero direct cross-module repository imports):
 

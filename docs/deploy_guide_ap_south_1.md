@@ -1,4 +1,4 @@
-# RoomRenter Production Deployment Guide (Mumbai `ap-south-1`)
+# RoomLelo Production Deployment Guide (Mumbai `ap-south-1`)
 
 > **Before Flipping `NODE_ENV=production`:** Complete every compliance & persistence check below.
 
@@ -15,7 +15,7 @@
 ## 2. Mandatory India Compliance & Third-Party Keys
 - [ ] **MSG91 / DLT Registration:** Register entity, header & OTP SMS template (takes 1–2 weeks).
 - [ ] **Razorpay Route / Cashfree Easy Split:** Complete business KYB — **NEVER** pool rent/tokens in a standard startup current account.
-- [ ] **HMAC Webhook Secret:** Set `RAZORPAY_WEBHOOK_SECRET` and point Razorpay webhook to `https://api.roomrenter.in/api/v1/webhooks/payments`.
+- [ ] **HMAC Webhook Secret:** Set `RAZORPAY_WEBHOOK_SECRET` and point Razorpay webhook to `https://api.roomlelo.in/api/v1/webhooks/payments`.
 - [ ] **Leegality / Digio:** Connect state-wise e-Stamp + Aadhaar e-Sign API credentials.
 - [ ] **Exotel:** Provision virtual number (`EXOTEL_VIRTUAL_NUMBER`) for masked calls.
 - [ ] **Ola Maps / Mappls:** Add `OLA_MAPS_API_KEY` inside `interactive-map.tsx` base layer.

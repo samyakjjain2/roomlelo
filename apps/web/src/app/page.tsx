@@ -88,7 +88,7 @@ export default function HomePage() {
             </div>
             <div>
               <span className="font-display text-lg font-bold tracking-tight text-slate-900">
-                RoomRenter
+                RoomLelo
               </span>
               <span className="ml-2 hidden rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 sm:inline">
                 Indore
@@ -417,7 +417,7 @@ export default function HomePage() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:px-6">
           <div className="font-medium text-slate-700">
-            RoomRenter · Verified Private Rooms &amp; Flats (Zero Broker Spam)
+            RoomLelo · Verified Private Rooms &amp; Flats (Zero Broker Spam)
           </div>
           <div className="flex flex-wrap gap-4">
             <Link href="/explore" className="hover:text-teal-700">Explore Map</Link>

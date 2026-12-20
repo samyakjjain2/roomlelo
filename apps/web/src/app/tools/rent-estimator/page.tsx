@@ -112,7 +112,7 @@ export default function FairRentEstimatorPage() {
             Am I overpaying rent?
           </h1>
           <p className="text-sm text-slate-500">
-            Compare any landlord&apos;s quote against verified RoomRenter medians before you sign.
+            Compare any landlord&apos;s quote against verified RoomLelo medians before you sign.
           </p>
         </div>
 

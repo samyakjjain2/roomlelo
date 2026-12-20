@@ -244,7 +244,7 @@ export function ListingActions({
                 {
                   key: 'scheduled_captain' as VisitMode,
                   title: 'Scheduled Guided Visit',
-                  desc: 'Pick a time slot with a verified RoomRenter Captain escort',
+                  desc: 'Pick a time slot with a verified RoomLelo Captain escort',
                   icon: Calendar,
                 },
                 {

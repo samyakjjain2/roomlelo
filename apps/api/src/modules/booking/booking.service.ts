@@ -599,7 +599,7 @@ export class BookingService implements OnModuleInit {
         await this.ledger.postJournalAsync(offer.id, `escrow_settle:${offer.id}`, lines, client);
 
         const seqRes = await client.query<{ seq: string }>(`SELECT nextval('invoice_number_seq')::text AS seq`);
-        const invoiceNumber = `RR/2026-27/${seqRes.rows[0]!.seq.padStart(6, '0')}`;
+        const invoiceNumber = `RL/2026-27/${seqRes.rows[0]!.seq.padStart(6, '0')}`;
         const invRes = await client.query<{ id: string; issued_at: Date }>(
           `INSERT INTO invoices (
             invoice_number, offer_id, recipient_user_id, sac_code,
@@ -630,7 +630,7 @@ export class BookingService implements OnModuleInit {
       this.ledger.postJournal(offer.id, `escrow_settle:${offer.id}`, lines);
       invoice = {
         id: randomUUID(),
-        invoiceNumber: `RR/2026-27/${String(this.invoiceSeq++).padStart(6, '0')}`,
+        invoiceNumber: `RL/2026-27/${String(this.invoiceSeq++).padStart(6, '0')}`,
         offerId: offer.id,
         sacCode: '997222',
         taxablePaise: taxableFeePaise,
