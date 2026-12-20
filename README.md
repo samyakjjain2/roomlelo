@@ -34,9 +34,7 @@
 ## Launch City: Indore, Madhya Pradesh (Clean — Zero Demo Data)
 All sample/demo listings, users, captains, chat threads, and reports have been removed so you start clean in **Indore**:
 - Localities pre-configured: `Vijay Nagar`, `Bhawarkua`, `Old Palasia`, `New Palasia`, `Saket Nagar`, `Scheme 54`, `Scheme 78`, `Geeta Bhawan`, `Sudama Nagar`, `Rajendra Nagar`, `Super Corridor`, `Rau`
-- Default state for e-Stamp agreements: **Madhya Pradesh (`IN-MP-...`)**
-- Sign in on `/login` with any 10-digit mobile number (dev OTP `123456`)
-- Set `ADMIN_PHONES=+91XXXXXXXXXX` in `.env` to grant yourself **Admin & Trust/Safety** access to `/admin`
+
 
 ## Commands
 ```powershell
