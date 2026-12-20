@@ -445,7 +445,26 @@ export class VisitsService implements OnModuleInit {
 
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => b.score - a.score);
-    const chosen = candidates[0]!;
+
+    // Ensure chosen captain still exists in Postgres (auto-prune stale cached entries)
+    let chosen = candidates[0]!;
+    if (this.db.isConnected) {
+      let validCandidate: { captain: CaptainProfile; dist: number; score: number } | null = null;
+      for (const cand of candidates) {
+        const exists = await this.db.query(
+          `SELECT 1 FROM captains WHERE user_id = $1`,
+          [cand.captain.userId],
+        );
+        if (exists.rowCount && exists.rowCount > 0) {
+          validCandidate = cand;
+          break;
+        }
+        this.captains.delete(cand.captain.userId);
+      }
+      if (!validCandidate) return null;
+      chosen = validCandidate;
+    }
+
     visit.triedCaptainIds.add(chosen.captain.userId);
 
     const assignmentId = randomUUID();

@@ -46,7 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const locRes = await fetch(`${API_BASE}/api/v1/localities`, {
       signal: AbortSignal.timeout(3000),
-      next: { revalidate: 3600 },
+      cache: 'no-store',
     });
     if (locRes.ok) {
       const data = (await locRes.json()) as Array<{ slug: string }>;
@@ -70,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const listRes = await fetch(`${API_BASE}/api/v1/listings`, {
       signal: AbortSignal.timeout(3000),
-      next: { revalidate: 900 },
+      cache: 'no-store',
     });
     if (listRes.ok) {
       const listings = (await listRes.json()) as Array<{ slug: string; createdAt?: string }>;
