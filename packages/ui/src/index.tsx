@@ -15,24 +15,25 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', type = 'button', ...props }, ref) => {
     const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
       primary:
-        'bg-teal-600 text-white hover:bg-teal-700 active:scale-[0.98] shadow-sm',
+        'bg-[#0b6e63] text-white shadow-[0_1px_2px_rgba(14,23,38,0.08),0_6px_14px_-6px_rgba(11,110,99,0.55)] ring-1 ring-inset ring-white/15 hover:bg-[#08564d] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
       secondary:
-        'bg-white text-slate-900 border border-slate-200 hover:bg-slate-50 active:scale-[0.98]',
+        'bg-white text-slate-900 border border-slate-200/90 shadow-[0_1px_2px_rgba(14,23,38,0.04)] hover:border-slate-300 hover:bg-[#f9fbfa] hover:-translate-y-[0.5px] active:translate-y-0 active:scale-[0.985]',
       accent:
-        'bg-amber-500 text-slate-950 hover:bg-amber-400 active:scale-[0.98] font-semibold shadow-sm',
-      ghost: 'bg-transparent text-slate-700 hover:bg-slate-100',
+        'bg-amber-400 text-slate-950 font-semibold shadow-[0_1px_2px_rgba(180,83,9,0.18),0_6px_14px_-6px_rgba(245,158,11,0.55)] ring-1 ring-inset ring-amber-200/60 hover:bg-amber-300 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
+      ghost:
+        'bg-transparent text-slate-700 hover:bg-slate-900/[0.045] hover:text-slate-950 active:scale-[0.985]',
     };
     const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
-      sm: 'h-8 px-3 text-xs rounded-lg',
+      sm: 'h-8 px-3 text-xs rounded-[10px]',
       md: 'h-10 px-4 text-sm rounded-xl',
-      lg: 'h-12 px-6 text-base rounded-xl',
+      lg: 'h-12 px-6 text-[15px] rounded-[14px]',
     };
     return (
       <button
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex items-center justify-center gap-2 font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50 disabled:pointer-events-none',
+          'inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b6e63]/50 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none',
           variantStyles[variant],
           sizeStyles[size],
           className,
@@ -50,16 +51,16 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export function Badge({ className, tone = 'neutral', ...props }: BadgeProps) {
   const tones: Record<NonNullable<BadgeProps['tone']>, string> = {
-    verified: 'bg-teal-50 text-teal-800 border-teal-200',
-    live: 'bg-amber-50 text-amber-800 border-amber-200',
+    verified: 'bg-[#e6f4f1] text-[#08564d] border-[#0b6e63]/20',
+    live: 'bg-amber-50 text-amber-900 border-amber-300/80',
     warning: 'bg-orange-50 text-orange-800 border-orange-200',
-    neutral: 'bg-slate-100 text-slate-700 border-slate-200',
+    neutral: 'bg-slate-100/90 text-slate-700 border-slate-200/80',
     danger: 'bg-red-50 text-red-700 border-red-200',
   };
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-[-0.005em]',
         tones[tone],
         className,
       )}
@@ -75,7 +76,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-slate-200 bg-white shadow-sm',
+        'rounded-2xl border border-slate-900/[0.08] bg-white shadow-[0_1px_2px_rgba(14,23,38,0.04),0_8px_20px_-12px_rgba(14,23,38,0.1)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
         className,
       )}
       {...props}
@@ -92,10 +93,10 @@ export function Chip({ className, active = false, type = 'button', ...props }: C
     <button
       type={type}
       className={cn(
-        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
+        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[-0.005em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap active:scale-[0.97]',
         active
-          ? 'bg-teal-600 text-white border-teal-600'
-          : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300 hover:bg-teal-50/40',
+          ? 'bg-[#0b6e63] text-white border-[#0b6e63] shadow-[0_4px_10px_-4px_rgba(11,110,99,0.6)]'
+          : 'bg-white text-slate-700 border-slate-200/90 hover:border-[#0b6e63]/40 hover:bg-[#e6f4f1]/60 hover:text-[#08564d]',
         className,
       )}
       {...props}
@@ -104,5 +105,5 @@ export function Chip({ className, active = false, type = 'button', ...props }: C
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-slate-200/80', className)} />;
+  return <div className={cn('animate-pulse rounded-xl bg-slate-200/75', className)} />;
 }

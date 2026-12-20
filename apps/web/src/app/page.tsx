@@ -5,13 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
   Clock,
   Home,
+  KeyRound,
   Lock,
   MapPin,
+  MessageSquare,
   PhoneOff,
   Search,
   ShieldCheck,
+  Sparkles,
   UserCircle2,
   Zap,
 } from 'lucide-react';
@@ -29,21 +34,72 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000'
 const HERO_TABS: Array<{ key: BhkType | 'all'; label: string }> = [
   { key: 'all', label: 'All Homes' },
   { key: 'private_room', label: 'Private Room' },
-  { key: '1rk', label: '1RK / Studio' },
+  { key: '1rk', label: '1RK' },
   { key: '1bhk', label: '1BHK' },
   { key: '2bhk', label: '2BHK' },
   { key: '3bhk', label: '3BHK+' },
 ];
 
 const LOCALITY_CARDS = [
-  { slug: 'vijay-nagar', name: 'Vijay Nagar', tag: 'IT & Corporate Hub' },
-  { slug: 'bhawarkua', name: 'Bhawarkua', tag: 'Students & Coaching' },
-  { slug: 'palasia', name: 'Palasia', tag: 'Central Indore' },
-  { slug: 'saket-nagar', name: 'Saket Nagar', tag: 'Quiet Residential' },
-  { slug: 'scheme-54', name: 'Scheme 54', tag: 'Cafes & Offices' },
-  { slug: 'scheme-78', name: 'Scheme 78', tag: 'Modern Apartments' },
-  { slug: 'super-corridor', name: 'Super Corridor', tag: 'TCS / Infosys Zone' },
-  { slug: 'sudama-nagar', name: 'Sudama Nagar', tag: 'Family & Budget' },
+  { slug: 'vijay-nagar', name: 'Vijay Nagar', tag: 'IT & Corporate Hub', range: '₹6.5k – ₹22k' },
+  { slug: 'palasia', name: 'Palasia', tag: 'Central Indore', range: '₹7k – ₹25k' },
+  { slug: 'bhawarkua', name: 'Bhawarkua', tag: 'Students & Coaching', range: '₹4.5k – ₹12k' },
+  { slug: 'saket-nagar', name: 'Saket Nagar', tag: 'Quiet Residential', range: '₹8k – ₹26k' },
+  { slug: 'scheme-54', name: 'Scheme 54', tag: 'Cafes & Offices', range: '₹7.5k – ₹22k' },
+  { slug: 'scheme-78', name: 'Scheme 78', tag: 'Modern Apartments', range: '₹7k – ₹20k' },
+  { slug: 'super-corridor', name: 'Super Corridor', tag: 'TCS / Infosys Zone', range: '₹6k – ₹18k' },
+  { slug: 'sudama-nagar', name: 'Sudama Nagar', tag: 'Family & Budget', range: '₹5k – ₹16k' },
+];
+
+const TRUST_GUARANTEES = [
+  {
+    metric: '0',
+    unit: 'spam calls',
+    icon: PhoneOff,
+    title: 'Masked Identity First',
+    desc: 'Your real number stays hidden behind virtual calling & PII-redacted chat until you choose to book.',
+  },
+  {
+    metric: '≤ 7d',
+    unit: 'freshness lock',
+    icon: Clock,
+    title: 'No Ghost Listings',
+    desc: 'Owners confirm availability regularly. Unconfirmed homes auto-pause and bait pricing gets flagged.',
+  },
+  {
+    metric: '100%',
+    unit: 'escrow shield',
+    icon: Lock,
+    title: 'Zero Advance Scams',
+    desc: 'Never transfer UPI money before visiting. Move-in tokens stay locked until verified OTP handover.',
+  },
+];
+
+const HOW_IT_WORKS = [
+  {
+    step: '01',
+    icon: Search,
+    title: 'Compare True Cost',
+    desc: 'Rent, deposit, maintenance, and electricity meter basis shown upfront — zero surprise fees.',
+  },
+  {
+    step: '02',
+    icon: Zap,
+    title: 'Tour in 30 Minutes',
+    desc: 'Request an instant verified Captain escort or direct owner slot with live arrival tracking.',
+  },
+  {
+    step: '03',
+    icon: MessageSquare,
+    title: 'Negotiate Safely',
+    desc: 'Chat and call without leaking your personal phone number, email, or WhatsApp to brokers.',
+  },
+  {
+    step: '04',
+    icon: KeyRound,
+    title: 'Move In Protected',
+    desc: 'Digital e-Agreement, MP e-Stamp reference, and OTP-gated token release on handover day.',
+  },
 ];
 
 export default function HomePage() {
@@ -62,7 +118,7 @@ export default function HomePage() {
         const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=6`);
         if (res.ok) setFeatured((await res.json()) as SearchListingsResponse);
       } catch {
-        // gracefully keep hero usable
+        // Keep hero fully usable when API is cold
       }
     })();
   }, []);
@@ -78,25 +134,25 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Clean Consumer Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+    <div className="min-h-screen bg-[#f6f8f7]">
+      {/* Calm Floating Navbar — Hick's Law: minimal cognitive load */}
+      <header className="sticky top-0 z-30 border-b border-slate-900/[0.06] bg-[#f6f8f7]/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
-              <Home className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-[0_6px_14px_-6px_rgba(11,110,99,0.65)] ring-1 ring-inset ring-white/20">
+              <Home className="h-[18px] w-[18px]" />
             </div>
-            <div>
-              <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+            <div className="flex items-center gap-2">
+              <span className="font-display text-[19px] font-extrabold tracking-[-0.03em] text-slate-950">
                 RoomLelo
               </span>
-              <span className="ml-2 hidden rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 sm:inline">
+              <span className="hidden rounded-full border border-[#0b6e63]/20 bg-[#e6f4f1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#08564d] sm:inline">
                 Indore
               </span>
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1.5 sm:gap-2">
+          <nav className="flex items-center gap-1 sm:gap-1.5">
             <Link href="/explore" className="hidden sm:block">
               <Button size="sm" variant="ghost">Explore Map</Button>
             </Link>
@@ -128,29 +184,30 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Consumer Hero + Search Box */}
-      <section className="border-b border-teal-100 bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-700 px-4 py-12 text-white sm:px-6 sm:py-16">
-        <div className="mx-auto max-w-4xl space-y-6 text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-medium backdrop-blur">
-            <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
-            Zero broker spam · Freshness verified · Escrow protected
+      {/* Architectural Alabaster Hero — High Trust, Zero Visual Noise */}
+      <section className="rl-hero-surface border-b border-slate-900/[0.06] px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16">
+        <div className="mx-auto max-w-4xl text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#0b6e63]/20 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-[#08564d] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur">
+            <span className="h-2 w-2 rounded-full bg-[#0b6e63]" />
+            Verified Private Rooms &amp; Whole Flats · Indore Pilot
           </div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
-            Find your next room or flat,{' '}
-            <span className="text-amber-300">without the chaos.</span>
+
+          <h1 className="mx-auto mt-6 max-w-3xl font-display text-[36px] font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:text-[54px]">
+            Rent with calm,{' '}
+            <span className="text-[#0b6e63]">not broker chaos.</span>
           </h1>
-          <p className="mx-auto max-w-2xl text-sm text-teal-50/90 sm:text-base">
-            Every home shows true monthly cost upfront, live availability confirmation,
-            and Uber-style instant visit dispatch — with zero advance UPI scams.
+
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-slate-600 sm:text-[17px]">
+            True monthly cost upfront, live availability checks, and guided 30-minute visits — built for Indore students, IT pros, and families.
           </p>
 
-          {/* Elevated Search Card */}
+          {/* Elevated Command Search Box (Nested 8-pt Radius Math: 24 outer, 14 inner) */}
           <form
             onSubmit={handleSearch}
-            className="mx-auto max-w-3xl space-y-3 rounded-3xl bg-white p-4 text-left text-slate-900 shadow-2xl sm:p-5"
+            className="mx-auto mt-8 max-w-3xl space-y-3.5 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.22)] sm:p-5"
           >
-            {/* Room / Flat Tabs */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {/* Chunk 1: Home Type */}
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
               {HERO_TABS.map((t) => (
                 <Chip key={t.key} active={bhk === t.key} onClick={() => setBhk(t.key)}>
                   {t.label}
@@ -158,37 +215,40 @@ export default function HomePage() {
               ))}
             </div>
 
+            {/* Chunk 2: Dominant Location Input + Single Primary Action */}
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <div className="flex flex-1 items-center rounded-2xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 focus-within:border-teal-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/20">
-                <Search className="mr-2.5 h-5 w-5 shrink-0 text-slate-400" />
+              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f8faf9] px-4 py-3 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10">
+                <Search className="mr-3 h-[18px] w-[18px] shrink-0 text-slate-400" />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Try Vijay Nagar, Bhawarkua, Palasia, Saket Nagar..."
-                  className="w-full bg-transparent text-sm font-medium outline-none placeholder:text-slate-400"
+                  placeholder="Search Vijay Nagar, Palasia, Bhawarkua, Saket Nagar..."
+                  className="w-full bg-transparent text-[15px] font-medium text-slate-900 outline-none placeholder:text-slate-400"
                 />
               </div>
-              <Button type="submit" size="lg" variant="primary" className="shrink-0 sm:px-8">
-                Search Homes
+              <Button type="submit" size="lg" variant="primary" className="shrink-0 sm:px-7">
+                Find Homes
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <span className="font-medium text-slate-500">Quick budget:</span>
+            {/* Chunk 3: Budget Anchors + Von Restorff Amber Instant Visit Pill */}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+              <span className="font-semibold text-slate-500">Budget:</span>
               {[
-                { label: 'Under ₹15k', value: 15000 },
-                { label: 'Under ₹25k', value: 25000 },
-                { label: 'Under ₹40k', value: 40000 },
+                { label: '≤ ₹10k', value: 10000 },
+                { label: '≤ ₹15k', value: 15000 },
+                { label: '≤ ₹25k', value: 25000 },
+                { label: '≤ ₹40k', value: 40000 },
               ].map((b) => (
                 <button
                   key={b.value}
                   type="button"
                   onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
-                  className={`rounded-full border px-3 py-1 font-medium transition ${
+                  className={`rounded-full border px-3 py-1 font-semibold tabular-nums transition-all ${
                     maxRent === b.value
-                      ? 'border-teal-600 bg-teal-50 text-teal-800'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-teal-300'
+                      ? 'border-[#0b6e63] bg-[#e6f4f1] text-[#08564d]'
+                      : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#0b6e63]/40'
                   }`}
                 >
                   {b.label}
@@ -197,240 +257,334 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setInstantOnly((v) => !v)}
-                className={`ml-auto inline-flex items-center gap-1 rounded-full border px-3 py-1 font-semibold transition ${
+                className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 font-bold transition-all ${
                   instantOnly
-                    ? 'border-amber-500 bg-amber-100 text-amber-950'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-amber-400'
+                    ? 'border-amber-500 bg-amber-400 text-slate-950 shadow-sm'
+                    : 'border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100'
                 }`}
               >
-                <Zap className="h-3.5 w-3.5 text-amber-500" />
+                <Zap className="h-3.5 w-3.5" />
                 Instant Visit Ready
               </button>
             </div>
           </form>
+
+          {/* Subtle Calm Proof Line */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
+              Exact meter &amp; deposit shown
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
+              SHA-256 duplicate photo guard
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
+              DPDP Act 2023 compliant
+            </span>
+          </div>
         </div>
       </section>
 
-      <main className="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
-        {/* Trust Trio (Directly fixes top 99acres complaints) */}
+      <main className="mx-auto max-w-6xl space-y-16 px-4 py-14 sm:px-6">
+        {/* Prospect Theory Fear-Removal Trio (Quantified Guarantees) */}
         <section className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              icon: PhoneOff,
-              title: 'Zero Spam Calls',
-              desc: 'Your real phone number stays hidden behind masked virtual calls & PII-redacted chat until you book.',
-            },
-            {
-              icon: Clock,
-              title: 'Freshness Verified',
-              desc: 'No stale ghost listings. Unconfirmed homes auto-pause and duplicate or >40% bait prices get flagged.',
-            },
-            {
-              icon: Lock,
-              title: 'Escrow Deposit Shield',
-              desc: 'Never send advance UPI to strangers to visit. Tokens sit in regulated escrow until move-in OTP verification.',
-            },
-          ].map((item) => {
+          {TRUST_GUARANTEES.map((item) => {
             const Icon = item.icon;
             return (
-              <Card key={item.title} className="space-y-2 p-5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
-                  <Icon className="h-5 w-5" />
+              <Card
+                key={item.title}
+                className="group space-y-3 p-6 hover:-translate-y-0.5 hover:border-[#0b6e63]/25 hover:shadow-[0_16px_32px_-16px_rgba(14,23,38,0.14)]"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e6f4f1] text-[#0b6e63]">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="font-display text-2xl font-extrabold leading-none tracking-[-0.03em] text-slate-950">
+                      {item.metric}
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
+                      {item.unit}
+                    </div>
+                  </div>
                 </div>
-                <h2 className="font-display text-base font-bold text-slate-900">{item.title}</h2>
-                <p className="text-xs leading-relaxed text-slate-500">{item.desc}</p>
+                <div>
+                  <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{item.desc}</p>
+                </div>
               </Card>
             );
           })}
         </section>
 
         {/* Featured Verified Homes */}
-        <section className="space-y-5">
-          <div className="flex items-end justify-between gap-3">
+        <section className="space-y-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-                Verified Homes Ready Now
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
+                Live Inventory
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
+                Verified homes ready to tour
               </h2>
-              <p className="text-sm text-slate-500">
-                Live pricing compared against area medians so you know a fair deal immediately.
+              <p className="mt-1 text-sm text-slate-600">
+                Benchmarked against local medians so you spot fair rent instantly.
               </p>
             </div>
             <Link href="/explore">
               <Button variant="secondary" size="sm">
-                View All on Map →
+                Open Live Map
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </div>
 
           {featured && featured.items.length === 0 ? (
-            <Card className="space-y-3 border-dashed border-slate-300 bg-white p-8 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
-                <Home className="h-6 w-6" />
+            <Card className="space-y-4 border-dashed border-slate-300/90 bg-white/80 p-10 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6f4f1] text-[#0b6e63]">
+                <Sparkles className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-lg font-bold text-slate-900">
-                Now launching in Indore!
-              </h3>
-              <p className="mx-auto max-w-md text-xs text-slate-500">
-                All demo data has been cleared. Be the first owner to list a verified room or flat
-                in Vijay Nagar, Bhawarkua, Palasia, Saket Nagar, or anywhere in Indore.
-              </p>
-              <Link href="/landlord/new" className="inline-block">
-                <Button size="md" variant="primary">
-                  Post Your First Room / Flat →
-                </Button>
-              </Link>
+              <div className="space-y-1.5">
+                <h3 className="font-display text-lg font-bold tracking-[-0.02em] text-slate-950">
+                  Be the first verified home in Indore
+                </h3>
+                <p className="mx-auto max-w-md text-sm text-slate-600">
+                  Zero demo clutter — we&apos;re onboarding real rooms &amp; flats across Vijay Nagar, Palasia, and Bhawarkua right now.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <Link href="/landlord/new">
+                  <Button size="md" variant="primary">
+                    List a Property Free
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href="/explore">
+                  <Button size="md" variant="secondary">
+                    Explore Indore Map
+                  </Button>
+                </Link>
+              </div>
             </Card>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {featured?.items.map((item) => {
-              const fairness = featured.priceFairnessById?.[item.id];
-              return (
-                <Link key={item.id} href={`/listings/${item.slug}`}>
-                  <Card className="group flex h-full flex-col overflow-hidden transition hover:border-teal-300 hover:shadow-lg">
-                    <div className="relative flex h-40 items-end justify-between bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 p-4 text-white">
-                      {item.media[0]?.url && (
-                        <img
-                          src={item.media[0].url}
-                          alt={item.title}
-                          className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105"
-                        />
-                      )}
-                      <div className="relative z-10 flex flex-wrap gap-1.5">
-                        <Badge tone="verified">
-                          {item.bhkType === 'private_room' ? 'Room' : item.bhkType.toUpperCase()}
-                        </Badge>
-                        {item.instantVisitReady && (
-                          <Badge tone="live">
-                            <Zap className="h-3 w-3" />
-                            Instant
-                          </Badge>
+              {featured?.items.map((item) => {
+                const fairness = featured.priceFairnessById?.[item.id];
+                return (
+                  <Link key={item.id} href={`/listings/${item.slug}`}>
+                    <Card className="group flex h-full flex-col overflow-hidden hover:-translate-y-1 hover:border-[#0b6e63]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
+                      <div className="relative flex h-44 items-end justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-[#0b6e63] p-4 text-white">
+                        {item.media[0]?.url && (
+                          <img
+                            src={item.media[0].url}
+                            alt={item.title}
+                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                          />
                         )}
-                      </div>
-                      <span className="relative z-10 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-slate-900 shadow tabular-nums">
-                        {formatPinPrice(item.rentMonthlyPaise)}
-                      </span>
-                    </div>
-                    <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                          <span className="flex items-center gap-1 font-medium text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Owner · Freshness {item.freshnessScore}%
-                          </span>
-                          {fairness && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 font-semibold ${
-                                fairness.anomalySuspect
-                                  ? 'bg-red-50 text-red-700'
-                                  : fairness.diffPct <= -5
-                                    ? 'bg-emerald-50 text-emerald-800'
-                                    : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              {fairness.label}
-                            </span>
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                        <div className="relative z-10 flex flex-wrap gap-1.5">
+                          <Badge tone="verified" className="bg-white/95 text-[#08564d]">
+                            {item.bhkType === 'private_room' ? 'Room' : item.bhkType.toUpperCase()}
+                          </Badge>
+                          {item.instantVisitReady && (
+                            <Badge tone="live" className="bg-amber-400 text-slate-950 border-amber-500/40">
+                              <Zap className="h-3 w-3" />
+                              Instant
+                            </Badge>
                           )}
                         </div>
-                        <h3 className="mt-1.5 font-display text-base font-bold text-slate-900 group-hover:text-teal-700">
-                          {item.title}
-                        </h3>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {item.propertyName} · {item.locality}
-                        </p>
+                        <span className="relative z-10 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-950 shadow-sm tabular-nums">
+                          {formatPinPrice(item.rentMonthlyPaise)}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 tabular-nums">
+                      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
                         <div>
-                          <span className="text-base font-bold text-slate-900">
-                            {formatInrFromPaise(item.rentMonthlyPaise)}
-                          </span>
-                          <span className="text-[11px] text-slate-500">
-                            /mo · Total {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}
-                          </span>
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                            <span className="flex items-center gap-1.5 font-semibold text-[#08564d]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#0b6e63]" />
+                              Freshness {item.freshnessScore}%
+                            </span>
+                            {fairness && (
+                              <span
+                                className={`rounded-full px-2 py-0.5 font-semibold ${
+                                  fairness.anomalySuspect
+                                    ? 'bg-red-50 text-red-700'
+                                    : fairness.diffPct <= -5
+                                      ? 'bg-[#e6f4f1] text-[#08564d]'
+                                      : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {fairness.label}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-1.5 font-display text-[16px] font-bold leading-snug tracking-[-0.015em] text-slate-950 group-hover:text-[#0b6e63]">
+                            {item.title}
+                          </h3>
+                          <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{item.propertyName} · {item.locality}</span>
+                          </p>
                         </div>
-                        <span className="text-xs font-semibold text-teal-700">View →</span>
+                        <div className="flex items-baseline justify-between border-t border-slate-100 pt-3 tabular-nums">
+                          <div>
+                            <span className="text-[17px] font-extrabold text-slate-950">
+                              {formatInrFromPaise(item.rentMonthlyPaise)}
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-500">
+                              /mo · Total {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-[#0b6e63]">View →</span>
+                        </div>
                       </div>
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
+                    </Card>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* Recently Viewed (localStorage) */}
+        {/* Recently Viewed */}
         <RecentlyViewedStrip />
 
-        {/* Free Viral SEO Utilities */}
-        <section className="grid gap-4 md:grid-cols-2">
-          <Link href="/tools/hra-receipt">
-            <Card className="flex h-full items-center justify-between gap-4 border-teal-100 bg-gradient-to-r from-teal-50 to-white p-5 transition hover:border-teal-400">
-              <div>
-                <Badge tone="verified">Free Utility · Sec 10(13A)</Badge>
-                <h3 className="mt-1.5 font-display text-base font-bold text-slate-900">
-                  HRA Rent Receipt Generator
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Create printable monthly PDF receipts in 15 seconds (auto PAN check).
-                </p>
-              </div>
-              <span className="shrink-0 text-sm font-bold text-teal-700">Open →</span>
-            </Card>
-          </Link>
-          <Link href="/tools/rent-estimator">
-            <Card className="flex h-full items-center justify-between gap-4 border-amber-100 bg-gradient-to-r from-amber-50 to-white p-5 transition hover:border-amber-400">
-              <div>
-                <Badge tone="live">Live Indore Data</Badge>
-                <h3 className="mt-1.5 font-display text-base font-bold text-slate-900">
-                  Fair Rent Estimator
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Check if a landlord&apos;s quote is overpriced before you sign.
-                </p>
-              </div>
-              <span className="shrink-0 text-sm font-bold text-amber-700">Check →</span>
-            </Card>
-          </Link>
+        {/* Miller's Law 4-Step Mental Model */}
+        <section className="space-y-6">
+          <div className="max-w-xl">
+            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
+              How It Works
+            </div>
+            <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
+              From search to keys in 4 calm steps
+            </h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW_IT_WORKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card key={item.step} className="space-y-3 p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eef2f0] text-slate-900">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <span className="font-mono text-xs font-bold text-slate-400 tabular-nums">
+                      {item.step}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-[15px] font-bold text-slate-950">{item.title}</h3>
+                  <p className="text-xs leading-relaxed text-slate-600">{item.desc}</p>
+                </Card>
+              );
+            })}
+          </div>
         </section>
 
-        {/* Explore by Locality (SEO Hubs) */}
-        <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-            Explore Popular Indore Localities
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+        {/* Indore Micro-Market Grid with Real Price Ranges */}
+        <section className="space-y-6">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
+                Indore Neighbourhoods
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
+                Explore by locality
+              </h2>
+            </div>
+            <Link href="/tools/rent-estimator" className="text-xs font-bold text-[#0b6e63] hover:underline">
+              Check fair rent medians →
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {LOCALITY_CARDS.map((loc) => (
               <Link key={loc.slug} href={`/rooms-in/${loc.slug}`}>
-                <Card className="h-full space-y-1 p-4 transition hover:border-teal-400 hover:bg-teal-50/40">
-                  <div className="font-display text-sm font-bold text-slate-900">{loc.name}</div>
-                  <div className="text-xs text-slate-500">{loc.tag}</div>
-                  <div className="pt-1 text-[11px] font-semibold text-teal-700">Browse homes →</div>
+                <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#0b6e63]/35 hover:bg-white">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div className="font-display text-[15px] font-bold text-slate-950 group-hover:text-[#0b6e63]">
+                        {loc.name}
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:text-[#0b6e63]" />
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-500">{loc.tag}</div>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] tabular-nums">
+                    <span className="font-semibold text-slate-700">{loc.range}/mo</span>
+                    <span className="font-bold text-[#0b6e63]">Explore</span>
+                  </div>
                 </Card>
               </Link>
             ))}
           </div>
         </section>
-      </main>
 
-      {/* Clean Footer */}
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:px-6">
-          <div className="font-medium text-slate-700">
-            RoomLelo · Verified Private Rooms &amp; Flats (Zero Broker Spam)
+        {/* Free Viral Utilities */}
+        <section className="grid gap-4 md:grid-cols-2">
+          <Link href="/tools/hra-receipt">
+            <Card className="group flex h-full items-center justify-between gap-4 border-[#0b6e63]/15 bg-gradient-to-br from-[#e6f4f1]/70 to-white p-6 hover:-translate-y-0.5 hover:border-[#0b6e63]/40">
+              <div className="space-y-1.5">
+                <Badge tone="verified">Free Utility · Sec 10(13A)</Badge>
+                <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-slate-950">
+                  HRA Rent Receipt Generator
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Generate printable monthly tax-saving PDF receipts in 15 seconds with auto PAN rules.
+                </p>
+              </div>
+              <ArrowUpRight className="h-5 w-5 shrink-0 text-[#0b6e63] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Card>
+          </Link>
+          <Link href="/tools/rent-estimator">
+            <Card className="group flex h-full items-center justify-between gap-4 border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white p-6 hover:-translate-y-0.5 hover:border-amber-400">
+              <div className="space-y-1.5">
+                <Badge tone="live">Live Indore Benchmark</Badge>
+                <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-slate-950">
+                  Fair Rent Estimator
+                </h3>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Verify whether a landlord&apos;s rent quote is fair before paying a single rupee.
+                </p>
+              </div>
+              <ArrowUpRight className="h-5 w-5 shrink-0 text-amber-700 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Card>
+          </Link>
+        </section>
+
+        {/* Peak-End Owner Acquisition Band */}
+        <section className="overflow-hidden rounded-[28px] bg-[#0b2a27] p-8 text-white shadow-[0_24px_60px_-24px_rgba(11,42,39,0.6)] sm:p-12">
+          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+            <div className="max-w-xl space-y-2.5">
+              <Badge tone="verified" className="border-white/20 bg-white/10 text-teal-100">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                For Indore Property Owners
+              </Badge>
+              <h2 className="font-display text-2xl font-extrabold tracking-[-0.025em] sm:text-3xl">
+                Own a room or flat in Indore?
+              </h2>
+              <p className="text-sm leading-relaxed text-teal-100/80">
+                List in 60 seconds for free. We screen every tenant, shield your number from broker spam, and confirm visits only when you say yes.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/landlord/new">
+                <Button size="lg" variant="accent">
+                  Post Your Property Free
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Link href="/captain">
+                <Button size="lg" variant="ghost" className="text-white hover:bg-white/10 hover:text-white">
+                  Captain Portal
+                </Button>
+              </Link>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-4">
-            <Link href="/explore" className="hover:text-teal-700">Explore Map</Link>
-            <Link href="/tools/hra-receipt" className="hover:text-teal-700">HRA Receipts</Link>
-            <Link href="/tools/rent-estimator" className="hover:text-teal-700">Rent Estimator</Link>
-            <Link href="/landlord" className="hover:text-teal-700">Landlord Portal</Link>
-            <Link href="/captain" className="hover:text-teal-700">Visit Captain</Link>
-            <Link href="/vault" className="hover:text-teal-700">Escrow Vault</Link>
-            <Link href="/admin" className="hover:text-teal-700">Admin Console</Link>
-            <Link href="/status" className="hover:text-teal-700">System Status</Link>
-          </div>
-        </div>
-      </footer>
+        </section>
+      </main>
     </div>
   );
 }

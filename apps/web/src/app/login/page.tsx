@@ -85,27 +85,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-10">
-      <div className="mx-auto max-w-md space-y-5">
+    <div className="rl-hero-surface min-h-screen px-4 py-12">
+      <div className="mx-auto max-w-md space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-950"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-sm">
               <Home className="h-4 w-4" />
             </div>
-            <span className="font-display text-base font-bold text-slate-900">
+            <span className="font-display text-base font-extrabold tracking-[-0.025em] text-slate-950">
               RoomLelo
             </span>
           </div>
         </div>
 
-        <Card className="p-6 sm:p-7">
+        <Card className="rounded-[24px] p-6 shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.2)] sm:p-8">
           <div className="mb-5 space-y-1.5">
             <Badge tone="verified">
               <ShieldCheck className="h-3.5 w-3.5" />

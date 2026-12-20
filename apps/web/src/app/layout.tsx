@@ -24,16 +24,27 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans antialiased min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f8f7] text-[#0e1726]">
         <AuthProvider>
           <div className="flex-1">{children}</div>
-          <footer className="border-t border-slate-200 bg-white/80 py-5 px-4 text-xs text-slate-500">
-            <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2">
-              <p>© 2026 RoomLelo · Verified Rooms &amp; Flats · Indore, MP</p>
-              <div className="flex items-center gap-4">
-                <Link href="/privacy" className="hover:text-teal-700">Privacy &amp; DPDP</Link>
-                <Link href="/terms" className="hover:text-teal-700">Terms</Link>
-                <Link href="/status" className="hover:text-teal-700">System Status</Link>
+          <footer className="border-t border-slate-900/[0.07] bg-white/90 px-4 py-7 text-xs text-slate-500">
+            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:px-2">
+              <div className="flex flex-col items-center gap-1 sm:items-start">
+                <p className="font-display text-sm font-bold tracking-[-0.02em] text-slate-900">
+                  RoomLelo · Indore, MP
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  © 2026 RoomLelo · Verified Private Rooms &amp; Whole Flats · Zero Broker Spam
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium">
+                <Link href="/explore" className="hover:text-[#0b6e63]">Explore</Link>
+                <Link href="/tools/rent-estimator" className="hover:text-[#0b6e63]">Rent Estimator</Link>
+                <Link href="/tools/hra-receipt" className="hover:text-[#0b6e63]">HRA Receipts</Link>
+                <Link href="/landlord" className="hover:text-[#0b6e63]">Landlords</Link>
+                <Link href="/privacy" className="hover:text-[#0b6e63]">Privacy &amp; DPDP</Link>
+                <Link href="/terms" className="hover:text-[#0b6e63]">Terms</Link>
+                <Link href="/status" className="hover:text-[#0b6e63]">Status</Link>
               </div>
             </div>
           </footer>

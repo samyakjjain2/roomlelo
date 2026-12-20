@@ -228,22 +228,22 @@ function ExploreContent() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8f7]">
       {/* Top Search Header */}
-      <header className="z-30 border-b border-slate-200 bg-white">
+      <header className="z-30 border-b border-slate-900/[0.07] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-[0_6px_14px_-6px_rgba(11,110,99,0.65)] ring-1 ring-inset ring-white/15">
               <Home className="h-5 w-5" />
             </div>
-            <span className="hidden font-display text-base font-bold text-slate-900 sm:inline">
+            <span className="hidden font-display text-base font-extrabold tracking-[-0.025em] text-slate-950 sm:inline">
               RoomLelo
             </span>
           </Link>
 
           {/* Search Input w/ Locality Autocomplete */}
           <div className="relative flex-1 max-w-xl">
-            <div className="flex items-center rounded-full border border-slate-300 bg-slate-50 px-3.5 py-2 focus-within:border-teal-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/20">
+            <div className="flex items-center rounded-full border border-slate-200 bg-[#f8faf9] px-4 py-2 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10">
               <Search className="mr-2 h-4 w-4 text-slate-400" />
               <input
                 value={query}
