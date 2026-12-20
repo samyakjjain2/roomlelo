@@ -22,6 +22,20 @@ function hubName(locality: string): string {
   return locality.trim();
 }
 
+const INDORE_LOCALITY_HUBS: Record<string, string> = {
+  'vijay-nagar': 'Vijay Nagar',
+  palasia: 'Palasia',
+  bhawarkua: 'Bhawarkua',
+  'saket-nagar': 'Saket Nagar',
+  'scheme-54': 'Scheme 54',
+  'scheme-78': 'Scheme 78',
+  'geeta-bhawan': 'Geeta Bhawan',
+  'sudama-nagar': 'Sudama Nagar',
+  'rajendra-nagar': 'Rajendra Nagar',
+  'super-corridor': 'Super Corridor',
+  rau: 'Rau',
+};
+
 interface AlertFiltersJson {
   locality?: string | null;
   bhkTypes?: SearchAlert['bhkTypes'];
@@ -253,11 +267,43 @@ export class EngagementService implements OnModuleInit {
     const normalized = toSlug(slug);
     const all = this.inventory.listPublicActive();
     const matching = all.filter((item) => toSlug(hubName(item.locality)) === normalized);
-    if (matching.length === 0) {
+    const knownHubName = INDORE_LOCALITY_HUBS[normalized];
+
+    if (matching.length === 0 && !knownHubName) {
       throw new NotFoundException({
         code: 'LOCALITY_NOT_FOUND',
         message: `No verified listings found for locality "${slug}"`,
       });
+    }
+
+    const liveCounts = new Map(this.listLocalities().map((l) => [l.slug, l.count]));
+    const allHubs = new Map<string, string>(Object.entries(INDORE_LOCALITY_HUBS));
+    for (const loc of this.listLocalities()) {
+      allHubs.set(loc.slug, loc.name);
+    }
+    const siblings = Array.from(allHubs.entries())
+      .filter(([hubSlug]) => hubSlug !== normalized)
+      .map(([hubSlug, name]) => ({
+        slug: hubSlug,
+        name,
+        count: liveCounts.get(hubSlug) ?? 0,
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+    if (matching.length === 0) {
+      return {
+        slug: normalized,
+        name: knownHubName!,
+        city: 'Indore',
+        state: 'Madhya Pradesh',
+        totalListings: 0,
+        instantVisitCount: 0,
+        medianRentPaise: 0,
+        minPrivateRoomPaise: null,
+        minFlatPaise: null,
+        listings: [],
+        siblingLocalities: siblings,
+      };
     }
 
     const name = hubName(matching[0]!.locality);
@@ -266,10 +312,6 @@ export class EngagementService implements OnModuleInit {
 
     const privateRooms = matching.filter((x) => x.isPrivateRoom);
     const flats = matching.filter((x) => !x.isPrivateRoom);
-
-    const siblings = this.listLocalities()
-      .filter((loc) => loc.slug !== normalized)
-      .map((loc) => ({ slug: loc.slug, name: loc.name, count: loc.count }));
 
     return {
       slug: normalized,

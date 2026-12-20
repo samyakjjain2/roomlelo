@@ -34,7 +34,10 @@ export async function generateMetadata({
 
   return {
     title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomLelo`,
-    description: `Browse ${data.totalListings} verified rooms & flats in ${data.name}. Median rent ${formatInrFromPaise(data.medianRentPaise)}/mo. Instant visit dispatch & transparent pricing.`,
+    description:
+      data.totalListings > 0
+        ? `Browse ${data.totalListings} verified rooms & flats in ${data.name}. Median rent ${formatInrFromPaise(data.medianRentPaise)}/mo. Instant visit dispatch & transparent pricing.`
+        : `Explore verified private rooms & flats in ${data.name}, ${data.city}. Zero broker spam, live freshness checks, and instant visit dispatch.`,
   };
 }
 
@@ -122,7 +125,7 @@ export default async function LocalitySeoPage({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: 'Verified Homes', value: data.totalListings },
-            { label: 'Median Rent', value: formatInrFromPaise(data.medianRentPaise) },
+            { label: 'Median Rent', value: data.medianRentPaise > 0 ? formatInrFromPaise(data.medianRentPaise) : '—' },
             {
               label: 'Private Rooms From',
               value: data.minPrivateRoomPaise ? formatInrFromPaise(data.minPrivateRoomPaise) : '—',
@@ -170,20 +173,26 @@ export default async function LocalitySeoPage({
               Median Rent by Home Type
             </h2>
             <div className="space-y-2.5 text-xs">
-              {bhkMedians.map((b) => (
-                <div key={b.label} className="space-y-1">
-                  <div className="flex justify-between font-medium text-slate-700 tabular-nums">
-                    <span>{b.label} ({b.count})</span>
-                    <span className="font-bold text-slate-900">{formatInrFromPaise(b.median)}/mo</span>
+              {bhkMedians.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-3 text-slate-500">
+                  Live BHK medians appear here as soon as verified listings go live in {data.name}.
+                </p>
+              ) : (
+                bhkMedians.map((b) => (
+                  <div key={b.label} className="space-y-1">
+                    <div className="flex justify-between font-medium text-slate-700 tabular-nums">
+                      <span>{b.label} ({b.count})</span>
+                      <span className="font-bold text-slate-900">{formatInrFromPaise(b.median)}/mo</span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
+                        style={{ width: `${Math.max(12, Math.round((b.median / maxMedian) * 100))}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
-                      style={{ width: `${Math.max(12, Math.round((b.median / maxMedian) * 100))}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
             <Link href="/tools/rent-estimator" className="inline-block pt-1 text-xs font-semibold text-teal-700 hover:underline">
               Check if a rent quote is fair →
