@@ -5,7 +5,11 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { verifyAccessJwt, type AccessTokenPayload } from './token.util';
+import {
+  resolveJwtAccessSecret,
+  verifyAccessJwt,
+  type AccessTokenPayload,
+} from './token.util';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -26,9 +30,9 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const token = authHeader.slice(7).trim();
-    const secret =
-      this.config.get<string>('JWT_ACCESS_SECRET') ??
-      'dev_access_secret_replace_with_32_plus_chars';
+    const secret = resolveJwtAccessSecret(
+      this.config.get<string>('JWT_ACCESS_SECRET'),
+    );
 
     const payload = verifyAccessJwt(token, secret);
     if (!payload) {

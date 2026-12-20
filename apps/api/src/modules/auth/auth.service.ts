@@ -21,6 +21,7 @@ import type {
 import { AuthStore } from './auth.store';
 import {
   generateOpaqueToken,
+  resolveJwtAccessSecret,
   safeCompareHex,
   sha256Hex,
   signAccessJwt,
@@ -42,10 +43,7 @@ export class AuthService {
   ) {}
 
   private get accessSecret(): string {
-    return (
-      this.config.get<string>('JWT_ACCESS_SECRET') ??
-      'dev_access_secret_replace_with_32_plus_chars'
-    );
+    return resolveJwtAccessSecret(this.config.get<string>('JWT_ACCESS_SECRET'));
   }
 
   private get isProd(): boolean {

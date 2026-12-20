@@ -4,6 +4,15 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !(process.env.JWT_ACCESS_SECRET ?? '').trim()
+  ) {
+    throw new Error(
+      'FATAL: JWT_ACCESS_SECRET must be set in production before starting roomlelo-api.',
+    );
+  }
+
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Baseline security headers & remove server fingerprint

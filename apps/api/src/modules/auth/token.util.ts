@@ -39,6 +39,19 @@ export function generateOpaqueToken(bytes = 40): string {
   return base64UrlEncode(randomBytes(bytes));
 }
 
+const DEV_JWT_FALLBACK = 'dev_access_secret_replace_with_32_plus_chars';
+
+export function resolveJwtAccessSecret(configured?: string | null): string {
+  const value = (configured ?? process.env.JWT_ACCESS_SECRET ?? '').trim();
+  if (value) return value;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'JWT_ACCESS_SECRET must be configured in production (minimum 32 random characters).',
+    );
+  }
+  return DEV_JWT_FALLBACK;
+}
+
 export function signAccessJwt(
   payload: Omit<AccessTokenPayload, 'iat' | 'exp'>,
   secret: string,

@@ -32,6 +32,7 @@ export class HealthService {
       version: '0.1.0',
       scope: 'rooms_and_flats_v1',
       timestamp: new Date().toISOString(),
+      devHelpersEnabled: process.env.NODE_ENV !== 'production',
       dependencies: { postgres, redis, typesense },
     };
   }

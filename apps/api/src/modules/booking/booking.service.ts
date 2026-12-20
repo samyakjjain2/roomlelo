@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   UnauthorizedException,
+  type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
 import type {
@@ -31,11 +32,12 @@ interface InternalOffer extends OfferSummary {
 }
 
 @Injectable()
-export class BookingService implements OnModuleInit {
+export class BookingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookingService.name);
   private readonly offers = new Map<string, InternalOffer>();
   private readonly lockedListings = new Set<string>();
   private invoiceSeq = 1;
+  private holdSweepTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly inventory: InventoryStore,
@@ -46,15 +48,33 @@ export class BookingService implements OnModuleInit {
 
   async onModuleInit() {
     await this.db.ensureConnected();
-    if (!this.db.isConnected) return;
+    if (this.db.isConnected) {
+      try {
+        await this.hydrateFromPostgres();
+        this.logger.log(`BookingService sharing Neon/PostgreSQL pool (hydrated ${this.offers.size} offers).`);
+      } catch (err) {
+        this.logger.warn(
+          `BookingService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
 
-    try {
-      await this.hydrateFromPostgres();
-      this.logger.log(`BookingService sharing Neon/PostgreSQL pool (hydrated ${this.offers.size} offers).`);
-    } catch (err) {
-      this.logger.warn(
-        `BookingService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+    // Release any stale unpaid reservations immediately and every 60s thereafter
+    await this.expireStaleHolds().catch((err) =>
+      this.logger.warn(`Initial hold expiry sweep failed: ${err instanceof Error ? err.message : String(err)}`),
+    );
+    this.holdSweepTimer = setInterval(() => {
+      void this.expireStaleHolds().catch((err) =>
+        this.logger.warn(`Hold expiry sweep failed: ${err instanceof Error ? err.message : String(err)}`),
       );
+    }, 60_000);
+    this.holdSweepTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.holdSweepTimer) {
+      clearInterval(this.holdSweepTimer);
+      this.holdSweepTimer = null;
     }
   }
 
@@ -246,6 +266,7 @@ export class BookingService implements OnModuleInit {
   }
 
   async createOfferAndReserve(seekerId: string, input: CreateOfferRequest): Promise<OfferSummary> {
+    await this.expireStaleHolds();
     const listing = this.inventory.findByIdOrSlug(input.listingId);
 
     if (this.lockedListings.has(listing.id)) {
@@ -345,7 +366,7 @@ export class BookingService implements OnModuleInit {
         }
       }
 
-      this.inventory.updateStatus(listing.id, 'reserved', listing.ownerId, true);
+      await this.inventory.updateStatus(listing.id, 'reserved', listing.ownerId, true);
 
       const offer: InternalOffer = {
         id: offerId,
@@ -730,7 +751,7 @@ export class BookingService implements OnModuleInit {
       };
     }
 
-    this.inventory.updateStatus(offer.listingId, 'occupied', offer.landlordId, true);
+    await this.inventory.updateStatus(offer.listingId, 'occupied', offer.landlordId, true);
     offer.invoice = invoice;
     offer.status = 'settled';
     offer.updatedAt = new Date().toISOString();
@@ -798,7 +819,99 @@ export class BookingService implements OnModuleInit {
 
     offer.status = 'refunded';
     offer.updatedAt = new Date().toISOString();
-    this.inventory.updateStatus(offer.listingId, 'active_verified', offer.landlordId, true);
+    await this.inventory.updateStatus(offer.listingId, 'active_verified', offer.landlordId, true);
     return this.toPublic(offer, viewerId);
+  }
+
+  async regenerateMoveInOtp(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (!isAdmin && offer.seekerId !== viewerId) {
+      throw new ForbiddenException({
+        code: 'OTP_REGENERATE_FORBIDDEN',
+        message: 'Only the seeker can regenerate the move-in handover OTP.',
+      });
+    }
+    if (
+      offer.status !== 'accepted_awaiting_token' &&
+      offer.status !== 'token_paid_escrow' &&
+      offer.status !== 'kyc_and_esign'
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_STATE',
+        message: `Cannot regenerate move-in OTP for offer in status "${offer.status}".`,
+      });
+    }
+
+    const newOtpPlain = String(randomInt(1000, 10000));
+    const newOtpHash = sha256Hex(newOtpPlain);
+    const nowIso = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE offers SET move_in_otp_hash = $2, updated_at = NOW() WHERE id = $1`,
+        [offer.id, newOtpHash],
+      );
+    }
+
+    offer.moveInOtpPlain = newOtpPlain;
+    offer.moveInOtpHash = newOtpHash;
+    offer.updatedAt = nowIso;
+    return this.toPublic(offer, viewerId, isAdmin);
+  }
+
+  async expireStaleHolds(): Promise<number> {
+    const nowMs = Date.now();
+    const expired = Array.from(this.offers.values()).filter(
+      (o) =>
+        o.status === 'accepted_awaiting_token' &&
+        o.holdExpiresAt !== null &&
+        new Date(o.holdExpiresAt).getTime() <= nowMs,
+    );
+    if (expired.length === 0) return 0;
+
+    let released = 0;
+    for (const offer of expired) {
+      if (this.lockedListings.has(offer.listingId)) continue;
+      this.lockedListings.add(offer.listingId);
+      try {
+        if (this.db.isConnected) {
+          const didExpire = await this.db.withTransaction(async (client) => {
+            const oRes = await client.query<{ status: string }>(
+              `SELECT status FROM offers WHERE id = $1 FOR UPDATE`,
+              [offer.id],
+            );
+            if (oRes.rows[0]?.status !== 'accepted_awaiting_token') return false;
+            await client.query(
+              `UPDATE offers SET status = 'cancelled', dispute_reason = 'Unpaid 15-min reservation hold expired', updated_at = NOW() WHERE id = $1`,
+              [offer.id],
+            );
+            await client.query(
+              `UPDATE listings SET status = 'active_verified', reserved_until = NULL WHERE id = $1 AND status = 'reserved'`,
+              [offer.listingId],
+            );
+            return true;
+          });
+          if (!didExpire) continue;
+        }
+        offer.status = 'cancelled';
+        offer.disputeReason = 'Unpaid 15-min reservation hold expired';
+        offer.updatedAt = new Date().toISOString();
+        try {
+          const listing = this.inventory.findByIdOrSlug(offer.listingId);
+          if (listing.status === 'reserved') {
+            await this.inventory.updateStatus(offer.listingId, 'active_verified', offer.landlordId, true);
+          }
+        } catch {
+          // ignore if listing no longer in memory
+        }
+        released += 1;
+      } finally {
+        this.lockedListings.delete(offer.listingId);
+      }
+    }
+    if (released > 0) {
+      this.logger.log(`Expired ${released} unpaid reservation hold(s) and released listings.`);
+    }
+    return released;
   }
 }

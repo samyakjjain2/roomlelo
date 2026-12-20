@@ -923,6 +923,7 @@ export const HealthResponseSchema = z.object({
   version: z.string(),
   scope: z.literal('rooms_and_flats_v1'),
   timestamp: z.string(),
+  devHelpersEnabled: z.boolean().optional(),
   dependencies: z.object({
     postgres: ServiceHealthSchema,
     redis: ServiceHealthSchema,

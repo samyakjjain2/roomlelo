@@ -24,11 +24,8 @@ export interface R2PresignConfig {
   publicCdnUrl?: string;
 }
 
-/**
- * Generates an AWS Signature V4 presigned PUT URL for Cloudflare R2 or S3-compatible
- * object storage with zero external SDK dependencies.
- */
-export function signR2PutUrl(
+function signR2MethodUrl(
+  method: 'PUT' | 'HEAD',
   cfg: R2PresignConfig,
   objectKey: string,
   expiresInSec = 600,
@@ -62,7 +59,7 @@ export function signR2PutUrl(
 
   const canonicalHeaders = `host:${host}\n`;
   const canonicalRequest = [
-    'PUT',
+    method,
     canonicalUri,
     canonicalQuery,
     canonicalHeaders,
@@ -84,6 +81,32 @@ export function signR2PutUrl(
   const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
 
   return `${endpointUrl.protocol}//${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+/**
+ * Generates an AWS Signature V4 presigned PUT URL for Cloudflare R2 or S3-compatible
+ * object storage with zero external SDK dependencies.
+ */
+export function signR2PutUrl(
+  cfg: R2PresignConfig,
+  objectKey: string,
+  expiresInSec = 600,
+  now = new Date(),
+): string {
+  return signR2MethodUrl('PUT', cfg, objectKey, expiresInSec, now);
+}
+
+/**
+ * Generates a short-lived AWS Signature V4 presigned HEAD URL to verify that an
+ * object actually exists in Cloudflare R2 and inspect its size/ETag/checksum.
+ */
+export function signR2HeadUrl(
+  cfg: R2PresignConfig,
+  objectKey: string,
+  expiresInSec = 60,
+  now = new Date(),
+): string {
+  return signR2MethodUrl('HEAD', cfg, objectKey, expiresInSec, now);
 }
 
 export function resolveR2Config(): R2PresignConfig | null {

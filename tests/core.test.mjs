@@ -11,11 +11,12 @@ import {
 import { LedgerService } from '../apps/api/dist/modules/ledger/ledger.service.js';
 import { redactPreBookingPii } from '../apps/api/dist/modules/comms/pii-redactor.util.js';
 import {
+  resolveJwtAccessSecret,
   safeCompareHex,
   signAccessJwt,
   verifyAccessJwt,
 } from '../apps/api/dist/modules/auth/token.util.js';
-import { signR2PutUrl } from '../apps/api/dist/modules/media/r2-sigv4.util.js';
+import { signR2HeadUrl, signR2PutUrl } from '../apps/api/dist/modules/media/r2-sigv4.util.js';
 
 // --- Geo / H3 / INR Formatting ---
 test('computeH3Indices returns deterministic Res-8 and Res-9 hex & int64 indices', () => {
@@ -143,4 +144,39 @@ test('signR2PutUrl produces deterministic AWS4-HMAC-SHA256 presigned PUT URL', (
   assert.match(url, /X-Amz-Algorithm=AWS4-HMAC-SHA256/);
   assert.match(url, /X-Amz-Credential=test_key%2F20261220%2Fauto%2Fs3%2Faws4_request/);
   assert.match(url, /X-Amz-Signature=[0-9a-f]{64}$/);
+});
+
+test('signR2HeadUrl differs from PUT signature for object verification', () => {
+  const cfg = {
+    endpoint: 'https://abc123.r2.cloudflarestorage.com',
+    region: 'auto',
+    bucket: 'roomlelo-media',
+    accessKeyId: 'test_key',
+    secretAccessKey: 'test_secret',
+  };
+  const now = new Date('2026-12-20T12:00:00.000Z');
+  const putUrl = signR2PutUrl(cfg, 'listings/u1/photo.jpg', 60, now);
+  const headUrl = signR2HeadUrl(cfg, 'listings/u1/photo.jpg', 60, now);
+  assert.match(headUrl, /X-Amz-Signature=[0-9a-f]{64}$/);
+  assert.notEqual(headUrl, putUrl);
+});
+
+test('resolveJwtAccessSecret fails closed in production when missing', () => {
+  const prevEnv = process.env.NODE_ENV;
+  const prevSecret = process.env.JWT_ACCESS_SECRET;
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.JWT_ACCESS_SECRET;
+    assert.throws(() => resolveJwtAccessSecret(''), /JWT_ACCESS_SECRET/);
+    assert.equal(
+      resolveJwtAccessSecret('prod_super_secret_32_plus_chars_ok'),
+      'prod_super_secret_32_plus_chars_ok',
+    );
+    process.env.NODE_ENV = 'development';
+    assert.ok(resolveJwtAccessSecret('').length >= 32);
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+    if (prevSecret !== undefined) process.env.JWT_ACCESS_SECRET = prevSecret;
+    else delete process.env.JWT_ACCESS_SECRET;
+  }
 });

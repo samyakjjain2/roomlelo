@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   MessageEvent,
@@ -10,8 +11,10 @@ import {
   Post,
   Query,
   Sse,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CaptainDutyRequestSchema,
@@ -25,7 +28,11 @@ import { Observable } from 'rxjs';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import type { AccessTokenPayload } from '../auth/token.util';
+import {
+  resolveJwtAccessSecret,
+  verifyAccessJwt,
+  type AccessTokenPayload,
+} from '../auth/token.util';
 import { VisitsService } from './visits.service';
 
 function isAdmin(user: AccessTokenPayload): boolean {
@@ -49,7 +56,10 @@ function parseOrThrow<T>(
 @ApiTags('visits')
 @Controller('visits')
 export class VisitsController {
-  constructor(private readonly service: VisitsService) {}
+  constructor(
+    private readonly service: VisitsService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Post()
   @UseGuards(JwtAuthGuard)
@@ -86,14 +96,43 @@ export class VisitsController {
   }
 
   @Sse(':id/stream')
-  @ApiOperation({ summary: 'Real-time SSE stream pushing visit status & live Captain ETA updates' })
-  stream(@Param('id') id: string): Observable<MessageEvent> {
+  @ApiOperation({ summary: 'Real-time authenticated SSE stream pushing visit status & live Captain ETA updates' })
+  stream(
+    @Param('id') id: string,
+    @Query('token') queryToken?: string,
+    @Headers('authorization') authHeader?: string,
+  ): Observable<MessageEvent> {
+    const rawToken =
+      queryToken?.trim() ||
+      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
+    const secret = resolveJwtAccessSecret(
+      this.config.get<string>('JWT_ACCESS_SECRET'),
+    );
+    const user = rawToken ? verifyAccessJwt(rawToken, secret) : null;
+    if (!user) {
+      throw new UnauthorizedException({
+        code: 'SSE_UNAUTHORIZED',
+        message: 'Valid access token required for visit stream.',
+      });
+    }
+    // Enforce participant check before subscribing
+    this.service.getVisit(id, user.sub, isAdmin(user));
+
     return new Observable<MessageEvent>((subscriber) => {
       const unsubscribe = this.service.subscribeVisit(id, (summary) => {
         subscriber.next({ data: summary });
       });
       return () => unsubscribe();
     });
+  }
+
+  @Post(':id/regenerate-otp')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Regenerate 4-digit Seeker entry OTP (recovers OTP after restart)' })
+  regenerateOtp(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
+    return this.service.regenerateEntryOtp(id, user.sub, isAdmin(user));
   }
 
   @Post(':id/owner-confirm')

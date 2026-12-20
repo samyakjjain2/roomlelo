@@ -41,10 +41,11 @@ export default function LiveVisitTrackerPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { user, ready, apiFetch } = useAuth();
+  const { user, accessToken, ready, apiFetch } = useAuth();
 
   const [visit, setVisit] = useState<VisitSummary | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [rating, setRating] = useState(5);
   const [otpInput, setOtpInput] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -62,9 +63,18 @@ export default function LiveVisitTrackerPage({
       return;
     }
     void fetchVisit();
+    void fetch(`${API_BASE}/api/v1/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h: { devHelpersEnabled?: boolean } | null) => {
+        if (h?.devHelpersEnabled) setDevHelpersEnabled(true);
+      })
+      .catch(() => undefined);
 
-    // Real-time SSE live stream!
-    const es = new EventSource(`${API_BASE}/api/v1/visits/${id}/stream`);
+    if (!accessToken) return;
+    // Authenticated real-time SSE live stream!
+    const es = new EventSource(
+      `${API_BASE}/api/v1/visits/${id}/stream?token=${encodeURIComponent(accessToken)}`,
+    );
     es.onopen = () => setLiveConnected(true);
     es.onmessage = (ev) => {
       try {
@@ -79,7 +89,7 @@ export default function LiveVisitTrackerPage({
     };
     es.onerror = () => setLiveConnected(false);
     return () => es.close();
-  }, [fetchVisit, id, ready, router, user]);
+  }, [accessToken, fetchVisit, id, ready, router, user]);
 
   async function runAction(path: string, body?: object, note?: string) {
     setBusy(true);
@@ -256,6 +266,27 @@ export default function LiveVisitTrackerPage({
               <p className="mt-1.5 text-[11px] text-slate-300">
                 Share this OTP with your Visit Captain ONLY when you meet at the property door.
               </p>
+              {!visit.entryOtp &&
+                user?.id === visit.seekerId &&
+                visit.status !== 'completed' &&
+                visit.status !== 'cancelled_seeker' &&
+                visit.status !== 'cancelled_owner' &&
+                visit.status !== 'timeout_unavailable' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/visits/${visit.id}/regenerate-otp`,
+                        undefined,
+                        'Fresh 4-digit entry OTP generated.',
+                      )
+                    }
+                    className="mt-3 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-900 hover:bg-amber-300 disabled:opacity-50"
+                  >
+                    Generate Fresh Entry OTP
+                  </button>
+                )}
             </div>
             {visit.assignedCaptain && (
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
@@ -317,36 +348,42 @@ export default function LiveVisitTrackerPage({
 
             {(visit.status === 'captain_dispatched' || visit.status === 'en_route') && (
               <div className="space-y-2">
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        `/api/v1/visits/${visit.id}/simulate-step`,
-                        undefined,
-                        'Captain moved closer — ETA updated live!',
-                      )
-                    }
-                  >
-                    Move Closer
-                  </Button>
-                  <Button
-                    variant="accent"
-                    className="flex-1"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        `/api/v1/visits/${visit.id}/simulate-step?arrive=true`,
-                        undefined,
-                        'Captain arrived inside 100m geofence!',
-                      )
-                    }
-                  >
-                    Arrive at Door
-                  </Button>
-                </div>
+                {devHelpersEnabled ? (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/visits/${visit.id}/simulate-step`,
+                          undefined,
+                          'Captain moved closer — ETA updated live!',
+                        )
+                      }
+                    >
+                      Move Closer
+                    </Button>
+                    <Button
+                      variant="accent"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/visits/${visit.id}/simulate-step?arrive=true`,
+                          undefined,
+                          'Captain arrived inside 100m geofence!',
+                        )
+                      }
+                    >
+                      Arrive at Door
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px] text-teal-900">
+                    Waiting for your assigned Visit Captain&apos;s live GPS updates. Check-in unlocks automatically within 100m.
+                  </div>
+                )}
 
                 <div className="flex gap-2 pt-1">
                   <input

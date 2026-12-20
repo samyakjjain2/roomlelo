@@ -283,7 +283,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
     if (resolution === 'valid_pause') {
       try {
-        this.inventory.updateStatus(report.listingId, 'auto_paused', adminId, true);
+        await this.inventory.updateStatus(report.listingId, 'auto_paused', adminId, true);
       } catch {
         // ignore if already removed
       }
@@ -309,7 +309,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   async verifyListing(listingId: string, adminId: string, action: 'approve' | 'reject'): Promise<ListingSummary> {
     const listing = this.inventory.findByIdOrSlug(listingId);
     if (action === 'approve') {
-      const updated = this.inventory.approve(listing.id);
+      const updated = await this.inventory.approve(listing.id);
       await this.logAudit(
         adminId,
         'listing.verified',
@@ -319,7 +319,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
       );
       return updated;
     }
-    const rejected = this.inventory.updateStatus(listing.id, 'rejected', adminId, true);
+    const rejected = await this.inventory.updateStatus(listing.id, 'rejected', adminId, true);
     await this.logAudit(
       adminId,
       'listing.rejected',
@@ -345,7 +345,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
       const ageDays = (Date.now() - last) / (86400 * 1000);
 
       if (ageDays >= 9) {
-        this.inventory.updateStatus(item.id, 'auto_paused', actorId, true);
+        await this.inventory.updateStatus(item.id, 'auto_paused', actorId, true);
         item.freshnessScore = Math.min(item.freshnessScore, 20);
         if (this.db.isConnected) {
           await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, item.freshnessScore]);
@@ -354,7 +354,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
         await this.logAudit(actorId, 'listing.auto_paused', 'listing', item.id, `Auto-paused stale listing (${Math.floor(ageDays)}d old): ${item.title}`);
       } else if (ageDays >= 7) {
         if (item.status !== 'stale_warning') {
-          this.inventory.updateStatus(item.id, 'stale_warning', actorId, true);
+          await this.inventory.updateStatus(item.id, 'stale_warning', actorId, true);
           warned += 1;
           await this.logAudit(actorId, 'listing.stale_warning', 'listing', item.id, `Flagged stale (${Math.floor(ageDays)}d old): ${item.title}`);
         }

@@ -558,7 +558,7 @@ export class VisitsService implements OnModuleInit {
         );
       }
       try {
-        this.inventory.updateStatus(visit.listingId, 'occupied', visit.landlordId, true);
+        await this.inventory.updateStatus(visit.listingId, 'occupied', visit.landlordId, true);
       } catch {
         // Ignore if already updated
       }
@@ -864,6 +864,44 @@ export class VisitsService implements OnModuleInit {
         )
         .catch(() => undefined);
     }
+    return this.toPublic(visit, actorId);
+  }
+
+  async regenerateEntryOtp(visitId: string, actorId: string, isAdmin = false): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    if (!isAdmin && visit.seekerId !== actorId) {
+      throw new ForbiddenException({
+        code: 'OTP_REGENERATE_FORBIDDEN',
+        message: 'Only the seeker can regenerate the visit entry OTP.',
+      });
+    }
+    if (
+      visit.status === 'completed' ||
+      visit.status === 'cancelled_seeker' ||
+      visit.status === 'cancelled_owner' ||
+      visit.status === 'timeout_unavailable'
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_STATE',
+        message: `Cannot regenerate OTP for a visit in status "${visit.status}".`,
+      });
+    }
+
+    const newOtpPlain = String(randomInt(1000, 10000));
+    const newOtpHash = sha256Hex(newOtpPlain);
+    const nowIso = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE visit_requests SET entry_otp_hash = $2 WHERE id = $1`,
+        [visit.id, newOtpHash],
+      );
+    }
+
+    visit.entryOtpPlain = newOtpPlain;
+    visit.entryOtpHash = newOtpHash;
+    visit.updatedAt = nowIso;
+    this.emitVisitUpdate(visit);
     return this.toPublic(visit, actorId);
   }
 }

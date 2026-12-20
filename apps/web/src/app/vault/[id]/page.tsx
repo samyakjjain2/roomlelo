@@ -19,6 +19,8 @@ import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../../lib/auth-context';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
 export default function OfferVaultDetailPage({
   params,
 }: {
@@ -30,6 +32,7 @@ export default function OfferVaultDetailPage({
 
   const [offer, setOffer] = useState<OfferSummary | null>(null);
   const [ledger, setLedger] = useState<OfferLedgerResponse | null>(null);
+  const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpInput, setOtpInput] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -51,6 +54,12 @@ export default function OfferVaultDetailPage({
       return;
     }
     void loadAll();
+    void fetch(`${API_BASE}/api/v1/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h: { devHelpersEnabled?: boolean } | null) => {
+        if (h?.devHelpersEnabled) setDevHelpersEnabled(true);
+      })
+      .catch(() => undefined);
   }, [loadAll, ready, router, user]);
 
   async function runAction(path: string, body?: object, msg?: string) {
@@ -147,20 +156,26 @@ export default function OfferVaultDetailPage({
                 {offer.pgPaymentId && <Badge tone="verified">Captured</Badge>}
               </div>
               {offer.status === 'accepted_awaiting_token' ? (
-                <Button
-                  size="sm"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() =>
-                    void runAction(
-                      `/api/v1/offers/${offer.id}/simulate-payment`,
-                      undefined,
-                      'HMAC-SHA256 webhook verified! Token held in PA escrow.',
-                    )
-                  }
-                >
-                  Pay {formatInrFromPaise(offer.tokenPaise)} into Protected Escrow
-                </Button>
+                devHelpersEnabled ? (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/offers/${offer.id}/simulate-payment`,
+                        undefined,
+                        'HMAC-SHA256 webhook verified! Token held in PA escrow.',
+                      )
+                    }
+                  >
+                    Pay {formatInrFromPaise(offer.tokenPaise)} into Protected Escrow
+                  </Button>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-900">
+                    Online escrow checkout for <strong>{formatInrFromPaise(offer.tokenPaise)}</strong> opens via Razorpay once live merchant keys are activated. Unpaid holds auto-release after 15 minutes.
+                  </div>
+                )
               ) : (
                 <p className="text-[11px] text-slate-500">
                   Payment Ref: <code className="font-mono">{offer.pgPaymentId ?? '—'}</code>
@@ -227,11 +242,26 @@ export default function OfferVaultDetailPage({
                     <CheckCircle2 className="h-4 w-4 text-teal-600" />
                     3. Move-In Handover OTP → Release Escrow
                   </span>
-                  {offer.moveInOtp && (
+                  {offer.moveInOtp ? (
                     <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                       OTP: {offer.moveInOtp}
                     </span>
-                  )}
+                  ) : user?.id === offer.seekerId ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/offers/${offer.id}/regenerate-move-in-otp`,
+                          undefined,
+                          'Fresh 4-digit Move-In OTP generated.',
+                        )
+                      }
+                      className="rounded bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      Generate Fresh OTP
+                    </button>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <input

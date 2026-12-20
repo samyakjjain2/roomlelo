@@ -130,6 +130,15 @@ export class BookingController {
     return this.service.confirmMoveInAndSettle(id, parsed.data.otp, user.sub, isAdmin(user));
   }
 
+  @Post('offers/:id/regenerate-move-in-otp')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Regenerate 4-digit Move-In handover OTP (recovers OTP after restart)' })
+  regenerateMoveInOtp(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
+    return this.service.regenerateMoveInOtp(id, user.sub, isAdmin(user));
+  }
+
   @Post('offers/:id/dispute')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

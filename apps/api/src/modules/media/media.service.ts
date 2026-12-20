@@ -16,7 +16,7 @@ import type {
   PresignMediaResponse,
 } from '@roomrenter/contracts';
 import { DatabaseService } from '../../common/database.service';
-import { resolveR2Config, signR2PutUrl } from './r2-sigv4.util';
+import { resolveR2Config, signR2HeadUrl, signR2PutUrl } from './r2-sigv4.util';
 
 interface PendingUpload {
   id: string;
@@ -237,7 +237,49 @@ export class MediaService implements OnModuleInit {
       throw new BadRequestException({ code: 'UPLOAD_INCOMPLETE', message: 'File bytes not uploaded yet' });
     }
 
-    const sha256 = slot.sha256 ?? '';
+    let sha256 = slot.sha256 ?? '';
+    let verifiedSizeBytes = slot.sizeBytes;
+
+    if (slot.storageDriver === 'r2_s3') {
+      const r2 = resolveR2Config();
+      if (!r2) {
+        throw new BadRequestException({
+          code: 'R2_CONFIG_MISSING',
+          message: 'R2 storage credentials are not configured.',
+        });
+      }
+      const headUrl = signR2HeadUrl(r2, slot.objectKey, 60);
+      const headRes = await fetch(headUrl, { method: 'HEAD' }).catch(() => null);
+      if (!headRes || !headRes.ok) {
+        throw new BadRequestException({
+          code: 'UPLOAD_INCOMPLETE',
+          message: 'Uploaded object was not found in cloud storage. Please retry upload.',
+        });
+      }
+      const contentLen = Number(headRes.headers.get('content-length') ?? '0');
+      if (!Number.isFinite(contentLen) || contentLen <= 0) {
+        throw new BadRequestException({
+          code: 'UPLOAD_EMPTY',
+          message: 'Uploaded object is empty.',
+        });
+      }
+      if (contentLen > 25 * 1024 * 1024) {
+        throw new BadRequestException({
+          code: 'FILE_TOO_LARGE',
+          message: 'File exceeds 25 MB limit.',
+        });
+      }
+      verifiedSizeBytes = contentLen;
+      const checksumHeader = headRes.headers.get('x-amz-checksum-sha256')?.trim();
+      const rawEtag = headRes.headers.get('etag')?.replaceAll('"', '').trim();
+      if (checksumHeader) {
+        sha256 = checksumHeader;
+      } else if (rawEtag) {
+        sha256 = `etag:${rawEtag}`;
+      }
+    }
+
+    slot.sizeBytes = verifiedSizeBytes;
     const existingDupId = sha256 ? this.seenHashes.get(sha256) ?? null : null;
     const duplicateWarning = existingDupId !== null && existingDupId !== assetId;
     if (sha256 && !existingDupId) {

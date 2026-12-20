@@ -447,70 +447,77 @@ export class InventoryStore implements OnModuleInit {
     }
   }
 
-  confirmAvailability(id: string, userId: string, isAdmin: boolean): ListingSummary {
+  async confirmAvailability(id: string, userId: string, isAdmin: boolean): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
+    const nextStatus: ListingSummary['status'] =
+      listing.status === 'stale_warning' || listing.status === 'auto_paused'
+        ? 'active_verified'
+        : listing.status;
+    if (this.pool) {
+      await this.pool.query(
+        `UPDATE listings SET freshness_score = 100, last_confirmed_at = NOW(), status = $2 WHERE id = $1`,
+        [listing.id, nextStatus],
+      );
+    }
     listing.freshnessScore = 100;
     listing.lastConfirmedAt = new Date().toISOString();
-    if (listing.status === 'stale_warning' || listing.status === 'auto_paused') {
-      listing.status = 'active_verified';
-    }
-    if (this.pool) {
-      void this.pool
-        .query(
-          `UPDATE listings SET freshness_score = 100, last_confirmed_at = NOW(), status = $2 WHERE id = $1`,
-          [listing.id, listing.status],
-        )
-        .catch((err) => this.logger.warn(`confirmAvailability persist failed: ${err instanceof Error ? err.message : err}`));
-    }
+    listing.status = nextStatus;
     return listing;
   }
 
-  updateStatus(
+  async updateStatus(
     id: string,
     nextStatus: ListingSummary['status'],
     userId: string,
     isAdmin: boolean,
-  ): ListingSummary {
+  ): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
-    listing.status = nextStatus;
-    if (nextStatus === 'active_verified') {
-      listing.freshnessScore = 100;
-      listing.lastConfirmedAt = new Date().toISOString();
-    }
+    const nextFreshness = nextStatus === 'active_verified' ? 100 : listing.freshnessScore;
     if (this.pool) {
-      void this.pool
-        .query(
-          `UPDATE listings SET status = $2, freshness_score = $3 WHERE id = $1`,
-          [listing.id, listing.status, listing.freshnessScore],
-        )
-        .catch((err) => this.logger.warn(`updateStatus persist failed: ${err instanceof Error ? err.message : err}`));
+      await this.pool.query(
+        `UPDATE listings SET status = $2, freshness_score = $3${
+          nextStatus === 'active_verified' ? ', last_confirmed_at = NOW(), reserved_until = NULL' : ''
+        } WHERE id = $1`,
+        [listing.id, nextStatus, nextFreshness],
+      );
+    }
+    listing.status = nextStatus;
+    listing.freshnessScore = nextFreshness;
+    if (nextStatus === 'active_verified') {
+      listing.lastConfirmedAt = new Date().toISOString();
     }
     return listing;
   }
 
-  approve(id: string): ListingSummary {
+  async approve(id: string): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
+    if (this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `UPDATE listings SET status = 'active_verified', freshness_score = 100, last_confirmed_at = NOW() WHERE id = $1`,
+          [listing.id],
+        );
+        await client.query(
+          `UPDATE properties p SET verification_tier = 'field_verified', verified_at = NOW()
+           FROM listings l WHERE l.id = $1 AND l.property_id = p.id`,
+          [listing.id],
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
     listing.status = 'active_verified';
     listing.verificationTier = 'field_verified';
     listing.freshnessScore = 100;
     listing.lastConfirmedAt = new Date().toISOString();
-    if (this.pool) {
-      void this.pool
-        .query(
-          `UPDATE listings SET status = 'active_verified', freshness_score = 100, last_confirmed_at = NOW() WHERE id = $1`,
-          [listing.id],
-        )
-        .catch((err) => this.logger.warn(`approve listing persist failed: ${err instanceof Error ? err.message : err}`));
-      void this.pool
-        .query(
-          `UPDATE properties p SET verification_tier = 'field_verified', verified_at = NOW()
-           FROM listings l WHERE l.id = $1 AND l.property_id = p.id`,
-          [listing.id],
-        )
-        .catch((err) => this.logger.warn(`approve property persist failed: ${err instanceof Error ? err.message : err}`));
-    }
     return listing;
   }
 }

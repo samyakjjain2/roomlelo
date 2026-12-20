@@ -24,7 +24,12 @@ import {
 import { Observable } from 'rxjs';
 import { CurrentUser } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { safeCompareHex, verifyAccessJwt, type AccessTokenPayload } from '../auth/token.util';
+import {
+  resolveJwtAccessSecret,
+  safeCompareHex,
+  verifyAccessJwt,
+  type AccessTokenPayload,
+} from '../auth/token.util';
 import { CommsService } from './comms.service';
 
 function isAdmin(user: AccessTokenPayload): boolean {
@@ -93,9 +98,9 @@ export class CommsController {
     const rawToken =
       queryToken?.trim() ||
       (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
-    const secret =
-      this.config.get<string>('JWT_ACCESS_SECRET') ??
-      'dev_access_secret_replace_with_32_plus_chars';
+    const secret = resolveJwtAccessSecret(
+      this.config.get<string>('JWT_ACCESS_SECRET'),
+    );
     const user = rawToken ? verifyAccessJwt(rawToken, secret) : null;
     if (!user) {
       throw new UnauthorizedException({
