@@ -129,6 +129,9 @@ export default function AdminConsolePage() {
           `Freshness sweep done: checked ${result.checked}, decayed ${result.decayed}, warned ${result.warned}, auto-paused ${result.autoPaused}.`,
         );
         await load();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Freshness sweep failed.');
       }
     } finally {
       setBusy(false);

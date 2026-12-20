@@ -80,9 +80,9 @@ export async function generateMetadata({
 }
 
 function localitySlug(locality: string): string {
-  const t = locality.split(' ');
-  const hub = t[0] === 'HSR' || t[0] === 'BTM' || t[0] === 'JP' ? t.slice(0, 2).join(' ') : (t[0] ?? locality);
-  return hub.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const lower = locality.trim().toLowerCase();
+  if (lower.includes('palasia')) return 'palasia';
+  return lower.replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 }
 
 export default async function ListingDetailPage({

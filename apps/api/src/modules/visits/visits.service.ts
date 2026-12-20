@@ -362,10 +362,16 @@ export class VisitsService implements OnModuleInit {
 
   async createVisit(seekerId: string, input: CreateVisitRequest): Promise<VisitSummary> {
     const listing = this.inventory.findByIdOrSlug(input.listingId);
-    if (listing.status === 'occupied' || listing.status === 'delisted') {
+    if (seekerId === listing.ownerId) {
+      throw new BadRequestException({
+        code: 'CANNOT_VISIT_OWN_LISTING',
+        message: 'Property owners cannot request a visit on their own listing.',
+      });
+    }
+    if (listing.status !== 'active_verified' && listing.status !== 'stale_warning') {
       throw new BadRequestException({
         code: 'LISTING_UNAVAILABLE',
-        message: 'This property is no longer available for visits.',
+        message: `Listing is currently "${listing.status}" and not open for visits.`,
       });
     }
 
@@ -532,6 +538,12 @@ export class VisitsService implements OnModuleInit {
     if (!isAdminOrDev && visit.landlordId !== actorId) {
       throw new ForbiddenException({ code: 'VISIT_FORBIDDEN', message: 'Only property owner can confirm' });
     }
+    if (visit.status !== 'requested') {
+      throw new BadRequestException({
+        code: 'INVALID_VISIT_STATE',
+        message: `Visit is already "${visit.status}" and cannot be confirmed or declined again.`,
+      });
+    }
 
     const nowIso = new Date().toISOString();
     visit.ownerRespondedAt = nowIso;
@@ -615,8 +627,14 @@ export class VisitsService implements OnModuleInit {
       this.captains.set(captainId, profile);
     }
 
+    const nowMs = Date.now();
     const offeredDispatches = Array.from(this.dispatches.values())
-      .filter((d) => d.captainId === captainId && d.status === 'offered')
+      .filter(
+        (d) =>
+          d.captainId === captainId &&
+          d.status === 'offered' &&
+          new Date(d.expiresAt).getTime() > nowMs,
+      )
       .map((d) => {
         const visit = this.visits.get(d.visitRequestId);
         return visit ? { dispatch: d, visit: this.toPublic(visit, captainId) } : null;

@@ -4,13 +4,16 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateListingWizardRequestSchema,
@@ -19,7 +22,11 @@ import {
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
-import type { AccessTokenPayload } from '../auth/token.util';
+import {
+  resolveJwtAccessSecret,
+  verifyAccessJwt,
+  type AccessTokenPayload,
+} from '../auth/token.util';
 import { MediaService } from '../media/media.service';
 import { InventoryStore } from './inventory.store';
 
@@ -33,6 +40,7 @@ export class InventoryController {
   constructor(
     private readonly store: InventoryStore,
     private readonly mediaService: MediaService,
+    private readonly config: ConfigService,
   ) {}
 
   @Get()
@@ -94,8 +102,25 @@ export class InventoryController {
 
   @Get(':idOrSlug')
   @ApiOperation({ summary: 'Get single listing details by ID or SEO slug' })
-  getOne(@Param('idOrSlug') idOrSlug: string) {
-    return this.store.findByIdOrSlug(idOrSlug);
+  getOne(
+    @Param('idOrSlug') idOrSlug: string,
+    @Headers('authorization') authHeader?: string,
+  ) {
+    const listing = this.store.findByIdOrSlug(idOrSlug);
+    const isPublic =
+      listing.status === 'active_verified' ||
+      listing.status === 'stale_warning' ||
+      listing.status === 'reserved';
+    if (isPublic) return listing;
+
+    const rawToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const viewer = rawToken
+      ? verifyAccessJwt(rawToken, resolveJwtAccessSecret(this.config.get<string>('JWT_ACCESS_SECRET')))
+      : null;
+    if (viewer && (isAdminUser(viewer) || viewer.sub === listing.ownerId)) {
+      return listing;
+    }
+    throw new NotFoundException({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' });
   }
 
   @Post(':id/confirm-availability')

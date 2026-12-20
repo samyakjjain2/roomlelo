@@ -94,6 +94,9 @@ export default function LandlordDashboardPage() {
             : `Visit updated: ${action}`,
         );
         await loadMine();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not update visit.');
       }
     } finally {
       setBusyId(null);
@@ -126,6 +129,9 @@ export default function LandlordDashboardPage() {
       if (res.ok) {
         setToast('Availability confirmed! Freshness reset to 100% and listing is Active.');
         await loadMine();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not confirm availability.');
       }
     } finally {
       setBusyId(null);
@@ -140,6 +146,9 @@ export default function LandlordDashboardPage() {
       if (res.ok) {
         setToast('Listing verified & live (dev fast-track approval).');
         await loadMine();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not approve listing.');
       }
     } finally {
       setBusyId(null);
@@ -157,6 +166,9 @@ export default function LandlordDashboardPage() {
       if (res.ok) {
         setToast(`Listing status updated to "${status}".`);
         await loadMine();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not update listing status.');
       }
     } finally {
       setBusyId(null);

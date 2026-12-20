@@ -112,6 +112,7 @@ export default function NewListingWizardPage() {
     setError(null);
     setUploading(true);
     try {
+      let nextSortOrder = media.length;
       for (const file of Array.from(files)) {
         const presignRes = await apiFetch('/api/v1/media/presign', {
           method: 'POST',
@@ -138,9 +139,12 @@ export default function NewListingWizardPage() {
 
         const compRes = await apiFetch(`/api/v1/media/${slot.assetId}/complete`, {
           method: 'POST',
-          body: JSON.stringify({ sortOrder: media.length }),
+          body: JSON.stringify({ sortOrder: nextSortOrder++ }),
         });
-        if (!compRes.ok) throw new Error('Media completion failed');
+        if (!compRes.ok) {
+          const b = (await compRes.json().catch(() => ({}))) as { message?: string };
+          throw new Error(b.message ?? 'Media completion failed');
+        }
         const asset = (await compRes.json()) as MediaAsset;
         setMedia((prev) => [...prev, asset]);
       }

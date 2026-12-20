@@ -19,6 +19,8 @@ import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
 interface CaptainDash {
   profile: CaptainProfile;
   offeredDispatches: Array<{ dispatch: DispatchAssignment; visit: VisitSummary }>;
@@ -29,13 +31,22 @@ export default function CaptainAppPage() {
   const router = useRouter();
   const { user, ready, apiFetch } = useAuth();
   const [dash, setDash] = useState<CaptainDash | null>(null);
+  const [roleDenied, setRoleDenied] = useState(false);
+  const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpByVisit, setOtpByVisit] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadDash = useCallback(async () => {
     const res = await apiFetch('/api/v1/captains/me');
-    if (res.ok) setDash((await res.json()) as CaptainDash);
+    if (res.status === 403) {
+      setRoleDenied(true);
+      return;
+    }
+    if (res.ok) {
+      setRoleDenied(false);
+      setDash((await res.json()) as CaptainDash);
+    }
   }, [apiFetch]);
 
   useEffect(() => {
@@ -44,6 +55,12 @@ export default function CaptainAppPage() {
       router.replace('/login');
       return;
     }
+    void fetch(`${API_BASE}/api/v1/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h: { devHelpersEnabled?: boolean } | null) => {
+        if (h?.devHelpersEnabled) setDevHelpersEnabled(true);
+      })
+      .catch(() => undefined);
     void loadDash();
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || !document.hidden) {
@@ -71,6 +88,9 @@ export default function CaptainAppPage() {
       if (res.ok) {
         setToast(dash.profile.isOnline ? 'You are now Off Duty.' : 'You are ONLINE — ready for H3 dispatches!');
         await loadDash();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not update duty status.');
       }
     } finally {
       setBusy(false);
@@ -87,6 +107,9 @@ export default function CaptainAppPage() {
       if (res.ok) {
         setToast(accept ? 'Dispatch accepted! Navigate to property.' : 'Skipped — cascaded to next nearby Captain.');
         await loadDash();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not respond to dispatch.');
       }
     } finally {
       setBusy(false);
@@ -110,6 +133,21 @@ export default function CaptainAppPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (roleDenied) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-6 text-center text-slate-200">
+        <Bike className="h-10 w-10 text-amber-400" />
+        <h1 className="font-display text-xl font-bold text-white">Verified Captain Access Only</h1>
+        <p className="max-w-md text-sm text-slate-400">
+          Your account is not onboarded as a background-verified RoomLelo Visit Captain yet. Ask an admin to grant the <code className="font-mono text-amber-300">captain</code> role.
+        </p>
+        <Link href="/explore" className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300">
+          Back to Explore
+        </Link>
+      </div>
+    );
   }
 
   if (!ready || !user || !dash) {
@@ -273,20 +311,22 @@ export default function CaptainAppPage() {
 
               {(job.status === 'captain_dispatched' || job.status === 'en_route') && (
                 <div className="space-y-2 border-t border-slate-800 pt-3">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      void postAction(
-                        `/api/v1/visits/${job.id}/simulate-step?arrive=true`,
-                        undefined,
-                        'Arrived inside 100m geofence! Enter Seeker OTP to check in.',
-                      )
-                    }
-                  >
-                    Simulate Arrival at Door (&lt;100m)
-                  </Button>
+                  {devHelpersEnabled && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void postAction(
+                          `/api/v1/visits/${job.id}/simulate-step?arrive=true`,
+                          undefined,
+                          'Arrived inside 100m geofence! Enter Seeker OTP to check in.',
+                        )
+                      }
+                    >
+                      Simulate Arrival at Door (&lt;100m)
+                    </Button>
+                  )}
                   <div className="flex gap-2">
                     <input
                       value={otpByVisit[job.id] ?? ''}

@@ -206,7 +206,8 @@ export class VisitsController {
 
 @ApiTags('captains')
 @Controller()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('captain', 'admin')
 @ApiBearerAuth()
 export class CaptainsController {
   constructor(private readonly service: VisitsService) {}

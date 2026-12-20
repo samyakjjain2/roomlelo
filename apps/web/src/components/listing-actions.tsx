@@ -35,7 +35,10 @@ export function ListingActions({
   }, [listingId, locality, user?.id]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setSaved(false);
+      return;
+    }
     void (async () => {
       const res = await apiFetch('/api/v1/saved/ids');
       if (res.ok) {
@@ -56,6 +59,9 @@ export function ListingActions({
       setSaved(body.saved);
       setMsg(body.saved ? 'Saved to your shortlist!' : 'Removed from shortlist.');
       if (body.saved) trackEvent('shortlist_toggle', { userId: user.id, listingId, locality });
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setMsg(b.message ?? 'Could not update shortlist.');
     }
   }
 
@@ -121,6 +127,9 @@ export function ListingActions({
     if (res.ok) {
       const thread = (await res.json()) as ChatThreadSummary;
       router.push(`/inbox?thread=${thread.id}`);
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setMsg(b.message ?? 'Could not start chat.');
     }
   }
 
@@ -161,6 +170,9 @@ export function ListingActions({
     });
     if (res.ok) {
       setMsg('Reported to Trust & Safety team for review.');
+    } else {
+      const b = (await res.json().catch(() => ({}))) as { message?: string };
+      setMsg(b.message ?? 'Could not submit report.');
     }
   }
 
