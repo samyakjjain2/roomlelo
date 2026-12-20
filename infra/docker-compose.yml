@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: roomrenter-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: roomrenter
+      POSTGRES_PASSWORD: roomrenter_dev
+      POSTGRES_DB: roomrenter
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roomrenter -d roomrenter"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: roomrenter-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  typesense:
+    image: typesense/typesense:27.1
+    container_name: roomrenter-typesense
+    restart: unless-stopped
+    command:
+      - "--data-dir=/data"
+      - "--api-key=roomrenter_dev_typesense_key"
+      - "--enable-cors"
+    ports:
+      - "8108:8108"
+    volumes:
+      - typesense_data:/data
+
+  minio:
+    image: minio/minio:latest
+    container_name: roomrenter-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: roomrenter_minio
+      MINIO_ROOT_PASSWORD: roomrenter_minio_secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  pg_data:
+  redis_data:
+  typesense_data:
+  minio_data:

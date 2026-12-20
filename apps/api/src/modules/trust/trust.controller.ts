@@ -1,0 +1,93 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CreateReportRequestSchema } from '@roomrenter/contracts';
+import { CurrentUser, Roles } from '../auth/auth.decorators';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import type { AccessTokenPayload } from '../auth/token.util';
+import { TrustService } from './trust.service';
+
+@ApiTags('trust-and-admin')
+@Controller()
+export class TrustController {
+  constructor(private readonly service: TrustService) {}
+
+  @Post('reports')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Report a fake, stale, or spam listing' })
+  createReport(@CurrentUser() user: AccessTokenPayload, @Body() body: unknown) {
+    const parsed = CreateReportRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid report' });
+    }
+    return this.service.createReport(user.sub, parsed.data);
+  }
+
+  @Get('admin/overview')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Admin & Trust/Safety console overview, queue, H3 heatmap & audit logs' })
+  overview(@CurrentUser() user: AccessTokenPayload) {
+    return this.service.getAdminOverview(user.sub);
+  }
+
+  @Post('admin/listings/:id/verify')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve or reject a pending listing (logged to audit_logs)' })
+  verify(
+    @Param('id') id: string,
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() body: { action?: 'approve' | 'reject' },
+  ) {
+    return this.service.verifyListing(id, user.sub, body.action === 'reject' ? 'reject' : 'approve');
+  }
+
+  @Post('admin/reports/:id/resolve')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resolve report (valid_pause auto-pauses ghost listing)' })
+  resolveReport(
+    @Param('id') id: string,
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() body: { resolution?: 'valid_pause' | 'dismiss' },
+  ) {
+    return this.service.resolveReport(id, user.sub, body.resolution === 'dismiss' ? 'dismiss' : 'valid_pause');
+  }
+
+  @Post('admin/freshness-sweep')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Manually trigger ghost-listing freshness decay & auto-pause sweep' })
+  sweep(@CurrentUser() user: AccessTokenPayload) {
+    return this.service.runFreshnessSweep(user.sub);
+  }
+
+  @Post('admin/disputes/:offerId/refund')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resolve escrow dispute via 100% Deposit Shield refund & relist' })
+  refundDispute(@Param('offerId') offerId: string, @CurrentUser() user: AccessTokenPayload) {
+    return this.service.refundDispute(offerId, user.sub);
+  }
+}

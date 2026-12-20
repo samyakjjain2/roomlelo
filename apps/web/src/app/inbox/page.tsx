@@ -1,0 +1,410 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  ArrowLeft,
+  Home,
+  MessageSquare,
+  PhoneCall,
+  PhoneOff,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import type {
+  ChatMessage,
+  ChatThreadSummary,
+  MaskedCallLog,
+} from '@roomrenter/contracts';
+import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { useAuth } from '../../lib/auth-context';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
+function InboxContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, ready, apiFetch } = useAuth();
+
+  const [tab, setTab] = useState<'chats' | 'calls'>('chats');
+  const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(
+    searchParams.get('thread'),
+  );
+  const [activeThread, setActiveThread] = useState<ChatThreadSummary | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const [callLogs, setCallLogs] = useState<MaskedCallLog[]>([]);
+  const [activeCall, setActiveCall] = useState<MaskedCallLog | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const loadThreads = useCallback(async () => {
+    const [tRes, cRes] = await Promise.all([
+      apiFetch('/api/v1/chats'),
+      apiFetch('/api/v1/calls/logs'),
+    ]);
+    if (tRes.ok) {
+      const list = (await tRes.json()) as ChatThreadSummary[];
+      setThreads(list);
+      if (!activeThreadId && list[0]) {
+        setActiveThreadId(list[0].id);
+      }
+    }
+    if (cRes.ok) setCallLogs((await cRes.json()) as MaskedCallLog[]);
+  }, [activeThreadId, apiFetch]);
+
+  const loadMessages = useCallback(
+    async (threadId: string) => {
+      const res = await apiFetch(`/api/v1/chats/${threadId}/messages`);
+      if (res.ok) {
+        const body = (await res.json()) as {
+          thread: ChatThreadSummary;
+          messages: ChatMessage[];
+        };
+        setActiveThread(body.thread);
+        setMessages(body.messages);
+      }
+    },
+    [apiFetch],
+  );
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    void loadThreads();
+  }, [loadThreads, ready, router, user]);
+
+  useEffect(() => {
+    if (!activeThreadId || !user) return;
+    void loadMessages(activeThreadId);
+
+    const es = new EventSource(`${API_BASE}/api/v1/chats/${activeThreadId}/stream`);
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data) as ChatMessage;
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+        );
+      } catch {
+        // ignore
+      }
+    };
+    return () => es.close();
+  }, [activeThreadId, loadMessages, user]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
+
+  async function handleSend(e?: React.FormEvent, customText?: string) {
+    if (e) e.preventDefault();
+    const text = (customText ?? draft).trim();
+    if (!text || !activeThreadId) return;
+    setSending(true);
+    try {
+      const res = await apiFetch(`/api/v1/chats/${activeThreadId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body: text }),
+      });
+      if (res.ok) {
+        const msg = (await res.json()) as ChatMessage;
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+        );
+        if (!customText) setDraft('');
+        void loadThreads();
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleSafeCall() {
+    if (!activeThread) return;
+    const res = await apiFetch('/api/v1/calls/masked-bridge', {
+      method: 'POST',
+      body: JSON.stringify({ listingId: activeThread.listingId, threadId: activeThread.id }),
+    });
+    if (res.ok) {
+      const call = (await res.json()) as MaskedCallLog;
+      setActiveCall(call);
+      setCallLogs((prev) => [call, ...prev]);
+    }
+  }
+
+  async function handleHangUp() {
+    if (!activeCall) return;
+    const res = await apiFetch(`/api/v1/calls/${activeCall.id}/webhook-complete`, {
+      method: 'POST',
+      body: JSON.stringify({ durationSec: 48, status: 'completed' }),
+    });
+    if (res.ok) {
+      setActiveCall(null);
+      await loadThreads();
+    }
+  }
+
+  if (!ready || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Loading inbox...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-3">
+            <Link href="/explore" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+              <ArrowLeft className="h-4 w-4" />
+              Explore
+            </Link>
+            <span className="text-slate-300">|</span>
+            <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
+              <ShieldCheck className="h-4 w-4 text-teal-600" />
+              Safe Inbox &amp; Masked Calls
+            </span>
+          </div>
+          <Link href="/" className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <Home className="h-4 w-4" />
+          </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto grid w-full max-w-6xl flex-1 overflow-hidden border-x border-slate-200 bg-white lg:grid-cols-[320px_1fr]">
+        {/* Left Sidebar */}
+        <aside className="flex flex-col overflow-y-auto border-r border-slate-200 bg-slate-50/70">
+          <div className="flex gap-1 border-b border-slate-200 p-2.5">
+            <button
+              type="button"
+              onClick={() => setTab('chats')}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${
+                tab === 'chats' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Chats ({threads.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('calls')}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${
+                tab === 'calls' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              <PhoneCall className="h-3.5 w-3.5" />
+              Calls ({callLogs.length})
+            </button>
+          </div>
+
+          {tab === 'chats' ? (
+            <div className="divide-y divide-slate-200">
+              {threads.length === 0 && (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No chats yet. Open any listing and tap Chat &amp; Safe Call.
+                </div>
+              )}
+              {threads.map((t) => {
+                const active = t.id === activeThreadId;
+                const otherName = t.seekerId === user.id ? t.landlordName : t.seekerName;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveThreadId(t.id)}
+                    className={`w-full space-y-1 p-3.5 text-left transition ${
+                      active ? 'bg-teal-50' : 'hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900">{otherName}</span>
+                      {t.redactedCount > 0 && (
+                        <Badge tone="warning">
+                          <ShieldAlert className="h-2.5 w-2.5" />
+                          {t.redactedCount}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="truncate text-[11px] font-medium text-teal-700">
+                      {t.listingTitle}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-500">
+                      {t.lastMessagePreview ?? 'Start chatting securely'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {callLogs.length === 0 && (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No masked calls logged yet.
+                </div>
+              )}
+              {callLogs.map((c) => (
+                <div key={c.id} className="space-y-1 p-3.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{c.counterpartyName}</span>
+                    <Badge tone={c.status === 'completed' ? 'verified' : 'live'}>
+                      {c.status}
+                    </Badge>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    via <code className="font-mono">{c.virtualNumber}</code>
+                    {c.durationSec > 0 ? ` · ${c.durationSec}s` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+
+        {/* Right Chat Room */}
+        <main className="flex flex-col overflow-hidden">
+          {!activeThread ? (
+            <div className="flex flex-1 items-center justify-center p-8 text-sm text-slate-500">
+              Select a conversation to start chatting securely.
+            </div>
+          ) : (
+            <>
+              {/* Thread Header */}
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+                <div className="min-w-0">
+                  <div className="truncate font-display text-sm font-bold text-slate-900">
+                    {activeThread.listingTitle}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {activeThread.locality} · Anti-Leakage Masking Active
+                  </div>
+                </div>
+                <Button size="sm" variant="primary" onClick={() => void handleSafeCall()}>
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  Safe Call (Masked)
+                </Button>
+              </div>
+
+              {/* Active Masked Call Card */}
+              {activeCall && (
+                <div className="flex items-center justify-between border-b border-teal-200 bg-teal-600 px-4 py-2.5 text-xs text-white">
+                  <div className="flex items-center gap-2">
+                    <PhoneCall className="h-4 w-4 animate-pulse" />
+                    <span>
+                      Bridging to <strong>{activeCall.counterpartyName}</strong> via{' '}
+                      <code className="rounded bg-white/15 px-1.5 py-0.5 font-mono">
+                        {activeCall.virtualNumber}
+                      </code>{' '}
+                      (real phone hidden)
+                    </span>
+                  </div>
+                  <Button size="sm" variant="accent" onClick={() => void handleHangUp()}>
+                    <PhoneOff className="h-3.5 w-3.5" />
+                    End (Simulate 48s)
+                  </Button>
+                </div>
+              )}
+
+              {/* Anti-Leakage Shield Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
+                  Phone numbers, spelled digits, emails, UPI IDs &amp; WA links auto-mask until booking.
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  <Chip onClick={() => void handleSend(undefined, 'Call me at 9876543210 directly')}>
+                    Test Phone
+                  </Chip>
+                  <Chip onClick={() => void handleSend(undefined, 'Pay token to rahul@okicici')}>
+                    Test UPI
+                  </Chip>
+                  <Chip onClick={() => void handleSend(undefined, 'Email me at owner@gmail.com')}>
+                    Test Email
+                  </Chip>
+                </div>
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-4">
+                {messages.map((m) => {
+                  const mine = m.senderId === user.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+                    >
+                      <span className="mb-0.5 text-[10px] font-medium text-slate-400">
+                        {mine ? 'You' : m.senderName}
+                      </span>
+                      <div
+                        className={`max-w-md rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
+                          mine
+                            ? 'rounded-tr-sm bg-teal-600 text-white'
+                            : 'rounded-tl-sm border border-slate-200 bg-white text-slate-900'
+                        }`}
+                      >
+                        <p>{m.body}</p>
+                        {m.wasRedacted && (
+                          <div
+                            className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              mine
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            <ShieldAlert className="h-3 w-3" />
+                            Auto-redacted: {m.redactionReasons.join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+
+              {/* Composer */}
+              <form
+                onSubmit={(e) => void handleSend(e)}
+                className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
+              >
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Ask about move-in date, rules, parking..."
+                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-teal-600 focus:bg-white"
+                />
+                <Button type="submit" variant="primary" size="md" disabled={sending || !draft.trim()}>
+                  <Send className="h-4 w-4" />
+                  Send
+                </Button>
+              </form>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default function InboxPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+          Loading safe inbox...
+        </div>
+      }
+    >
+      <InboxContent />
+    </Suspense>
+  );
+}

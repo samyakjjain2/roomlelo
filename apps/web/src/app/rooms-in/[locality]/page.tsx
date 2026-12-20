@@ -1,0 +1,266 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, Bell, Home, MapPin, ShieldCheck, Zap } from 'lucide-react';
+import type { LocalityPageResponse } from '@roomrenter/contracts';
+import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { Badge, Button, Card } from '@roomrenter/ui';
+
+const API_BASE =
+  process.env.API_INTERNAL_URL ??
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+  'http://localhost:4000';
+
+async function fetchLocality(slug: string): Promise<LocalityPageResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/localities/${encodeURIComponent(slug)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as LocalityPageResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locality: string }>;
+}): Promise<Metadata> {
+  const { locality } = await params;
+  const data = await fetchLocality(locality);
+  if (!data) return { title: 'Locality Not Found | RoomRenter' };
+
+  return {
+    title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomRenter`,
+    description: `Browse ${data.totalListings} verified rooms & flats in ${data.name}. Median rent ${formatInrFromPaise(data.medianRentPaise)}/mo. Instant visit dispatch & transparent pricing.`,
+  };
+}
+
+export default async function LocalitySeoPage({
+  params,
+}: {
+  params: Promise<{ locality: string }>;
+}) {
+  const { locality } = await params;
+  const data = await fetchLocality(locality);
+  if (!data) notFound();
+
+  // Compute BHK median bar chart data from live listings
+  const bhkBuckets = new Map<string, number[]>();
+  for (const item of data.listings) {
+    const label = item.bhkType === 'private_room' ? 'Private Room' : item.bhkType.toUpperCase();
+    const arr = bhkBuckets.get(label) ?? [];
+    arr.push(item.rentMonthlyPaise);
+    bhkBuckets.set(label, arr);
+  }
+  const bhkMedians = Array.from(bhkBuckets.entries()).map(([label, rents]) => {
+    const sorted = [...rents].sort((a, b) => a - b);
+    return { label, median: sorted[Math.floor(sorted.length / 2)] ?? 0, count: rents.length };
+  });
+  const maxMedian = Math.max(1, ...bhkMedians.map((b) => b.median));
+
+  // Indore 5-Axis Livability Scorecard (seedable from verified tenant reviews in Phase 2)
+  const scoresBySlug: Record<string, Array<[string, number]>> = {
+    'vijay-nagar': [['Safety', 4.5], ['Water', 4.1], ['Power', 4.4], ['Traffic', 3.4], ['Transit', 4.3]],
+    bhawarkua: [['Safety', 4.1], ['Water', 3.8], ['Power', 4.1], ['Traffic', 3.1], ['Transit', 4.2]],
+    palasia: [['Safety', 4.5], ['Water', 4.2], ['Power', 4.4], ['Traffic', 3.3], ['Transit', 4.6]],
+    'saket-nagar': [['Safety', 4.7], ['Water', 4.3], ['Power', 4.5], ['Traffic', 3.9], ['Transit', 4.1]],
+    'scheme-54': [['Safety', 4.6], ['Water', 4.2], ['Power', 4.4], ['Traffic', 3.7], ['Transit', 4.2]],
+    'scheme-78': [['Safety', 4.5], ['Water', 4.0], ['Power', 4.3], ['Traffic', 3.8], ['Transit', 3.9]],
+    'super-corridor': [['Safety', 4.3], ['Water', 3.9], ['Power', 4.3], ['Traffic', 4.4], ['Transit', 4.0]],
+    'sudama-nagar': [['Safety', 4.3], ['Water', 4.0], ['Power', 4.2], ['Traffic', 3.7], ['Transit', 3.8]],
+  };
+  const scorecard = scoresBySlug[data.slug] ?? [['Safety', 4.3], ['Water', 4.0], ['Power', 4.2], ['Traffic', 3.6], ['Transit', 4.0]];
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/explore"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Explore Map
+            </Link>
+          </div>
+          <Link href="/" className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+              <Home className="h-4 w-4" />
+            </div>
+            <span className="font-display text-sm font-bold text-slate-900">RoomRenter</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-teal-700 to-emerald-600 p-6 text-white sm:flex-row sm:items-center sm:p-8">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-xs font-medium">
+              <MapPin className="h-3.5 w-3.5" />
+              {data.city}, {data.state}
+            </div>
+            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              Verified Rooms &amp; Flats in {data.name}
+            </h1>
+            <p className="text-sm text-teal-50/90">
+              Live freshness-checked homes with true monthly cost breakdowns and instant visits.
+            </p>
+          </div>
+          <Link href={`/saved?alertLocality=${encodeURIComponent(data.name)}`}>
+            <Button variant="accent" size="md">
+              <Bell className="h-4 w-4" />
+              WhatsApp Alert for {data.name}
+            </Button>
+          </Link>
+        </div>
+
+        {/* Locality Market Stats */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'Verified Homes', value: data.totalListings },
+            { label: 'Median Rent', value: formatInrFromPaise(data.medianRentPaise) },
+            {
+              label: 'Private Rooms From',
+              value: data.minPrivateRoomPaise ? formatInrFromPaise(data.minPrivateRoomPaise) : '—',
+            },
+            {
+              label: 'Flats From',
+              value: data.minFlatPaise ? formatInrFromPaise(data.minFlatPaise) : '—',
+            },
+          ].map((stat) => (
+            <Card key={stat.label} className="p-4">
+              <div className="text-xs font-medium text-slate-500">{stat.label}</div>
+              <div className="mt-1 font-display text-2xl font-bold text-slate-900 tabular-nums">
+                {stat.value}
+              </div>
+            </Card>
+          ))}
+        </div>
+
+        {/* 5-Axis Locality Scorecard + BHK Median Bar Chart (MagicBricks P1 Pack) */}
+        <div className="grid gap-5 md:grid-cols-2">
+          <Card className="space-y-3 p-5">
+            <h2 className="font-display text-base font-bold text-slate-900">
+              {data.name} 5-Axis Livability Scorecard
+            </h2>
+            <div className="space-y-2.5 text-xs">
+              {scorecard.map(([axis, val]) => (
+                <div key={axis} className="space-y-1">
+                  <div className="flex justify-between font-medium text-slate-700">
+                    <span>{axis}</span>
+                    <span className="font-bold text-teal-700 tabular-nums">{val.toFixed(1)} / 5</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className={`h-full rounded-full ${val >= 4.0 ? 'bg-teal-600' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
+                      style={{ width: `${(val / 5) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="space-y-3 p-5">
+            <h2 className="font-display text-base font-bold text-slate-900">
+              Median Rent by Home Type
+            </h2>
+            <div className="space-y-2.5 text-xs">
+              {bhkMedians.map((b) => (
+                <div key={b.label} className="space-y-1">
+                  <div className="flex justify-between font-medium text-slate-700 tabular-nums">
+                    <span>{b.label} ({b.count})</span>
+                    <span className="font-bold text-slate-900">{formatInrFromPaise(b.median)}/mo</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
+                      style={{ width: `${Math.max(12, Math.round((b.median / maxMedian) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Link href="/tools/rent-estimator" className="inline-block pt-1 text-xs font-semibold text-teal-700 hover:underline">
+              Check if a rent quote is fair →
+            </Link>
+          </Card>
+        </div>
+
+        {/* Listings Grid */}
+        {data.listings.length === 0 ? (
+          <Card className="p-8 text-center">
+            <p className="text-sm font-semibold text-slate-800">No verified listings in {data.name} yet</p>
+            <p className="mt-1 text-xs text-slate-500">Be the first owner to post in {data.name}, Indore.</p>
+            <Link href="/landlord/new" className="mt-4 inline-block">
+              <Button size="sm" variant="primary">List Property →</Button>
+            </Link>
+          </Card>
+        ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {data.listings.map((item) => (
+            <Link key={item.id} href={`/listings/${item.slug}`}>
+              <Card className="flex h-full flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <Badge tone="verified">
+                      <ShieldCheck className="h-3 w-3" />
+                      {item.bhkType.replace('_', ' ').toUpperCase()}
+                    </Badge>
+                    {item.instantVisitReady && (
+                      <Badge tone="live">
+                        <Zap className="h-3 w-3" />
+                        Instant
+                      </Badge>
+                    )}
+                  </div>
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    {item.title}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {item.propertyName} · {item.locality}
+                  </p>
+                </div>
+                <div className="flex items-end justify-between border-t border-slate-100 pt-3 tabular-nums">
+                  <div>
+                    <div className="text-lg font-bold text-slate-900">
+                      {formatInrFromPaise(item.rentMonthlyPaise)}
+                      <span className="text-xs font-normal text-slate-500">/mo</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Total {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}/mo
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-teal-700">View →</span>
+                </div>
+              </Card>
+            </Link>
+          ))}
+        </div>
+        )}
+
+        {/* Sibling Localities (Internal SEO Links) */}
+        <Card className="space-y-3 p-5">
+          <h2 className="font-display text-sm font-bold text-slate-900">
+            Explore Nearby Indore Localities
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {data.siblingLocalities.map((sib) => (
+              <Link
+                key={sib.slug}
+                href={`/rooms-in/${sib.slug}`}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800"
+              >
+                {sib.name} ({sib.count})
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </main>
+    </div>
+  );
+}

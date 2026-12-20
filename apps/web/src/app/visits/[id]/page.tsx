@@ -1,0 +1,430 @@
+'use client';
+
+import { use, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  Bike,
+  CheckCircle2,
+  Home,
+  MapPin,
+  ShieldCheck,
+  Star,
+  Zap,
+} from 'lucide-react';
+import type { VisitSummary } from '@roomrenter/contracts';
+import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { Badge, Button, Card } from '@roomrenter/ui';
+import { useAuth } from '../../../lib/auth-context';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
+const TIMELINE_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
+  { key: 'requested', label: 'Requested' },
+  { key: 'owner_confirmed', label: 'Owner Confirmed' },
+  { key: 'captain_dispatched', label: 'Captain Assigned' },
+  { key: 'en_route', label: 'En Route' },
+  { key: 'checked_in', label: 'Checked In' },
+  { key: 'completed', label: 'Completed' },
+];
+
+function stepIndex(status: VisitSummary['status']): number {
+  const idx = TIMELINE_STEPS.findIndex((s) => s.key === status);
+  return idx >= 0 ? idx : 0;
+}
+
+export default function LiveVisitTrackerPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+  const { user, ready, apiFetch } = useAuth();
+
+  const [visit, setVisit] = useState<VisitSummary | null>(null);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [otpInput, setOtpInput] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const fetchVisit = useCallback(async () => {
+    const res = await apiFetch(`/api/v1/visits/${id}`);
+    if (res.ok) setVisit((await res.json()) as VisitSummary);
+  }, [apiFetch, id]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    void fetchVisit();
+
+    // Real-time SSE live stream!
+    const es = new EventSource(`${API_BASE}/api/v1/visits/${id}/stream`);
+    es.onopen = () => setLiveConnected(true);
+    es.onmessage = (ev) => {
+      try {
+        const next = JSON.parse(ev.data) as VisitSummary;
+        setVisit((prev) => ({
+          ...next,
+          entryOtp: next.entryOtp ?? prev?.entryOtp ?? null,
+        }));
+      } catch {
+        // ignore malformed ping
+      }
+    };
+    es.onerror = () => setLiveConnected(false);
+    return () => es.close();
+  }, [fetchVisit, id, ready, router, user]);
+
+  async function runAction(path: string, body?: object, note?: string) {
+    setBusy(true);
+    setToast(null);
+    try {
+      const res = await apiFetch(path, {
+        method: 'POST',
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const json = (await res.json()) as VisitSummary & { message?: string };
+      if (!res.ok) throw new Error(json.message ?? 'Action failed');
+      setVisit((prev) => ({ ...json, entryOtp: json.entryOtp ?? prev?.entryOtp ?? null }));
+      if (note) setToast(note);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!ready || !visit) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Loading live visit tracker...
+      </div>
+    );
+  }
+
+  const currentIdx = stepIndex(visit.status);
+  const cap = visit.assignedCaptain;
+
+  // Map projection centered between property & captain for dramatic live scooter animation
+  const distM = cap?.distanceMeters ?? 0;
+  const maxTrackM = 2500;
+  const progressRatio = cap
+    ? Math.max(0.08, Math.min(0.96, 1 - distM / maxTrackM))
+    : 0.08;
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-12">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link href="/visits" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+              <ArrowLeft className="h-4 w-4" />
+              My Visits
+            </Link>
+            <span className="text-slate-300">|</span>
+            <span className="font-display text-sm font-bold text-slate-900">Live Visit Tracker</span>
+          </div>
+          <Badge tone={liveConnected ? 'verified' : 'neutral'}>
+            <span className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            {liveConnected ? 'Live SSE' : 'Connecting'}
+          </Badge>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+        {toast && (
+          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900">
+            {toast}
+          </div>
+        )}
+
+        {/* Uber-Style Live Route Visual */}
+        <Card className="overflow-hidden">
+          <div className="relative flex h-56 flex-col justify-between bg-[#e9f2ef] p-5 sm:h-64">
+            <svg className="pointer-events-none absolute inset-0 h-full w-full">
+              <defs>
+                <pattern id="track-grid" width="36" height="36" patternUnits="userSpaceOnUse">
+                  <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#d4e2dd" strokeWidth="1" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#track-grid)" />
+              {/* Dashed route line */}
+              <line
+                x1="15%"
+                y1="52%"
+                x2="85%"
+                y2="52%"
+                stroke="#0d9488"
+                strokeWidth="4"
+                strokeDasharray="8 8"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* Top ETA Pill */}
+            <div className="relative z-10 flex items-center justify-between">
+              <Badge tone={visit.status === 'completed' ? 'verified' : 'live'}>
+                <Zap className="h-3 w-3" />
+                {visit.status.replace('_', ' ').toUpperCase()}
+              </Badge>
+              {cap && visit.status !== 'completed' && (
+                <div className="rounded-full bg-slate-900 px-3.5 py-1 text-xs font-bold text-white shadow-md tabular-nums">
+                  {cap.etaMinutes === 0 ? 'Arrived!' : `ETA ${cap.etaMinutes} min · ${cap.distanceMeters}m`}
+                </div>
+              )}
+            </div>
+
+            {/* Moving Captain Marker */}
+            <div className="relative z-10 h-14 w-full">
+              <div
+                style={{ left: `${cap ? 15 + progressRatio * 70 : 15}%` }}
+                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-out"
+              >
+                <div className="flex flex-col items-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-amber-400 text-slate-950 shadow-lg">
+                    <Bike className="h-5 w-5" />
+                  </div>
+                  <span className="mt-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow">
+                    {cap ? cap.fullName.split(' ')[0] : 'Finding Captain'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Property Destination Pin */}
+              <div style={{ left: '85%' }} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2">
+                <div className="flex flex-col items-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-teal-600 text-white shadow-lg">
+                    <Home className="h-5 w-5" />
+                  </div>
+                  <span className="mt-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-teal-800 shadow">
+                    {visit.propertyName}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative z-10 flex items-center justify-between text-[11px] font-medium text-slate-600">
+              <span className="flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 text-teal-600" />
+                {visit.locality}
+              </span>
+              <span className="tabular-nums">{formatInrFromPaise(visit.rentMonthlyPaise)}/mo</span>
+            </div>
+          </div>
+
+          {/* Stepper */}
+          <div className="border-t border-slate-200 bg-white px-5 py-4">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {TIMELINE_STEPS.map((s, idx) => (
+                <div key={s.key} className="text-center">
+                  <div
+                    className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
+                      idx <= currentIdx ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'
+                    }`}
+                  >
+                    {idx < currentIdx ? '✓' : idx + 1}
+                  </div>
+                  <div className={`text-[10px] font-semibold ${idx <= currentIdx ? 'text-teal-800' : 'text-slate-400'}`}>
+                    {s.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* Seeker OTP Card */}
+          <Card className="space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <ShieldCheck className="h-4 w-4 text-teal-600" />
+                4-Digit Entry OTP
+              </span>
+              <Badge tone="verified">Seeker Only</Badge>
+            </div>
+            <div className="rounded-2xl bg-slate-900 px-6 py-4 text-center">
+              <div className="font-mono text-4xl font-extrabold tracking-[0.45em] text-amber-300 tabular-nums">
+                {visit.entryOtp ?? '••••'}
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-300">
+                Share this OTP with your Visit Captain ONLY when you meet at the property door.
+              </p>
+            </div>
+            {visit.assignedCaptain && (
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <div>
+                  <div className="font-bold text-slate-900">{visit.assignedCaptain.fullName}</div>
+                  <div className="text-[11px] text-slate-500">Verified Visit Captain</div>
+                </div>
+                <Badge tone="live">
+                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                  {visit.assignedCaptain.rating.toFixed(1)}
+                </Badge>
+              </div>
+            )}
+          </Card>
+
+          {/* Interactive Demo / Action Controls */}
+          <Card className="space-y-3 p-5">
+            <h2 className="font-display text-sm font-bold text-slate-900">
+              Live Simulation Controls (Single-Tab Walkthrough)
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Walk through the entire Uber-style dispatch here — or open{' '}
+              <Link href="/landlord" className="font-semibold text-teal-700 underline">/landlord</Link> and{' '}
+              <Link href="/captain" className="font-semibold text-teal-700 underline">/captain</Link> in separate tabs!
+            </p>
+
+            {visit.status === 'requested' && (
+              <Button
+                className="w-full"
+                disabled={busy}
+                onClick={() =>
+                  void runAction(
+                    `/api/v1/visits/${visit.id}/owner-confirm`,
+                    { action: 'confirm' },
+                    'Owner confirmed! H3 k-Ring engine dispatched nearest Captain.',
+                  )
+                }
+              >
+                1. Confirm as Landlord → Dispatch Captain
+              </Button>
+            )}
+
+            {visit.status === 'owner_confirmed' && visit.activeDispatch && (
+              <Button
+                variant="accent"
+                className="w-full"
+                disabled={busy}
+                onClick={() =>
+                  void runAction(
+                    `/api/v1/dispatches/${visit.activeDispatch!.id}/respond`,
+                    { accept: true },
+                    'Captain accepted! Live tracking activated.',
+                  )
+                }
+              >
+                2. Accept Dispatch as {visit.activeDispatch.captainName}
+              </Button>
+            )}
+
+            {(visit.status === 'captain_dispatched' || visit.status === 'en_route') && (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/visits/${visit.id}/simulate-step`,
+                        undefined,
+                        'Captain moved closer — ETA updated live!',
+                      )
+                    }
+                  >
+                    Move Closer
+                  </Button>
+                  <Button
+                    variant="accent"
+                    className="flex-1"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/visits/${visit.id}/simulate-step?arrive=true`,
+                        undefined,
+                        'Captain arrived inside 100m geofence!',
+                      )
+                    }
+                  >
+                    Arrive at Door
+                  </Button>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <input
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder={visit.entryOtp ?? '4-digit OTP'}
+                    className="w-32 rounded-xl border border-slate-300 px-3 py-2 text-center font-mono text-sm font-bold outline-none focus:border-teal-600"
+                  />
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    disabled={busy || !cap}
+                    onClick={() =>
+                      void runAction(
+                        `/api/v1/visits/${visit.id}/checkin`,
+                        {
+                          otp: otpInput || visit.entryOtp,
+                          lat: cap!.lat,
+                          lng: cap!.lng,
+                        },
+                        'Geofence + OTP verified! Checked in.',
+                      )
+                    }
+                  >
+                    Check In (100m + OTP)
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {visit.status === 'checked_in' && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-700">
+                  Rate property accuracy vs photos:
+                </div>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRating(n)}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-bold ${
+                        n <= rating
+                          ? 'border-amber-400 bg-amber-100 text-amber-900'
+                          : 'border-slate-200 bg-white text-slate-400'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      `/api/v1/visits/${visit.id}/complete`,
+                      { accuracyRating: rating },
+                      'Visit completed! Captain fee credited.',
+                    )
+                  }
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Complete Visit &amp; Credit Captain
+                </Button>
+              </div>
+            )}
+
+            {visit.status === 'completed' && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                <strong>Visit Completed!</strong> Accuracy rated {visit.accuracyRating}/5. Check-in
+                verified at {visit.checkinDistanceMeters}m from property door. Next up (Stage 7):
+                Escrow token booking!
+              </div>
+            )}
+          </Card>
+        </div>
+      </main>
+    </div>
+  );
+}

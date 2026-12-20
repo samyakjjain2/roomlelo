@@ -1,0 +1,111 @@
+import fs from 'node:fs';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  CompleteMediaRequestSchema,
+  PresignMediaRequestSchema,
+} from '@roomrenter/contracts';
+import { CurrentUser } from '../auth/auth.decorators';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { AccessTokenPayload } from '../auth/token.util';
+import { MediaService } from './media.service';
+
+interface RawBodyRequest {
+  body?: unknown;
+  on: (event: string, listener: (chunk?: Buffer) => void) => void;
+}
+
+interface HttpResponse {
+  setHeader: (key: string, val: string) => void;
+  status: (code: number) => HttpResponse;
+  send: (body: unknown) => void;
+}
+
+async function readBinaryBody(req: RawBodyRequest): Promise<Buffer> {
+  if (Buffer.isBuffer(req.body)) return req.body;
+  return new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk?: Buffer) => {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', (err?: Buffer) => reject(err));
+  });
+}
+
+@ApiTags('media')
+@Controller('media')
+export class MediaController {
+  constructor(private readonly mediaService: MediaService) {}
+
+  @Post('presign')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Create presigned upload slot (local disk in dev / R2 in prod)' })
+  presign(@CurrentUser() user: AccessTokenPayload, @Body() body: unknown) {
+    const parsed = PresignMediaRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid media metadata',
+      });
+    }
+    return this.mediaService.presign(user.sub, parsed.data);
+  }
+
+  @Put('upload/:assetId')
+  @ApiOperation({ summary: 'Binary PUT endpoint matching R2/S3 presigned URL contract' })
+  async uploadBinary(
+    @Param('assetId') assetId: string,
+    @Query('token') token: string,
+    @Req() req: RawBodyRequest,
+  ) {
+    const buffer = await readBinaryBody(req);
+    return this.mediaService.receiveBinaryUpload(assetId, token ?? '', buffer);
+  }
+
+  @Post(':assetId/complete')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Finalize uploaded asset and run duplicate hash check' })
+  complete(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('assetId') assetId: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = CompleteMediaRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? 'Invalid completion body',
+      });
+    }
+    return this.mediaService.complete(user.sub, assetId, parsed.data);
+  }
+
+  @Get('file/:assetId')
+  @ApiOperation({ summary: 'Stream uploaded media file' })
+  streamFile(@Param('assetId') assetId: string, @Res() res: HttpResponse) {
+    const { filePath, mimeType } = this.mediaService.getFileForStream(assetId);
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    const data = fs.readFileSync(filePath);
+    res.status(200).send(data);
+  }
+}

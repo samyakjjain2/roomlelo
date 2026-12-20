@@ -1,0 +1,794 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import {
+  CheckCircle2,
+  Heart,
+  Home,
+  MapPin,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+  Zap,
+} from 'lucide-react';
+import type {
+  BhkType,
+  Furnishing,
+  ListingSummary,
+  LocalitySuggestion,
+  MapClustersResponse,
+  SearchListingsResponse,
+  SearchSort,
+} from '@roomrenter/contracts';
+import { formatInrFromPaise, formatPinPrice } from '@roomrenter/geo-utils';
+import { Badge, Button, Card, Chip, Skeleton } from '@roomrenter/ui';
+import {
+  InteractiveMap,
+  type MapViewport,
+} from '../../components/interactive-map';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
+const BHK_CHIPS: Array<{ key: BhkType | 'all'; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'private_room', label: 'Private Room' },
+  { key: '1rk', label: '1RK' },
+  { key: '1bhk', label: '1BHK' },
+  { key: '2bhk', label: '2BHK' },
+  { key: '3bhk', label: '3BHK' },
+];
+
+function relativeConfirmed(iso: string | null): string {
+  if (!iso) return 'Recently';
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 60) return `${Math.max(1, min)}m ago`;
+  const hrs = Math.floor(min / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function ExploreContent() {
+  const sp = useSearchParams();
+  // Search & Filter State (hydrated from homepage search URL params!)
+  const [query, setQuery] = useState(sp.get('q') ?? '');
+  const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const [bhk, setBhk] = useState<BhkType | 'all'>((sp.get('bhk') as BhkType) || 'all');
+  const [furnishing, setFurnishing] = useState<Furnishing[]>([]);
+  const [maxRent, setMaxRent] = useState<number>(sp.get('maxRent') ? Number(sp.get('maxRent')) : 60000);
+  const [tenantPref, setTenantPref] = useState<string>('any');
+  const [bathroomType, setBathroomType] = useState<string>('');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [instantVisitOnly, setInstantVisitOnly] = useState(sp.get('instantVisitOnly') === 'true');
+  const [petsAllowed, setPetsAllowed] = useState(false);
+  const [parking4w, setParking4w] = useState(false);
+  const [hasLift, setHasLift] = useState(false);
+  const [isGated, setIsGated] = useState(false);
+  const [nonVegAllowed, setNonVegAllowed] = useState(false);
+  const [lowDepositOnly, setLowDepositOnly] = useState(false);
+  const [confirmedWithinHours, setConfirmedWithinHours] = useState<string>('');
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [sort, setSort] = useState<SearchSort>('recommended');
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+
+  // Map Viewport State (centered on Indore, Madhya Pradesh)
+  const [viewport, setViewport] = useState<MapViewport>({
+    centerLat: 22.7196,
+    centerLng: 75.8577,
+    zoom: 12,
+    bbox: { swLng: 75.74, swLat: 22.62, neLng: 75.96, neLat: 22.80 },
+  });
+  const [searchByMap, setSearchByMap] = useState(false);
+
+  // Data & Bidirectional Sync
+  const [searchData, setSearchData] = useState<SearchListingsResponse | null>(null);
+  const [mapData, setMapData] = useState<MapClustersResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<ListingSummary | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const buildQueryString = useCallback(
+    (includeBbox: boolean) => {
+      const sp = new URLSearchParams();
+      if (query.trim()) sp.set('q', query.trim());
+      if (bhk !== 'all') sp.set('bhk', bhk);
+      if (furnishing.length > 0) sp.set('furnishing', furnishing.join(','));
+      if (maxRent < 60000) sp.set('maxRent', String(maxRent));
+      if (tenantPref !== 'any') sp.set('tenantPref', tenantPref);
+      if (bathroomType) sp.set('bathroomType', bathroomType);
+      if (verifiedOnly) sp.set('verifiedOnly', 'true');
+      if (instantVisitOnly) sp.set('instantVisitOnly', 'true');
+      if (petsAllowed) sp.set('petsAllowed', 'true');
+      if (parking4w) sp.set('parking4w', 'true');
+      if (hasLift) sp.set('hasLift', 'true');
+      if (isGated) sp.set('isGated', 'true');
+      if (nonVegAllowed) sp.set('nonVegAllowed', 'true');
+      if (lowDepositOnly) sp.set('depositCapMonths', '2');
+      if (confirmedWithinHours) sp.set('confirmedWithinHours', confirmedWithinHours);
+      sp.set('sort', sort);
+      if (includeBbox) {
+        const { swLng, swLat, neLng, neLat } = viewport.bbox;
+        sp.set('bbox', `${swLng},${swLat},${neLng},${neLat}`);
+      }
+      return sp.toString();
+    },
+    [
+      bathroomType,
+      bhk,
+      confirmedWithinHours,
+      furnishing,
+      hasLift,
+      instantVisitOnly,
+      isGated,
+      lowDepositOnly,
+      maxRent,
+      nonVegAllowed,
+      parking4w,
+      petsAllowed,
+      query,
+      sort,
+      tenantPref,
+      verifiedOnly,
+      viewport.bbox,
+    ],
+  );
+
+  // Fetch Listings & Map Clusters (debounced slightly for silky dragging)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void (async () => {
+        setLoading(true);
+        try {
+          const listQs = buildQueryString(searchByMap);
+          const mapQs = `${buildQueryString(false)}&zoom=${viewport.zoom}`;
+          const [listRes, mapRes] = await Promise.all([
+            fetch(`${API_BASE}/api/v1/search/listings?${listQs}`),
+            fetch(`${API_BASE}/api/v1/search/map-clusters?${mapQs}`),
+          ]);
+          if (listRes.ok) setSearchData((await listRes.json()) as SearchListingsResponse);
+          if (mapRes.ok) setMapData((await mapRes.json()) as MapClustersResponse);
+        } finally {
+          setLoading(false);
+        }
+      })();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [buildQueryString, searchByMap, viewport.zoom]);
+
+  // Locality autocomplete
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void (async () => {
+        const res = await fetch(
+          `${API_BASE}/api/v1/search/localities?q=${encodeURIComponent(query)}`,
+        );
+        if (res.ok) setSuggestions((await res.json()) as LocalitySuggestion[]);
+      })();
+    }, 120);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const handleSelectPin = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      const el = cardRefs.current[id];
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const found = searchData?.items.find((x) => x.id === id);
+      if (found) setPreviewItem(found);
+    },
+    [searchData?.items],
+  );
+
+  const activeFilterCount =
+    furnishing.length +
+    (maxRent < 60000 ? 1 : 0) +
+    (tenantPref !== 'any' ? 1 : 0) +
+    (bathroomType ? 1 : 0) +
+    (petsAllowed ? 1 : 0) +
+    (parking4w ? 1 : 0) +
+    (hasLift ? 1 : 0) +
+    (isGated ? 1 : 0) +
+    (nonVegAllowed ? 1 : 0) +
+    (lowDepositOnly ? 1 : 0) +
+    (confirmedWithinHours ? 1 : 0);
+
+  function resetAllFilters() {
+    setQuery('');
+    setBhk('all');
+    setFurnishing([]);
+    setMaxRent(60000);
+    setTenantPref('any');
+    setBathroomType('');
+    setVerifiedOnly(false);
+    setInstantVisitOnly(false);
+    setPetsAllowed(false);
+    setParking4w(false);
+    setHasLift(false);
+    setIsGated(false);
+    setNonVegAllowed(false);
+    setLowDepositOnly(false);
+    setConfirmedWithinHours('');
+    setSort('recommended');
+  }
+
+  function toggleLocalHeart(e: React.MouseEvent, id: string) {
+    e.stopPropagation();
+    setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50">
+      {/* Top Search Header */}
+      <header className="z-30 border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+              <Home className="h-5 w-5" />
+            </div>
+            <span className="hidden font-display text-base font-bold text-slate-900 sm:inline">
+              RoomRenter
+            </span>
+          </Link>
+
+          {/* Search Input w/ Locality Autocomplete */}
+          <div className="relative flex-1 max-w-xl">
+            <div className="flex items-center rounded-full border border-slate-300 bg-slate-50 px-3.5 py-2 focus-within:border-teal-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/20">
+              <Search className="mr-2 h-4 w-4 text-slate-400" />
+              <input
+                value={query}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search Indore locality, e.g. Vijay Nagar, Bhawarkua, Palasia..."
+                className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            {showSuggestions && suggestions.length > 0 && (
+              <div className="absolute left-0 right-0 top-12 z-40 max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                {suggestions.map((s) => (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onMouseDown={() => {
+                      setQuery(s.name.split(' ')[0] ?? s.name);
+                      setViewport((vp) => ({ ...vp, centerLat: s.lat, centerLng: s.lng, zoom: 14 }));
+                      setShowSuggestions(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-teal-50"
+                  >
+                    <span className="flex items-center gap-2 font-medium text-slate-900">
+                      <MapPin className="h-3.5 w-3.5 text-teal-600" />
+                      {s.name}
+                    </span>
+                    <span className="text-slate-500 tabular-nums">
+                      {s.count} homes · med {formatPinPrice(s.medianRentPaise)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Button
+            size="sm"
+            variant={activeFilterCount > 0 ? 'primary' : 'secondary'}
+            onClick={() => setFilterDrawerOpen(true)}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </Button>
+          <Link href="/landlord" className="hidden md:block">
+            <Button size="sm" variant="ghost">
+              List Property
+            </Button>
+          </Link>
+        </div>
+
+        {/* Horizontal Quick Filter Chips */}
+        <div className="mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 pb-2.5">
+          {BHK_CHIPS.map((c) => {
+            const count =
+              c.key === 'all'
+                ? searchData?.total
+                : searchData?.facets.byBhk[c.key];
+            return (
+              <Chip key={c.key} active={bhk === c.key} onClick={() => setBhk(c.key)}>
+                {c.label}
+                {typeof count === 'number' && count > 0 ? ` (${count})` : ''}
+              </Chip>
+            );
+          })}
+          <span className="mx-1 h-4 w-px bg-slate-200" />
+          <Chip active={verifiedOnly} onClick={() => setVerifiedOnly((v) => !v)}>
+            <ShieldCheck className="mr-1 h-3 w-3" />
+            Verified Only
+          </Chip>
+          <Chip active={instantVisitOnly} onClick={() => setInstantVisitOnly((v) => !v)}>
+            <Zap className="mr-1 h-3 w-3" />
+            Instant Visit
+          </Chip>
+          <label className="ml-auto hidden shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 lg:flex">
+            <input
+              type="checkbox"
+              checked={searchByMap}
+              onChange={(e) => setSearchByMap(e.target.checked)}
+              className="accent-teal-600"
+            />
+            Search as I move map
+          </label>
+        </div>
+      </header>
+
+      {/* Main Split View: Card Grid + Interactive Map */}
+      <div className="grid flex-1 overflow-hidden lg:grid-cols-[minmax(440px,46%)_1fr]">
+        {/* Left: Ranked Cards */}
+        <section className="overflow-y-auto border-r border-slate-200 bg-slate-50 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="font-semibold text-slate-800 tabular-nums">
+              {searchData ? `${searchData.total} verified rooms & flats` : 'Searching...'}
+              {searchData && (
+                <span className="ml-2 rounded-full bg-slate-200/70 px-2 py-0.5 font-mono text-[10px] font-normal text-slate-600">
+                  {searchData.latencyMs}ms · {searchData.engine}
+                </span>
+              )}
+            </div>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SearchSort)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none"
+            >
+              <option value="recommended">Recommended</option>
+              <option value="price_asc">Rent: Low → High</option>
+              <option value="price_desc">Rent: High → Low</option>
+              <option value="newest">Newest First</option>
+            </select>
+          </div>
+
+          {loading && !searchData ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className="h-36 w-full" />
+              ))}
+            </div>
+          ) : searchData && searchData.items.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-sm font-semibold text-slate-800">No listings in Indore match yet</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Demo data has been cleared. Adjust filters or list the first verified room or flat in Indore!
+              </p>
+              <div className="mt-4 flex justify-center gap-2">
+                <Button size="sm" variant="secondary" onClick={resetAllFilters}>
+                  Clear filters
+                </Button>
+                <Link href="/landlord/new">
+                  <Button size="sm" variant="primary">List Property</Button>
+                </Link>
+              </div>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {searchData?.nearbyAlternatives && searchData.nearbyAlternatives.length > 0 && (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs">
+                  <div className="mb-1.5 font-semibold text-teal-900">
+                    Low inventory here — try nearby areas:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {searchData.nearbyAlternatives.map((alt) => (
+                      <Link
+                        key={alt.slug}
+                        href={`/rooms-in/${alt.slug}`}
+                        className="rounded-full border border-teal-200 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 tabular-nums"
+                      >
+                        {alt.name} ({alt.count}) · med {formatPinPrice(alt.medianRentPaise)}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {searchData?.items.map((item) => {
+                const active = hoveredId === item.id || selectedId === item.id;
+                const trueMonthly = item.rentMonthlyPaise + item.maintenancePaise;
+                const fairness = searchData.priceFairnessById?.[item.id];
+                const thumb = item.media[0]?.url;
+                return (
+                  <div
+                    key={item.id}
+                    ref={(el) => {
+                      cardRefs.current[item.id] = el;
+                    }}
+                    onMouseEnter={() => setHoveredId(item.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => {
+                      setSelectedId(item.id);
+                      setPreviewItem(item);
+                      setViewport((vp) => ({
+                        ...vp,
+                        centerLat: item.lat,
+                        centerLng: item.lng,
+                        zoom: Math.max(vp.zoom, 14),
+                      }));
+                    }}
+                    className={`cursor-pointer overflow-hidden rounded-2xl border bg-white transition-all ${
+                      active
+                        ? 'border-amber-400 shadow-md ring-2 ring-amber-400/30'
+                        : 'border-slate-200 hover:border-teal-300 hover:shadow-sm'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row">
+                      <div className="relative h-32 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 sm:h-auto sm:w-40">
+                        {thumb ? (
+                          <img src={thumb} alt={item.title} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center p-2 text-white/85">
+                            <Home className="mb-1 h-5 w-5" />
+                            <span className="text-[10px] font-semibold uppercase tracking-wide">
+                              {item.bhkType.replace('_', ' ')}
+                            </span>
+                          </div>
+                        )}
+                        {item.instantVisitReady && (
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                            <Zap className="h-2.5 w-2.5" />
+                            Instant
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              Owner · {relativeConfirmed(item.lastConfirmedAt)}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {fairness && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    fairness.anomalySuspect
+                                      ? 'bg-red-50 text-red-700'
+                                      : fairness.diffPct <= -5
+                                        ? 'bg-emerald-50 text-emerald-800'
+                                        : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {fairness.label}
+                                </span>
+                              )}
+                              {item.verificationTier !== 'unverified' && (
+                                <Badge tone="verified">Verified</Badge>
+                              )}
+                            </div>
+                          </div>
+                          <h3 className="mt-1 font-display text-sm font-bold text-slate-900">
+                            {item.title}
+                          </h3>
+                          <p className="flex items-center gap-1 text-xs text-slate-500">
+                            <MapPin className="h-3 w-3" />
+                            {item.propertyName} · {item.locality}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1 text-[10px] text-slate-600">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 capitalize">
+                              {item.furnishing.replace('_', ' ')}
+                            </span>
+                            {item.carpetAreaSqft && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 tabular-nums">
+                                {item.carpetAreaSqft} sq.ft
+                              </span>
+                            )}
+                            {item.isPrivateRoom && item.bathroomType && (
+                              <span className="rounded bg-teal-50 px-1.5 py-0.5 capitalize text-teal-800">
+                                {item.bathroomType} bath
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-end justify-between border-t border-slate-100 pt-2">
+                          <div className="tabular-nums">
+                            <span className="text-base font-bold text-slate-900">
+                              {formatInrFromPaise(item.rentMonthlyPaise)}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              /mo · Total {formatInrFromPaise(trueMonthly)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label="Save listing"
+                              onClick={(e) => toggleLocalHeart(e, item.id)}
+                              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:text-red-500"
+                            >
+                              <Heart
+                                className={`h-4 w-4 ${savedIds.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`}
+                              />
+                            </button>
+                            <Link href={`/listings/${item.slug}`} onClick={(e) => e.stopPropagation()}>
+                              <Button size="sm" variant={item.instantVisitReady ? 'primary' : 'secondary'}>
+                                {item.instantVisitReady ? 'Visit Now' : 'View →'}
+                              </Button>
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Right: Interactive H3 Map */}
+        <section className="relative hidden lg:block">
+          <InteractiveMap
+            mode={mapData?.mode ?? 'clusters'}
+            clusters={mapData?.clusters ?? []}
+            pins={mapData?.pins ?? []}
+            centerLat={viewport.centerLat}
+            centerLng={viewport.centerLng}
+            zoom={viewport.zoom}
+            hoveredListingId={hoveredId}
+            selectedListingId={selectedId}
+            onViewportChange={setViewport}
+            onHoverPin={setHoveredId}
+            onSelectPin={handleSelectPin}
+          />
+        </section>
+      </div>
+
+      {/* Filter Drawer Modal */}
+      {filterDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[1px]">
+          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <h2 className="font-display text-base font-bold text-slate-900">
+                Smart Filters
+              </h2>
+              <button
+                type="button"
+                onClick={() => setFilterDrawerOpen(false)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs">
+              <div>
+                <div className="mb-2 flex justify-between font-semibold text-slate-800">
+                  <span>Max Monthly Rent</span>
+                  <span className="text-teal-700 tabular-nums">
+                    {maxRent >= 60000 ? 'Any' : formatInrFromPaise(maxRent * 100)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={8000}
+                  max={60000}
+                  step={2000}
+                  value={maxRent}
+                  onChange={(e) => setMaxRent(Number(e.target.value))}
+                  className="w-full accent-teal-600"
+                />
+              </div>
+
+              <div>
+                <div className="mb-2 font-semibold text-slate-800">Furnishing</div>
+                <div className="flex flex-wrap gap-2">
+                  {(['fully_furnished', 'semi_furnished', 'unfurnished'] as const).map((f) => {
+                    const active = furnishing.includes(f);
+                    return (
+                      <Chip
+                        key={f}
+                        active={active}
+                        onClick={() =>
+                          setFurnishing((prev) =>
+                            active ? prev.filter((x) => x !== f) : [...prev, f],
+                          )
+                        }
+                      >
+                        {f.replace('_', ' ')}
+                      </Chip>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 font-semibold text-slate-800">Tenant Eligibility</div>
+                <select
+                  value={tenantPref}
+                  onChange={(e) => setTenantPref(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="any">Anyone</option>
+                  <option value="family">Family</option>
+                  <option value="working_professional">Working Professional</option>
+                  <option value="couple_friendly">Couple Friendly</option>
+                  <option value="bachelor_female">Female Bachelors</option>
+                  <option value="bachelor_male">Male Bachelors</option>
+                  <option value="student">Students</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="mb-2 font-semibold text-slate-800">
+                  Bathroom (Private Rooms)
+                </div>
+                <div className="flex gap-2">
+                  {[['', 'Any'], ['attached', 'Attached'], ['common', 'Common']].map(([val, label]) => (
+                    <Chip key={label} active={bathroomType === val} onClick={() => setBathroomType(val!)}>
+                      {label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 font-semibold text-slate-800">
+                  Freshness Window (Confirmed Available)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[['', 'Any'], ['24', 'Last 24h'], ['72', 'Last 3d'], ['168', 'Last 7d']].map(([val, label]) => (
+                    <Chip key={label} active={confirmedWithinHours === val} onClick={() => setConfirmedWithinHours(val!)}>
+                      {label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-4">
+                <div className="mb-1 font-semibold text-slate-800">Society, Rules &amp; Deposit</div>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">Low Deposit (≤ 2 Months Rent)</span>
+                  <input type="checkbox" checked={lowDepositOnly} onChange={(e) => setLowDepositOnly(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">Lift Available</span>
+                  <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">Gated Society / Security</span>
+                  <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">Non-Veg Allowed</span>
+                  <input type="checkbox" checked={nonVegAllowed} onChange={(e) => setNonVegAllowed(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">4-Wheeler Car Parking</span>
+                  <input type="checkbox" checked={parking4w} onChange={(e) => setParking4w(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
+                  <span className="font-medium text-slate-800">Pets Allowed</span>
+                  <input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                </label>
+              </div>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 p-4">
+              <Button variant="ghost" onClick={resetAllFilters}>
+                Clear all
+              </Button>
+              <Button variant="primary" onClick={() => setFilterDrawerOpen(false)}>
+                Show {searchData?.total ?? 0} Homes
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Preview Modal (Stage 4 upgrades this to full /listings/[slug] SEO page) */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
+          onClick={() => setPreviewItem(null)}
+        >
+          <Card
+            className="w-full max-w-lg space-y-4 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge tone="verified">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {previewItem.verificationTier.replace('_', ' ')}
+                  </Badge>
+                  {previewItem.instantVisitReady && (
+                    <Badge tone="live">
+                      <Zap className="h-3 w-3" />
+                      Instant Visit Ready
+                    </Badge>
+                  )}
+                </div>
+                <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
+                  {previewItem.title}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {previewItem.propertyName} · {previewItem.locality}, {previewItem.city}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs tabular-nums">
+              <div className="mb-1.5 font-semibold text-slate-700">True Monthly Cost Breakdown</div>
+              <div className="flex justify-between py-0.5 text-slate-600">
+                <span>Base Rent</span>
+                <span>{formatInrFromPaise(previewItem.rentMonthlyPaise)}</span>
+              </div>
+              <div className="flex justify-between py-0.5 text-slate-600">
+                <span>Maintenance</span>
+                <span>{formatInrFromPaise(previewItem.maintenancePaise)}</span>
+              </div>
+              <div className="flex justify-between py-0.5 text-slate-600">
+                <span>Electricity</span>
+                <span className="capitalize">{previewItem.electricityBasis.replace('_', ' ')}</span>
+              </div>
+              <div className="mt-1 flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
+                <span>True Monthly Total</span>
+                <span>
+                  {formatInrFromPaise(previewItem.rentMonthlyPaise + previewItem.maintenancePaise)}
+                </span>
+              </div>
+              <div className="mt-1 flex justify-between text-[11px] text-slate-500">
+                <span>Refundable Deposit</span>
+                <span>{formatInrFromPaise(previewItem.depositPaise)}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <span>H3 Cell: <code className="font-mono">{previewItem.h3Res9}</code></span>
+              <span>Owner SLA: {previewItem.ownerSlaPct}%</span>
+            </div>
+
+            <div className="flex gap-2">
+              <Link href={`/listings/${previewItem.slug}`} className="flex-1">
+                <Button variant="primary" className="w-full">
+                  View Full Listing Page →
+                </Button>
+              </Link>
+              <Button variant="secondary" onClick={() => setPreviewItem(null)}>
+                Close
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+          Loading map &amp; listings...
+        </div>
+      }
+    >
+      <ExploreContent />
+    </Suspense>
+  );
+}

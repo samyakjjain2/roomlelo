@@ -1,0 +1,348 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import type {
+  CompleteMediaRequest,
+  MediaAsset,
+  PresignMediaRequest,
+  PresignMediaResponse,
+} from '@roomrenter/contracts';
+import { DatabaseService } from '../../common/database.service';
+import { resolveR2Config, signR2PutUrl } from './r2-sigv4.util';
+
+interface PendingUpload {
+  id: string;
+  ownerId: string;
+  token: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: MediaAsset['kind'];
+  roomTag: string | null;
+  captureSource: MediaAsset['captureSource'];
+  storageDriver: 'local_disk' | 'r2_s3';
+  objectKey: string;
+  publicUrl: string;
+  expiresAt: number;
+  uploadedPath: string | null;
+  sha256: string | null;
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+};
+
+@Injectable()
+export class MediaService implements OnModuleInit {
+  private readonly logger = new Logger(MediaService.name);
+  private readonly uploadDir = path.resolve(process.cwd(), 'uploads');
+  private readonly pending = new Map<string, PendingUpload>();
+  private readonly assets = new Map<string, MediaAsset & { filePath: string; ownerId: string }>();
+  private readonly seenHashes = new Map<string, string>(); // sha256 -> first assetId
+
+  constructor(private readonly db: DatabaseService) {
+    fs.mkdirSync(this.uploadDir, { recursive: true });
+  }
+
+  async onModuleInit() {
+    await this.db.ensureConnected();
+    if (!this.db.isConnected) return;
+
+    try {
+      const res = await this.db.query<{
+        id: string;
+        listing_id: string | null;
+        uploader_id: string;
+        kind: MediaAsset['kind'];
+        r2_key_original: string;
+        room_tag: string | null;
+        capture_source: MediaAsset['captureSource'];
+        moderation_status: MediaAsset['moderationStatus'];
+        sort_order: number;
+        sha256_hex: string | null;
+        mime_type: string | null;
+        size_bytes: number | null;
+        public_url: string | null;
+        created_at: Date;
+      }>(`
+        SELECT id, listing_id, uploader_id, kind, r2_key_original, room_tag,
+               capture_source, moderation_status, sort_order, sha256_hex,
+               mime_type, size_bytes, public_url, created_at
+        FROM media_assets
+        ORDER BY sort_order ASC, created_at ASC
+      `);
+
+      this.assets.clear();
+      this.seenHashes.clear();
+      for (const row of res.rows) {
+        const sha = row.sha256_hex ?? '';
+        const existingDupId = sha ? this.seenHashes.get(sha) ?? null : null;
+        if (sha && !existingDupId) {
+          this.seenHashes.set(sha, row.id);
+        }
+        const filePath = path.join(this.uploadDir, path.basename(row.r2_key_original));
+        this.assets.set(row.id, {
+          id: row.id,
+          ownerId: row.uploader_id,
+          listingId: row.listing_id,
+          kind: row.kind,
+          mimeType: row.mime_type ?? 'image/jpeg',
+          sizeBytes: row.size_bytes ?? 0,
+          url: row.public_url ?? `${this.apiBase}/api/v1/media/file/${row.id}`,
+          roomTag: row.room_tag,
+          captureSource: row.capture_source,
+          sha256: sha,
+          duplicateWarning: Boolean(existingDupId && existingDupId !== row.id),
+          duplicateOfId: existingDupId && existingDupId !== row.id ? existingDupId : null,
+          moderationStatus: row.moderation_status,
+          sortOrder: row.sort_order,
+          createdAt: row.created_at.toISOString(),
+          filePath,
+        });
+      }
+      this.logger.log(`MediaService sharing Neon/PostgreSQL pool (hydrated ${this.assets.size} assets).`);
+    } catch (err) {
+      this.logger.warn(
+        `MediaService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  private get apiBase(): string {
+    const port = process.env.PORT ?? '4000';
+    return process.env.API_PUBLIC_URL ?? `http://localhost:${port}`;
+  }
+
+  presign(ownerId: string, req: PresignMediaRequest): PresignMediaResponse {
+    const assetId = randomUUID();
+    const token = randomBytes(20).toString('hex');
+    const expiresInSec = 600;
+    const ext = MIME_TO_EXT[req.mimeType] ?? '.bin';
+    const r2Cfg = resolveR2Config();
+
+    if (r2Cfg) {
+      const objectKey = `listings/${ownerId}/${assetId}${ext}`;
+      const uploadUrl = signR2PutUrl(r2Cfg, objectKey, expiresInSec);
+      const cdnBase = (r2Cfg.publicCdnUrl ?? `${r2Cfg.endpoint}/${r2Cfg.bucket}`).replace(/\/+$/, '');
+      const fileUrl = `${cdnBase}/${objectKey}`;
+
+      this.pending.set(assetId, {
+        id: assetId,
+        ownerId,
+        token,
+        filename: req.filename,
+        mimeType: req.mimeType,
+        sizeBytes: req.sizeBytes,
+        kind: req.kind,
+        roomTag: req.roomTag ?? null,
+        captureSource: req.captureSource,
+        storageDriver: 'r2_s3',
+        objectKey,
+        publicUrl: fileUrl,
+        expiresAt: Date.now() + expiresInSec * 1000,
+        uploadedPath: null,
+        sha256: null,
+      });
+
+      return {
+        assetId,
+        uploadUrl,
+        uploadMethod: 'PUT',
+        storageDriver: 'r2_s3',
+        expiresInSec,
+        fileUrl,
+      };
+    }
+
+    const fileUrl = `${this.apiBase}/api/v1/media/file/${assetId}`;
+    this.pending.set(assetId, {
+      id: assetId,
+      ownerId,
+      token,
+      filename: req.filename,
+      mimeType: req.mimeType,
+      sizeBytes: req.sizeBytes,
+      kind: req.kind,
+      roomTag: req.roomTag ?? null,
+      captureSource: req.captureSource,
+      storageDriver: 'local_disk',
+      objectKey: `${assetId}${ext}`,
+      publicUrl: fileUrl,
+      expiresAt: Date.now() + expiresInSec * 1000,
+      uploadedPath: null,
+      sha256: null,
+    });
+
+    return {
+      assetId,
+      uploadUrl: `${this.apiBase}/api/v1/media/upload/${assetId}?token=${token}`,
+      uploadMethod: 'PUT',
+      storageDriver: 'local_disk',
+      expiresInSec,
+      fileUrl,
+    };
+  }
+
+  receiveBinaryUpload(assetId: string, token: string, buffer: Buffer): { ok: true; sizeBytes: number; sha256: string } {
+    const slot = this.pending.get(assetId);
+    if (!slot || slot.expiresAt < Date.now()) {
+      throw new NotFoundException({
+        code: 'UPLOAD_EXPIRED',
+        message: 'Upload session not found or expired',
+      });
+    }
+    if (slot.token !== token) {
+      throw new ForbiddenException({
+        code: 'UPLOAD_TOKEN_INVALID',
+        message: 'Invalid upload token',
+      });
+    }
+    if (!buffer || buffer.length === 0) {
+      throw new BadRequestException({ code: 'EMPTY_FILE', message: 'No file bytes received' });
+    }
+    if (buffer.length > 25 * 1024 * 1024) {
+      throw new BadRequestException({ code: 'FILE_TOO_LARGE', message: 'File exceeds 25 MB limit' });
+    }
+
+    const ext = MIME_TO_EXT[slot.mimeType] ?? '.bin';
+    const filePath = path.join(this.uploadDir, `${assetId}${ext}`);
+    fs.writeFileSync(filePath, buffer);
+
+    const sha256 = createHash('sha256').update(buffer).digest('hex');
+    slot.uploadedPath = filePath;
+    slot.sha256 = sha256;
+    slot.sizeBytes = buffer.length;
+
+    return { ok: true, sizeBytes: buffer.length, sha256 };
+  }
+
+  async complete(ownerId: string, assetId: string, input: CompleteMediaRequest): Promise<MediaAsset> {
+    const slot = this.pending.get(assetId);
+    if (!slot || slot.ownerId !== ownerId) {
+      throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media upload slot not found' });
+    }
+    if (slot.storageDriver === 'local_disk' && (!slot.uploadedPath || !slot.sha256)) {
+      throw new BadRequestException({ code: 'UPLOAD_INCOMPLETE', message: 'File bytes not uploaded yet' });
+    }
+
+    const sha256 = slot.sha256 ?? '';
+    const existingDupId = sha256 ? this.seenHashes.get(sha256) ?? null : null;
+    const duplicateWarning = existingDupId !== null && existingDupId !== assetId;
+    if (sha256 && !existingDupId) {
+      this.seenHashes.set(sha256, assetId);
+    }
+
+    const moderationStatus: MediaAsset['moderationStatus'] = duplicateWarning ? 'pending' : 'approved';
+    const url = slot.publicUrl;
+    const storageKey = slot.storageDriver === 'r2_s3'
+      ? slot.objectKey
+      : path.basename(slot.uploadedPath!);
+    const createdAt = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `INSERT INTO media_assets (
+          id, listing_id, uploader_id, kind, r2_key_original, room_tag,
+          capture_source, moderation_status, sort_order, sha256_hex,
+          mime_type, size_bytes, public_url
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          assetId,
+          input.listingId ?? null,
+          ownerId,
+          slot.kind,
+          storageKey,
+          input.roomTag ?? slot.roomTag,
+          slot.captureSource,
+          moderationStatus,
+          input.sortOrder ?? 0,
+          sha256 || null,
+          slot.mimeType,
+          slot.sizeBytes,
+          url,
+        ],
+      );
+    }
+
+    const asset: MediaAsset & { filePath: string; ownerId: string } = {
+      id: assetId,
+      ownerId,
+      listingId: input.listingId ?? null,
+      kind: slot.kind,
+      mimeType: slot.mimeType,
+      sizeBytes: slot.sizeBytes,
+      url,
+      roomTag: input.roomTag ?? slot.roomTag,
+      captureSource: slot.captureSource,
+      sha256,
+      duplicateWarning,
+      duplicateOfId: duplicateWarning ? existingDupId : null,
+      moderationStatus,
+      sortOrder: input.sortOrder ?? 0,
+      createdAt,
+      filePath: slot.uploadedPath ?? '',
+    };
+
+    this.assets.set(assetId, asset);
+    this.pending.delete(assetId);
+
+    const { filePath: _fp, ownerId: _ow, ...publicAsset } = asset;
+    return publicAsset;
+  }
+
+  getOwnedAssets(assetIds: string[], ownerId: string): MediaAsset[] {
+    const out: MediaAsset[] = [];
+    for (let i = 0; i < assetIds.length; i++) {
+      const id = assetIds[i];
+      if (!id) continue;
+      const asset = this.assets.get(id);
+      if (asset && asset.ownerId === ownerId) {
+        const { filePath: _fp, ownerId: _ow, ...publicAsset } = asset;
+        out.push({ ...publicAsset, sortOrder: i });
+      }
+    }
+    return out;
+  }
+
+  async attachToListing(assetIds: string[], ownerId: string, listingId: string): Promise<MediaAsset[]> {
+    const attached: MediaAsset[] = [];
+    for (let i = 0; i < assetIds.length; i++) {
+      const id = assetIds[i];
+      if (!id) continue;
+      const asset = this.assets.get(id);
+      if (asset && asset.ownerId === ownerId) {
+        if (this.db.isConnected) {
+          await this.db.query(
+            `UPDATE media_assets SET listing_id = $2, sort_order = $3 WHERE id = $1 AND uploader_id = $4`,
+            [id, listingId, i, ownerId],
+          );
+        }
+        asset.listingId = listingId;
+        asset.sortOrder = i;
+        const { filePath: _fp, ownerId: _ow, ...publicAsset } = asset;
+        attached.push(publicAsset);
+      }
+    }
+    return attached;
+  }
+
+  getFileForStream(assetId: string): { filePath: string; mimeType: string } {
+    const asset = this.assets.get(assetId);
+    if (!asset || !fs.existsSync(asset.filePath)) {
+      throw new NotFoundException({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
+    }
+    return { filePath: asset.filePath, mimeType: asset.mimeType };
+  }
+}

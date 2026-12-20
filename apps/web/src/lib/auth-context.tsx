@@ -1,0 +1,224 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type {
+  AuthSessionResponse,
+  AuthUser,
+  ConsentPurpose,
+  SendOtpResponse,
+  UserRole,
+} from '@roomrenter/contracts';
+
+const STORAGE_KEY = 'rr_auth_session_v1';
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  storageMode: 'postgres' | 'memory_dev' | null;
+  ready: boolean;
+  sendOtp: (phoneE164: string) => Promise<SendOtpResponse>;
+  verifyOtp: (input: {
+    phoneE164: string;
+    otp: string;
+    fullName?: string;
+    consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
+  }) => Promise<AuthSessionResponse>;
+  switchRole: (role: UserRole, enableIfMissing?: boolean) => Promise<AuthSessionResponse>;
+  rotateRefreshToken: () => Promise<AuthSessionResponse>;
+  logout: () => Promise<void>;
+  apiFetch: (path: string, init?: RequestInit) => Promise<Response>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+interface PersistedSession {
+  accessToken: string;
+  refreshToken: string;
+  storageMode: 'postgres' | 'memory_dev';
+  user: AuthUser;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<PersistedSession | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const persist = useCallback((next: PersistedSession | null) => {
+    setSession(next);
+    if (typeof window === 'undefined') return;
+    if (next) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        setSession(JSON.parse(raw) as PersistedSession);
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setReady(true);
+    }
+  }, []);
+
+  const parseError = async (res: Response): Promise<string> => {
+    try {
+      const body = (await res.json()) as { message?: string | string[] };
+      if (Array.isArray(body.message)) return body.message.join(', ');
+      return body.message ?? `Request failed (${res.status})`;
+    } catch {
+      return `Request failed (${res.status})`;
+    }
+  };
+
+  const sendOtp = useCallback(async (phoneE164: string): Promise<SendOtpResponse> => {
+    const res = await fetch(`${API_BASE}/api/v1/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phoneE164 }),
+    });
+    if (!res.ok) throw new Error(await parseError(res));
+    return (await res.json()) as SendOtpResponse;
+  }, []);
+
+  const verifyOtp = useCallback(
+    async (input: {
+      phoneE164: string;
+      otp: string;
+      fullName?: string;
+      consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
+    }): Promise<AuthSessionResponse> => {
+      const res = await fetch(`${API_BASE}/api/v1/auth/otp/verify`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      if (!res.ok) throw new Error(await parseError(res));
+      const data = (await res.json()) as AuthSessionResponse;
+      persist({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        storageMode: data.storageMode,
+        user: data.user,
+      });
+      return data;
+    },
+    [persist],
+  );
+
+  const rotateWithToken = useCallback(
+    async (token: string): Promise<AuthSessionResponse> => {
+      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: token }),
+      });
+      if (!res.ok) {
+        persist(null);
+        throw new Error(await parseError(res));
+      }
+      const data = (await res.json()) as AuthSessionResponse;
+      persist({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        storageMode: data.storageMode,
+        user: data.user,
+      });
+      return data;
+    },
+    [persist],
+  );
+
+  const rotateRefreshToken = useCallback(async () => {
+    if (!session?.refreshToken) throw new Error('No active session');
+    return rotateWithToken(session.refreshToken);
+  }, [rotateWithToken, session?.refreshToken]);
+
+  const apiFetch = useCallback(
+    async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const headers = new Headers(init.headers);
+      if (session?.accessToken) {
+        headers.set('Authorization', `Bearer ${session.accessToken}`);
+      }
+      if (init.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+
+      const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
+      if (res.status !== 401 || !session?.refreshToken) return res;
+
+      // Silent refresh rotation on 401
+      const refreshed = await rotateWithToken(session.refreshToken);
+      headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
+      return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
+    },
+    [rotateWithToken, session?.accessToken, session?.refreshToken],
+  );
+
+  const switchRole = useCallback(
+    async (role: UserRole, enableIfMissing = false): Promise<AuthSessionResponse> => {
+      const res = await apiFetch('/api/v1/auth/switch-role', {
+        method: 'POST',
+        body: JSON.stringify({ role, enableIfMissing }),
+      });
+      if (!res.ok) throw new Error(await parseError(res));
+      const data = (await res.json()) as AuthSessionResponse;
+      persist({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        storageMode: data.storageMode,
+        user: data.user,
+      });
+      return data;
+    },
+    [apiFetch, persist],
+  );
+
+  const logout = useCallback(async () => {
+    if (session?.refreshToken) {
+      await fetch(`${API_BASE}/api/v1/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      }).catch(() => undefined);
+    }
+    persist(null);
+  }, [persist, session?.refreshToken]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user: session?.user ?? null,
+        accessToken: session?.accessToken ?? null,
+        refreshToken: session?.refreshToken ?? null,
+        storageMode: session?.storageMode ?? null,
+        ready,
+        sendOtp,
+        verifyOtp,
+        switchRole,
+        rotateRefreshToken,
+        logout,
+        apiFetch,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}

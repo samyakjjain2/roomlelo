@@ -1,0 +1,259 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Home, Lock, Phone, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { useAuth } from '../../lib/auth-context';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { user, sendOtp, verifyOtp } = useAuth();
+
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [otp, setOtp] = useState('');
+  const [devHint, setDevHint] = useState<string | null>(null);
+  const [coreConsent, setCoreConsent] = useState(true);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) router.replace('/account');
+  }, [router, user]);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown]);
+
+  const phoneE164 = `+91${phoneDigits.replace(/\D/g, '').slice(-10)}`;
+
+  async function handleSendOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (phoneDigits.replace(/\D/g, '').length !== 10) {
+      setError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (!coreConsent) {
+      setError('Please accept the core service & privacy notice to continue.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await sendOtp(phoneE164);
+      setDevHint(res.devHint ?? null);
+      setCountdown(res.resendAfterSec);
+      setStep('otp');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send OTP');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerify(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!/^[0-9]{6}$/.test(otp.trim())) {
+      setError('Enter the 6-digit OTP.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await verifyOtp({
+        phoneE164,
+        otp: otp.trim(),
+        ...(fullName.trim().length >= 2 ? { fullName: fullName.trim() } : {}),
+        consents: [
+          { purpose: 'core_service', policyVersion: 'v1.0', granted: coreConsent },
+          { purpose: 'marketing_comms', policyVersion: 'v1.0', granted: marketingConsent },
+        ],
+      });
+      router.push('/account');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid OTP');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-10">
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Home
+          </Link>
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
+              <Home className="h-4 w-4" />
+            </div>
+            <span className="font-display text-base font-bold text-slate-900">
+              RoomRenter
+            </span>
+          </div>
+        </div>
+
+        <Card className="p-6 sm:p-7">
+          <div className="mb-5 space-y-1.5">
+            <Badge tone="verified">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Phone OTP · DPDP Compliant
+            </Badge>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+              {step === 'phone' ? 'Sign in or create account' : 'Verify 6-digit OTP'}
+            </h1>
+            <p className="text-sm text-slate-500">
+              {step === 'phone'
+                ? 'One phone number works as both Seeker and Landlord.'
+                : `Code sent to ${phoneE164}`}
+            </p>
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              {error}
+            </div>
+          )}
+
+          {step === 'phone' ? (
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Mobile Number
+                </label>
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
+                  <span className="flex items-center gap-1 border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
+                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phoneDigits}
+                    onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="Enter 10-digit mobile"
+                    className="w-full px-3 py-2.5 text-sm font-medium tracking-wide text-slate-900 outline-none tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Full Name <span className="font-normal text-slate-400">(optional for new users)</span>
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Aarav Patel"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
+                />
+              </div>
+
+              {/* Granular DPDP Consent Checkboxes */}
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={coreConsent}
+                    onChange={(e) => setCoreConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
+                  />
+                  <span>
+                    <strong className="text-slate-900">Required:</strong> I consent to RoomRenter
+                    processing my phone number to verify my account, manage visits, and send
+                    essential transactional alerts (DPDP Policy v1.0).
+                  </span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={marketingConsent}
+                    onChange={(e) => setMarketingConsent(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
+                  />
+                  <span>
+                    <strong className="text-slate-900">Optional:</strong> Send me new listing alerts
+                    &amp; offers on WhatsApp/SMS. You can revoke anytime in Account settings.
+                  </span>
+                </label>
+              </div>
+
+              <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                {busy ? 'Sending OTP...' : 'Send OTP'}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerify} className="space-y-4">
+              {devHint && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                  Dev Mode: {devHint}
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  6-Digit OTP
+                </label>
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
+                  <span className="border-r border-slate-200 bg-slate-50 px-3 py-2.5">
+                    <Lock className="h-4 w-4 text-slate-400" />
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    autoFocus
+                    className="w-full px-3.5 py-2.5 text-center font-mono text-lg font-bold tracking-[0.4em] text-slate-900 outline-none tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                {busy ? 'Verifying...' : 'Verify & Continue'}
+              </Button>
+
+              <div className="flex items-center justify-between text-xs text-slate-500">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('phone');
+                    setOtp('');
+                    setError(null);
+                  }}
+                  className="font-medium text-slate-700 hover:underline"
+                >
+                  Change number
+                </button>
+                <button
+                  type="button"
+                  disabled={countdown > 0 || busy}
+                  onClick={() => void sendOtp(phoneE164).then((r) => setCountdown(r.resendAfterSec))}
+                  className="font-medium text-teal-700 disabled:text-slate-400"
+                >
+                  {countdown > 0 ? `Resend in ${countdown}s` : 'Resend OTP'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

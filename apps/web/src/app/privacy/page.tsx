@@ -1,0 +1,73 @@
+import Link from 'next/link';
+
+export const metadata = {
+  title: 'Privacy Policy & DPDP Notice — RoomRenter',
+  description: 'Digital Personal Data Protection Act (DPDP 2023) privacy notice and Grievance Officer details for RoomRenter Indore.',
+};
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-12 space-y-8">
+      <div className="space-y-2">
+        <Link href="/" className="text-sm font-semibold text-teal-700 hover:underline">
+          ← Back to RoomRenter
+        </Link>
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+          Privacy Policy &amp; DPDP Act 2023 Notice
+        </h1>
+        <p className="text-sm text-slate-500">
+          Last updated: December 2026 · Launch city: Indore, Madhya Pradesh, India
+        </p>
+      </div>
+
+      <section className="space-y-3 text-sm leading-6 text-slate-700">
+        <h2 className="text-lg font-bold text-slate-900">1. What We Collect</h2>
+        <p>
+          We collect only the information needed to connect seekers, property owners, and verified
+          Visit Captains for private rooms and whole flats: phone number (OTP login), full name,
+          optional email, listing photos/location coordinates submitted by owners, visit timestamps,
+          and DPDP consent records.
+        </p>
+      </section>
+
+      <section className="space-y-3 text-sm leading-6 text-slate-700">
+        <h2 className="text-lg font-bold text-slate-900">2. Purpose &amp; Contact Masking</h2>
+        <p>
+          Pre-booking chat messages automatically redact phone numbers, emails, UPI handles, and
+          external links to prevent broker spam and fraud. Verified contact details are shared only
+          after an authorized visit or escrow booking step.
+        </p>
+      </section>
+
+      <section className="space-y-3 text-sm leading-6 text-slate-700">
+        <h2 className="text-lg font-bold text-slate-900">3. Storage &amp; Security</h2>
+        <p>
+          Core account, listing, consent, and audit records are stored in encrypted PostgreSQL
+          infrastructure with TLS in transit. Check-in OTPs and refresh tokens are hashed with
+          SHA-256 and never stored in plaintext.
+        </p>
+      </section>
+
+      <section className="space-y-3 text-sm leading-6 text-slate-700">
+        <h2 className="text-lg font-bold text-slate-900">4. Your DPDP Rights</h2>
+        <p>
+          Under the Digital Personal Data Protection Act, 2023, you may view or withdraw optional
+          consents at any time from your{' '}
+          <Link href="/account" className="text-teal-700 font-semibold hover:underline">
+            Account &amp; Consents
+          </Link>{' '}
+          page, or request correction/deletion of your account data.
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-1 text-sm text-slate-700">
+        <h2 className="text-base font-bold text-slate-900">Grievance Officer (India)</h2>
+        <p>Email: grievance@roomrenter.in</p>
+        <p>Location: Indore, Madhya Pradesh, India</p>
+        <p className="text-xs text-slate-500">
+          We aim to acknowledge privacy grievances within 48 hours and resolve them within 15 business days.
+        </p>
+      </section>
+    </main>
+  );
+}

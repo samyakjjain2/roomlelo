@@ -1,0 +1,39 @@
+:root {
+  /* RoomRenter Brand Tokens */
+  --rr-brand: #0d9488;
+  --rr-brand-strong: #0f766e;
+  --rr-brand-soft: #ccfbf1;
+  --rr-accent: #f59e0b;
+  --rr-accent-soft: #fef3c7;
+
+  /* Neutrals */
+  --rr-canvas: #f8fafc;
+  --rr-surface: #ffffff;
+  --rr-surface-muted: #f1f5f9;
+  --rr-ink: #0f172a;
+  --rr-ink-muted: #64748b;
+  --rr-border: #e2e8f0;
+
+  /* Semantic */
+  --rr-success: #16a34a;
+  --rr-warning: #d97706;
+  --rr-danger: #dc2626;
+  --rr-info: #2563eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rr-canvas: #0b1120;
+    --rr-surface: #111827;
+    --rr-surface-muted: #1e293b;
+    --rr-ink: #f8fafc;
+    --rr-ink-muted: #94a3b8;
+    --rr-border: #1e293b;
+    --rr-brand-soft: rgba(13, 148, 136, 0.18);
+    --rr-accent-soft: rgba(245, 158, 11, 0.18);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

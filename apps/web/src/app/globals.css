@@ -1,0 +1,16 @@
+@import '@roomrenter/ui/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-plus-jakarta: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--rr-canvas);
+  color: var(--rr-ink);
+}

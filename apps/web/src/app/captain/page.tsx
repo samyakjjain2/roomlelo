@@ -1,0 +1,336 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  Bike,
+  CheckCircle2,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  Star,
+  Wallet,
+  Zap,
+} from 'lucide-react';
+import type { CaptainProfile, DispatchAssignment, VisitSummary } from '@roomrenter/contracts';
+import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { Badge, Button, Card } from '@roomrenter/ui';
+import { useAuth } from '../../lib/auth-context';
+
+interface CaptainDash {
+  profile: CaptainProfile;
+  offeredDispatches: Array<{ dispatch: DispatchAssignment; visit: VisitSummary }>;
+  activeJobs: VisitSummary[];
+}
+
+export default function CaptainAppPage() {
+  const router = useRouter();
+  const { user, ready, apiFetch } = useAuth();
+  const [dash, setDash] = useState<CaptainDash | null>(null);
+  const [otpByVisit, setOtpByVisit] = useState<Record<string, string>>({});
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadDash = useCallback(async () => {
+    const res = await apiFetch('/api/v1/captains/me');
+    if (res.ok) setDash((await res.json()) as CaptainDash);
+  }, [apiFetch]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    void loadDash();
+    const timer = setInterval(() => void loadDash(), 5000);
+    return () => clearInterval(timer);
+  }, [loadDash, ready, router, user]);
+
+  async function toggleDuty() {
+    if (!dash) return;
+    setBusy(true);
+    try {
+      const res = await apiFetch('/api/v1/captains/duty', {
+        method: 'POST',
+        body: JSON.stringify({ isOnline: !dash.profile.isOnline }),
+      });
+      if (res.ok) {
+        setToast(dash.profile.isOnline ? 'You are now Off Duty.' : 'You are ONLINE — ready for H3 dispatches!');
+        await loadDash();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function respond(dispatchId: string, accept: boolean) {
+    setBusy(true);
+    try {
+      const res = await apiFetch(`/api/v1/dispatches/${dispatchId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ accept }),
+      });
+      if (res.ok) {
+        setToast(accept ? 'Dispatch accepted! Navigate to property.' : 'Skipped — cascaded to next nearby Captain.');
+        await loadDash();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function postAction(path: string, body: object | undefined, okMsg: string) {
+    setBusy(true);
+    setToast(null);
+    try {
+      const res = await apiFetch(path, {
+        method: 'POST',
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      const json = (await res.json()) as { message?: string };
+      if (!res.ok) throw new Error(json.message ?? 'Action failed');
+      setToast(okMsg);
+      await loadDash();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!ready || !user || !dash) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-300">
+        Loading Captain App...
+      </div>
+    );
+  }
+
+  const p = dash.profile;
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
+      {/* High-contrast outdoor header */}
+      <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-900/95 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="inline-flex items-center gap-1 text-sm text-slate-300 hover:text-white">
+              <ArrowLeft className="h-4 w-4" />
+              Exit
+            </Link>
+            <div className="flex items-center gap-2 font-display text-sm font-bold text-white">
+              <Bike className="h-5 w-5 text-amber-400" />
+              Visit Captain
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant={p.isOnline ? 'accent' : 'secondary'}
+            disabled={busy}
+            onClick={() => void toggleDuty()}
+          >
+            {p.isOnline ? 'ONLINE' : 'GO ONLINE'}
+          </Button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
+        {toast && (
+          <div className="rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-3 text-xs font-medium text-amber-200">
+            {toast}
+          </div>
+        )}
+
+        {/* Earnings & Stats */}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <Wallet className="h-3.5 w-3.5 text-amber-400" />
+              Earnings Today
+            </div>
+            <div className="mt-1 font-display text-2xl font-bold text-amber-400 tabular-nums">
+              {formatInrFromPaise(p.earningsTodayPaise)}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="text-xs text-slate-400">Completed Visits</div>
+            <div className="mt-1 font-display text-2xl font-bold text-white tabular-nums">
+              {p.completedVisits}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="text-xs text-slate-400">Captain Rating</div>
+            <div className="mt-1 flex items-center gap-1 font-display text-2xl font-bold text-emerald-400 tabular-nums">
+              <Star className="h-5 w-5 fill-emerald-400" />
+              {p.rating.toFixed(1)}
+            </div>
+          </div>
+        </div>
+
+        {/* Incoming Dispatch Offers */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-white">
+              Incoming Dispatch Pings ({dash.offeredDispatches.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => void loadDash()}
+              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+          </div>
+
+          {dash.offeredDispatches.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
+              No pending offers right now. Stay online in cell <code className="font-mono text-teal-400">{p.h3Res9}</code>.
+            </div>
+          ) : (
+            dash.offeredDispatches.map(({ dispatch, visit }) => (
+              <div
+                key={dispatch.id}
+                className="space-y-3 rounded-2xl border-2 border-amber-400 bg-slate-900 p-5 shadow-lg"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="live">
+                    <Zap className="h-3 w-3" />
+                    NEW DISPATCH · {dispatch.distanceMeters}m · ETA {dispatch.etaMinutes}m
+                  </Badge>
+                  <span className="font-display text-lg font-bold text-amber-400 tabular-nums">
+                    +{formatInrFromPaise(dispatch.offeredFeePaise)} fee
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-white">{visit.listingTitle}</h3>
+                  <p className="flex items-center gap-1 text-xs text-slate-400">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {visit.propertyName} · {visit.locality}
+                  </p>
+                  <p className="mt-1 text-[11px] text-emerald-400">
+                    Closing Bonus if Seeker books: +{formatInrFromPaise(dispatch.closeBonusPaise)}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="secondary" disabled={busy} onClick={() => void respond(dispatch.id, false)}>
+                    Skip
+                  </Button>
+                  <Button variant="accent" disabled={busy} onClick={() => void respond(dispatch.id, true)}>
+                    Accept Job
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Active Jobs */}
+        <div className="space-y-3">
+          <h2 className="font-display text-base font-bold text-white">
+            Active Jobs ({dash.activeJobs.length})
+          </h2>
+          {dash.activeJobs.map((job) => (
+            <Card key={job.id} className="space-y-3 border-slate-800 bg-slate-900 p-5 text-slate-100">
+              <div className="flex items-center justify-between">
+                <Badge tone="verified">{job.status.replace('_', ' ')}</Badge>
+                <Link href={`/visits/${job.id}`} className="text-xs font-semibold text-teal-400 hover:underline">
+                  Live Tracker →
+                </Link>
+              </div>
+              <div>
+                <h3 className="font-display text-base font-bold text-white">{job.listingTitle}</h3>
+                <p className="text-xs text-slate-400">
+                  {job.propertyName}, {job.locality} · Seeker: {job.seekerName}
+                </p>
+              </div>
+
+              {job.status === 'captain_dispatched' && (
+                <Button
+                  variant="accent"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => void postAction(`/api/v1/visits/${job.id}/start-route`, undefined, 'Trip started — Seeker sees you En Route!')}
+                >
+                  <Navigation className="h-4 w-4" />
+                  Start Navigation
+                </Button>
+              )}
+
+              {(job.status === 'captain_dispatched' || job.status === 'en_route') && (
+                <div className="space-y-2 border-t border-slate-800 pt-3">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void postAction(
+                        `/api/v1/visits/${job.id}/simulate-step?arrive=true`,
+                        undefined,
+                        'Arrived inside 100m geofence! Enter Seeker OTP to check in.',
+                      )
+                    }
+                  >
+                    Simulate Arrival at Door (&lt;100m)
+                  </Button>
+                  <div className="flex gap-2">
+                    <input
+                      value={otpByVisit[job.id] ?? ''}
+                      onChange={(e) =>
+                        setOtpByVisit((prev) => ({
+                          ...prev,
+                          [job.id]: e.target.value.replace(/\D/g, '').slice(0, 4),
+                        }))
+                      }
+                      placeholder="4-digit OTP"
+                      className="w-36 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-center font-mono text-sm font-bold text-white outline-none focus:border-amber-400"
+                    />
+                    <Button
+                      variant="primary"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() =>
+                        void postAction(
+                          `/api/v1/visits/${job.id}/checkin`,
+                          {
+                            otp: otpByVisit[job.id] ?? '',
+                            lat: job.assignedCaptain?.lat ?? p.lat,
+                            lng: job.assignedCaptain?.lng ?? p.lng,
+                          },
+                          'Checked in! OTP & 100m geofence passed.',
+                        )
+                      }
+                    >
+                      Verify OTP &amp; Check In
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {job.status === 'checked_in' && (
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() =>
+                    void postAction(
+                      `/api/v1/visits/${job.id}/complete`,
+                      { accuracyRating: 5 },
+                      'Job complete! ₹150 credited to your wallet.',
+                    )
+                  }
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Complete Visit &amp; Collect Fee
+                </Button>
+              )}
+            </Card>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,310 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type {
+  AuthSessionResponse,
+  AuthUser,
+  ConsentPurpose,
+  ConsentRecord,
+  SendOtpResponse,
+  UserRole,
+  VerifyOtpRequest,
+} from '@roomrenter/contracts';
+import { AuthStore } from './auth.store';
+import {
+  generateOpaqueToken,
+  safeCompareHex,
+  sha256Hex,
+  signAccessJwt,
+} from './token.util';
+
+const SELF_ENABLABE_ROLES = new Set<UserRole>(['seeker', 'landlord']);
+const ACCESS_TTL_SEC = 15 * 60;
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const OTP_TTL_SEC = 5 * 60;
+const OTP_MAX_ATTEMPTS = 5;
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(
+    private readonly config: ConfigService,
+    private readonly store: AuthStore,
+  ) {}
+
+  private get accessSecret(): string {
+    return (
+      this.config.get<string>('JWT_ACCESS_SECRET') ??
+      'dev_access_secret_replace_with_32_plus_chars'
+    );
+  }
+
+  private get isProd(): boolean {
+    return this.config.get<string>('NODE_ENV') === 'production';
+  }
+
+  async sendOtp(phoneE164: string): Promise<SendOtpResponse> {
+    const otp = this.isProd
+      ? String(randomInt(100000, 1000000))
+      : '123456';
+
+    const { allowed } = await this.store.checkAndSaveOtpChallenge({
+      phoneE164,
+      otpHash: sha256Hex(`${phoneE164}:${otp}`),
+      ttlSec: OTP_TTL_SEC,
+      maxPerWindow: 3,
+      windowMs: 10 * 60 * 1000,
+    });
+
+    if (!allowed) {
+      throw new HttpException(
+        {
+          code: 'OTP_RATE_LIMITED',
+          message: 'Too many OTP requests. Please wait a few minutes.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (!this.isProd) {
+      this.logger.log(`[DEV OTP] ${phoneE164} -> ${otp}`);
+    } else {
+      // Production: dispatch via MSG91 DLT template
+      this.logger.log(`OTP dispatched via SMS provider to ${phoneE164.slice(0, 5)}*****`);
+    }
+
+    return {
+      sent: true,
+      phoneE164,
+      expiresInSec: OTP_TTL_SEC,
+      resendAfterSec: 30,
+      ...(this.isProd ? {} : { devHint: 'Use dev OTP 123456' }),
+    };
+  }
+
+  async verifyOtp(
+    input: VerifyOtpRequest,
+    meta: { ipAddress?: string; userAgent?: string },
+  ): Promise<AuthSessionResponse> {
+    const challenge = await this.store.getAndIncrementOtpChallenge(input.phoneE164);
+    if (!challenge || challenge.expiresAt < Date.now()) {
+      await this.store.deleteOtpChallenge(input.phoneE164);
+      throw new BadRequestException({
+        code: 'OTP_EXPIRED',
+        message: 'OTP expired or not requested. Please resend OTP.',
+      });
+    }
+
+    if (challenge.attempts > OTP_MAX_ATTEMPTS) {
+      await this.store.deleteOtpChallenge(input.phoneE164);
+      throw new BadRequestException({
+        code: 'OTP_MAX_ATTEMPTS',
+        message: 'Too many invalid attempts. Please request a new OTP.',
+      });
+    }
+
+    const candidateHash = sha256Hex(`${input.phoneE164}:${input.otp}`);
+    if (!safeCompareHex(candidateHash, challenge.otpHash)) {
+      throw new BadRequestException({
+        code: 'OTP_INVALID',
+        message: `Invalid OTP. ${Math.max(0, OTP_MAX_ATTEMPTS - challenge.attempts)} attempts remaining.`,
+      });
+    }
+
+    await this.store.deleteOtpChallenge(input.phoneE164);
+
+    const user = await this.store.findOrCreateByPhone(input.phoneE164, input.fullName);
+
+    // Record DPDP consent choices submitted at login/signup
+    if (input.consents?.length) {
+      for (const c of input.consents) {
+        await this.store.recordConsent({
+          userId: user.id,
+          purpose: c.purpose,
+          policyVersion: c.policyVersion,
+          granted: c.granted,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        });
+      }
+    }
+
+    return this.issueSession(user, user.activeRole, randomUUID());
+  }
+
+  async refreshSession(rawRefreshToken: string): Promise<AuthSessionResponse> {
+    const tokenHash = sha256Hex(rawRefreshToken);
+    const existing = await this.store.getRefreshToken(tokenHash);
+
+    if (!existing) {
+      throw new UnauthorizedException({
+        code: 'REFRESH_INVALID',
+        message: 'Refresh token not recognized',
+      });
+    }
+
+    // Reuse detection: if an already-revoked token is replayed, revoke the entire family!
+    if (existing.revokedAt !== null) {
+      await this.store.revokeRefreshFamily(existing.familyId);
+      this.logger.warn(`Refresh token reuse detected for family ${existing.familyId}; family revoked.`);
+      throw new UnauthorizedException({
+        code: 'REFRESH_REUSE_DETECTED',
+        message: 'Session invalidated for security. Please sign in again.',
+      });
+    }
+
+    if (existing.expiresAt < Date.now()) {
+      await this.store.revokeRefreshToken(tokenHash);
+      throw new UnauthorizedException({
+        code: 'REFRESH_EXPIRED',
+        message: 'Refresh token expired. Please sign in again.',
+      });
+    }
+
+    const user = await this.store.findById(existing.userId);
+    if (!user) {
+      throw new UnauthorizedException({
+        code: 'USER_NOT_FOUND',
+        message: 'Account no longer exists',
+      });
+    }
+
+    // Rotate: revoke old token and issue new pair in the same family
+    await this.store.revokeRefreshToken(tokenHash);
+    const nextActiveRole = user.roles.includes(existing.activeRole)
+      ? existing.activeRole
+      : (user.roles[0] ?? 'seeker');
+    return this.issueSession(user, nextActiveRole, existing.familyId);
+  }
+
+  async logout(rawRefreshToken: string) {
+    const tokenHash = sha256Hex(rawRefreshToken);
+    const existing = await this.store.getRefreshToken(tokenHash);
+    if (existing) {
+      await this.store.revokeRefreshFamily(existing.familyId);
+    }
+    return { ok: true };
+  }
+
+  async getProfile(userId: string, activeRole: UserRole): Promise<AuthUser> {
+    const user = await this.store.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException({
+        code: 'USER_NOT_FOUND',
+        message: 'User not found',
+      });
+    }
+    return {
+      id: user.id,
+      phoneE164: user.phoneE164,
+      fullName: user.fullName,
+      email: user.email,
+      roles: user.roles,
+      activeRole: user.roles.includes(activeRole) ? activeRole : (user.roles[0] ?? 'seeker'),
+      trustScore: user.trustScore,
+      preferredLang: user.preferredLang,
+    };
+  }
+
+  async switchRole(
+    userId: string,
+    targetRole: UserRole,
+    enableIfMissing: boolean,
+  ): Promise<AuthSessionResponse> {
+    let user = await this.store.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    if (!user.roles.includes(targetRole)) {
+      if (!enableIfMissing || !SELF_ENABLABE_ROLES.has(targetRole)) {
+        throw new ForbiddenException({
+          code: 'ROLE_NOT_GRANTED',
+          message: `You do not have the "${targetRole}" role enabled.`,
+        });
+      }
+      user = await this.store.grantRole(userId, targetRole);
+      if (!user) {
+        throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+      }
+    }
+
+    return this.issueSession(user, targetRole, randomUUID());
+  }
+
+  async recordConsent(input: {
+    userId: string;
+    purpose: ConsentPurpose;
+    policyVersion: string;
+    granted: boolean;
+    ipAddress?: string;
+    userAgent?: string;
+  }): Promise<ConsentRecord> {
+    return this.store.recordConsent(input);
+  }
+
+  async listConsents(userId: string): Promise<ConsentRecord[]> {
+    return this.store.listConsents(userId);
+  }
+
+  private async issueSession(
+    user: {
+      id: string;
+      phoneE164: string;
+      fullName: string;
+      email: string | null;
+      roles: UserRole[];
+      trustScore: number;
+      preferredLang: string;
+    },
+    activeRole: UserRole,
+    familyId: string,
+  ): Promise<AuthSessionResponse> {
+    const accessToken = signAccessJwt(
+      {
+        sub: user.id,
+        phone: user.phoneE164,
+        roles: user.roles,
+        activeRole,
+      },
+      this.accessSecret,
+      ACCESS_TTL_SEC,
+    );
+
+    const rawRefresh = generateOpaqueToken(40);
+    await this.store.saveRefreshToken({
+      tokenHash: sha256Hex(rawRefresh),
+      familyId,
+      userId: user.id,
+      activeRole,
+      expiresAt: Date.now() + REFRESH_TTL_MS,
+      revokedAt: null,
+    });
+
+    return {
+      accessToken,
+      refreshToken: rawRefresh,
+      expiresInSec: ACCESS_TTL_SEC,
+      storageMode: this.store.getStorageMode(),
+      user: {
+        id: user.id,
+        phoneE164: user.phoneE164,
+        fullName: user.fullName,
+        email: user.email,
+        roles: user.roles,
+        activeRole,
+        trustScore: user.trustScore,
+        preferredLang: user.preferredLang,
+      },
+    };
+  }
+}

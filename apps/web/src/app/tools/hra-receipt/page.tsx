@@ -1,0 +1,205 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { AlertTriangle, ArrowLeft, FileText, Home, Printer } from 'lucide-react';
+import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { Badge, Button, Card } from '@roomrenter/ui';
+
+function monthList(startMonth: string, count: number): string[] {
+  const [yStr, mStr] = startMonth.split('-');
+  const y = Number(yStr || 2026);
+  const m = Number(mStr || 4) - 1;
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const dt = new Date(y, m + i, 1);
+    out.push(
+      dt.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+    );
+  }
+  return out;
+}
+
+export default function HraReceiptGeneratorPage() {
+  const [tenantName, setTenantName] = useState('');
+  const [monthlyRent, setMonthlyRent] = useState(12000);
+  const [startMonth, setStartMonth] = useState('2026-04');
+  const [monthsCount, setMonthsCount] = useState(3);
+  const [propertyAddress, setPropertyAddress] = useState('');
+  const [landlordName, setLandlordName] = useState('');
+  const [landlordPan, setLandlordPan] = useState('');
+  const [paymentMode, setPaymentMode] = useState<'UPI' | 'NEFT / Bank Transfer' | 'Cash'>('UPI');
+
+  const annualRent = monthlyRent * 12;
+  const panRequired = annualRent > 100000;
+  const stampRequired = paymentMode === 'Cash' && monthlyRent > 5000;
+
+  const receipts = useMemo(
+    () => monthList(startMonth, Math.min(12, Math.max(1, monthsCount))),
+    [monthsCount, startMonth],
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-16">
+      <header className="border-b border-slate-200 bg-white print:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+              <ArrowLeft className="h-4 w-4" />
+              Home
+            </Link>
+            <span className="text-slate-300">|</span>
+            <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
+              <FileText className="h-4 w-4 text-teal-600" />
+              Free HRA Rent Receipt Generator
+            </span>
+          </div>
+          <Button size="sm" variant="primary" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" />
+            Print / Save PDF
+          </Button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+          {/* Input Form (hidden when printing!) */}
+          <Card className="h-fit space-y-4 p-5 print:hidden">
+            <div>
+              <Badge tone="verified">Sec 10(13A) · 100% Free</Badge>
+              <h1 className="mt-2 font-display text-xl font-bold text-slate-900">
+                HRA Rent Receipts
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Zero signup, zero data stored on our server — generated locally in your browser.
+              </p>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Tenant Full Name</label>
+                <input value={tenantName} onChange={(e) => setTenantName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Monthly Rent (₹)</label>
+                  <input type="number" min={1000} value={monthlyRent} onChange={(e) => setMonthlyRent(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Payment Mode</label>
+                  <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as typeof paymentMode)} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
+                    <option>UPI</option>
+                    <option>NEFT / Bank Transfer</option>
+                    <option>Cash</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Start Month</label>
+                  <input type="month" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700"># of Months</label>
+                  <input type="number" min={1} max={12} value={monthsCount} onChange={(e) => setMonthsCount(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Rented Property Address</label>
+                <textarea rows={2} value={propertyAddress} onChange={(e) => setPropertyAddress(e.target.value)} placeholder="House / Flat No., Locality, Indore, MP" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Landlord Full Name</label>
+                <input value={landlordName} onChange={(e) => setLandlordName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600" />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Landlord PAN {panRequired && <span className="text-red-600">(Required &gt; ₹1L/yr)</span>}
+                </label>
+                <input
+                  value={landlordPan}
+                  onChange={(e) => setLandlordPan(e.target.value.toUpperCase().slice(0, 10))}
+                  placeholder="ABCDE1234F"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-teal-600"
+                />
+              </div>
+            </div>
+
+            {panRequired && !landlordPan && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  Annual rent is <strong>{formatInrFromPaise(annualRent * 100)}</strong> (&gt; ₹1,00,000/yr).
+                  Income Tax rules mandate adding Landlord PAN for HRA claim.
+                </span>
+              </div>
+            )}
+            {stampRequired && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-[11px] text-red-800">
+                Affix a ₹1 revenue stamp on printed receipts paid in <strong>cash &gt; ₹5,000</strong>.
+              </div>
+            )}
+
+            <Button size="lg" className="w-full" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" />
+              Download / Print {receipts.length} Receipt{receipts.length > 1 ? 's' : ''}
+            </Button>
+          </Card>
+
+          {/* Printable Preview Cards */}
+          <div className="space-y-4">
+            {receipts.map((month, idx) => (
+              <div
+                key={month}
+                className="break-inside-avoid rounded-2xl border border-slate-300 bg-white p-6 shadow-sm print:rounded-none print:border-slate-400 print:shadow-none"
+              >
+                <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700">
+                      <Home className="h-3.5 w-3.5" />
+                      Rent Receipt #{idx + 1}
+                    </div>
+                    <h2 className="mt-0.5 font-display text-lg font-bold text-slate-900">
+                      {month}
+                    </h2>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-[11px] text-slate-500">Amount Received</div>
+                    <div className="font-display text-xl font-bold text-slate-900">
+                      {formatInrFromPaise(monthlyRent * 100)}
+                    </div>
+                  </div>
+                </div>
+
+                <p className="mt-4 text-sm leading-relaxed text-slate-700">
+                  Received sum of <strong>{formatInrFromPaise(monthlyRent * 100)}</strong> via{' '}
+                  <strong>{paymentMode}</strong> from <strong>{tenantName || '________________'}</strong>{' '}
+                  towards house rent for the month of <strong>{month}</strong> for the property situated at:{' '}
+                  <strong>{propertyAddress || '________________'}</strong>.
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-dashed border-slate-200 pt-4 text-xs text-slate-600">
+                  <div className="space-y-1">
+                    <div>
+                      <strong>Landlord Name:</strong> {landlordName || '________________'}
+                    </div>
+                    <div>
+                      <strong>Landlord PAN:</strong>{' '}
+                      <span className="font-mono">{landlordPan || 'Not provided'}</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="mb-6 border-b border-slate-400 px-10" />
+                    <div className="font-semibold text-slate-800">
+                      Landlord Signature{stampRequired ? ' (across ₹1 Revenue Stamp)' : ''}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

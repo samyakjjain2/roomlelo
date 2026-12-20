@@ -1,0 +1,704 @@
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import type {
+  AgreementSummary,
+  CreateOfferRequest,
+  InvoiceSummary,
+  OfferLedgerResponse,
+  OfferSummary,
+} from '@roomrenter/contracts';
+import { DatabaseService } from '../../common/database.service';
+import { AuthStore } from '../auth/auth.store';
+import { safeCompareHex, sha256Hex } from '../auth/token.util';
+import { InventoryStore } from '../inventory/inventory.store';
+import { LedgerService } from '../ledger/ledger.service';
+
+interface InternalOffer extends OfferSummary {
+  moveInOtpPlain: string | null;
+  moveInOtpHash: string;
+}
+
+@Injectable()
+export class BookingService implements OnModuleInit {
+  private readonly logger = new Logger(BookingService.name);
+  private readonly offers = new Map<string, InternalOffer>();
+  private readonly lockedListings = new Set<string>();
+  private invoiceSeq = 1;
+
+  constructor(
+    private readonly inventory: InventoryStore,
+    private readonly authStore: AuthStore,
+    private readonly ledger: LedgerService,
+    private readonly db: DatabaseService,
+  ) {}
+
+  async onModuleInit() {
+    await this.db.ensureConnected();
+    if (!this.db.isConnected) return;
+
+    try {
+      await this.hydrateFromPostgres();
+      this.logger.log(`BookingService sharing Neon/PostgreSQL pool (hydrated ${this.offers.size} offers).`);
+    } catch (err) {
+      this.logger.warn(
+        `BookingService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  private async hydrateFromPostgres() {
+    const oRes = await this.db.query<{
+      id: string;
+      listing_id: string;
+      listing_slug: string;
+      listing_title: string;
+      property_name: string;
+      locality: string;
+      seeker_id: string;
+      seeker_name: string;
+      landlord_id: string;
+      closing_captain_id: string | null;
+      agreed_rent_paise: string;
+      agreed_deposit_paise: string;
+      agreed_maint_paise: string;
+      token_paise: string;
+      platform_fee_paise: string;
+      gst_paise: string;
+      move_in_date: Date | string;
+      lock_in_months: number;
+      status: OfferSummary['status'];
+      hold_expires_at: Date | null;
+      move_in_otp_hash: string | null;
+      pg_order_id: string | null;
+      pg_payment_id: string | null;
+      dispute_reason: string | null;
+      created_at: Date;
+      updated_at: Date;
+    }>(`
+      SELECT
+        o.id, o.listing_id, l.slug AS listing_slug, l.title AS listing_title,
+        p.name AS property_name, p.locality,
+        o.seeker_id, s.full_name AS seeker_name, o.landlord_id, o.closing_captain_id,
+        o.agreed_rent_paise::text, o.agreed_deposit_paise::text, o.agreed_maint_paise::text,
+        o.token_paise::text, o.platform_fee_paise::text, o.gst_paise::text,
+        o.move_in_date, o.lock_in_months, o.status, o.hold_expires_at, o.move_in_otp_hash,
+        o.pg_order_id, o.pg_payment_id, o.dispute_reason, o.created_at, o.updated_at
+      FROM offers o
+      JOIN listings l ON l.id = o.listing_id
+      JOIN properties p ON p.id = l.property_id
+      JOIN users s ON s.id = o.seeker_id
+      ORDER BY o.created_at DESC
+    `);
+
+    this.offers.clear();
+    for (const o of oRes.rows) {
+      const moveInDate =
+        o.move_in_date instanceof Date
+          ? o.move_in_date.toISOString().slice(0, 10)
+          : String(o.move_in_date).slice(0, 10);
+      this.offers.set(o.id, {
+        id: o.id,
+        listingId: o.listing_id,
+        listingSlug: o.listing_slug,
+        listingTitle: o.listing_title,
+        propertyName: o.property_name,
+        locality: o.locality,
+        seekerId: o.seeker_id,
+        seekerName: o.seeker_name,
+        landlordId: o.landlord_id,
+        closingCaptainId: o.closing_captain_id,
+        agreedRentPaise: Number(o.agreed_rent_paise),
+        agreedDepositPaise: Number(o.agreed_deposit_paise),
+        agreedMaintPaise: Number(o.agreed_maint_paise),
+        tokenPaise: Number(o.token_paise),
+        platformFeePaise: Number(o.platform_fee_paise),
+        gstPaise: Number(o.gst_paise),
+        moveInDate,
+        lockInMonths: o.lock_in_months,
+        status: o.status,
+        holdExpiresAt: o.hold_expires_at ? o.hold_expires_at.toISOString() : null,
+        moveInOtp: null,
+        moveInOtpPlain: null,
+        moveInOtpHash: o.move_in_otp_hash ?? '',
+        pgOrderId: o.pg_order_id,
+        pgPaymentId: o.pg_payment_id,
+        agreement: null,
+        invoice: null,
+        disputeReason: o.dispute_reason,
+        createdAt: o.created_at.toISOString(),
+        updatedAt: o.updated_at.toISOString(),
+      });
+    }
+
+    const aRes = await this.db.query<{
+      id: string;
+      offer_id: string;
+      provider: AgreementSummary['provider'];
+      estamp_ref: string | null;
+      estamp_state: string | null;
+      seeker_signed: boolean;
+      landlord_signed: boolean;
+      signed_pdf_sha256: string | null;
+      police_verif_status: AgreementSummary['policeVerifStatus'];
+      status: AgreementSummary['status'];
+      signed_at: Date | null;
+    }>(`
+      SELECT id, offer_id, provider, estamp_ref, estamp_state, seeker_signed, landlord_signed,
+             signed_pdf_sha256, police_verif_status, status, signed_at
+      FROM agreements
+    `);
+    for (const a of aRes.rows) {
+      const offer = this.offers.get(a.offer_id);
+      if (!offer) continue;
+      offer.agreement = {
+        id: a.id,
+        offerId: a.offer_id,
+        provider: a.provider,
+        estampRef: a.estamp_ref ?? '',
+        estampState: a.estamp_state ?? 'Madhya Pradesh',
+        seekerSigned: a.seeker_signed,
+        landlordSigned: a.landlord_signed,
+        sha256Hash: a.signed_pdf_sha256 ?? '',
+        policeVerifStatus: a.police_verif_status,
+        status: a.status,
+        signedAt: a.signed_at ? a.signed_at.toISOString() : null,
+      };
+    }
+
+    const iRes = await this.db.query<{
+      id: string;
+      invoice_number: string;
+      offer_id: string;
+      sac_code: string;
+      taxable_paise: string;
+      cgst_paise: string;
+      sgst_paise: string;
+      total_paise: string;
+      issued_at: Date;
+    }>(`
+      SELECT id, invoice_number, offer_id, sac_code,
+             taxable_paise::text, cgst_paise::text, sgst_paise::text, total_paise::text, issued_at
+      FROM invoices
+    `);
+    for (const inv of iRes.rows) {
+      const offer = this.offers.get(inv.offer_id);
+      if (!offer) continue;
+      offer.invoice = {
+        id: inv.id,
+        invoiceNumber: inv.invoice_number,
+        offerId: inv.offer_id,
+        sacCode: inv.sac_code,
+        taxablePaise: Number(inv.taxable_paise),
+        cgstPaise: Number(inv.cgst_paise),
+        sgstPaise: Number(inv.sgst_paise),
+        totalPaise: Number(inv.total_paise),
+        issuedAt: inv.issued_at.toISOString(),
+      };
+    }
+  }
+
+  private get webhookSecret(): string {
+    return process.env.RAZORPAY_WEBHOOK_SECRET ?? 'dev_razorpay_webhook_secret';
+  }
+
+  private toPublic(o: InternalOffer, viewerUserId: string, isAdmin = false): OfferSummary {
+    const isSeeker = viewerUserId === o.seekerId || isAdmin;
+    const { moveInOtpPlain: _p, moveInOtpHash: _h, ...rest } = o;
+    return {
+      ...rest,
+      moveInOtp: isSeeker ? o.moveInOtpPlain : null,
+    };
+  }
+
+  private getInternal(offerId: string): InternalOffer {
+    const o = this.offers.get(offerId);
+    if (!o) throw new NotFoundException({ code: 'OFFER_NOT_FOUND', message: 'Offer not found' });
+    return o;
+  }
+
+  async createOfferAndReserve(seekerId: string, input: CreateOfferRequest): Promise<OfferSummary> {
+    const listing = this.inventory.findByIdOrSlug(input.listingId);
+
+    if (this.lockedListings.has(listing.id)) {
+      throw new ConflictException({
+        code: 'LISTING_LOCK_CONTENTION',
+        message: 'Another reservation is currently processing for this property. Please retry.',
+      });
+    }
+
+    this.lockedListings.add(listing.id);
+    try {
+      const seeker = await this.authStore.findById(seekerId);
+      const platformFeePaise = listing.isPrivateRoom
+        ? Math.round(listing.rentMonthlyPaise * 0.35)
+        : Math.round(listing.rentMonthlyPaise * 0.5);
+      const gstPaise = Math.round(platformFeePaise * 0.18);
+      const otpPlain = String(randomInt(1000, 10000));
+      const otpHash = sha256Hex(otpPlain);
+      const nowIso = new Date().toISOString();
+      const offerId = randomUUID();
+      const moveInDate = input.moveInDate ?? new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10);
+      const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const pgOrderId = `order_${offerId.slice(0, 12)}`;
+      let validClosingCaptainId: string | null = input.closingCaptainId ?? null;
+
+      if (this.db.isConnected) {
+        await this.db.withTransaction(async (client) => {
+          const lockRes = await client.query<{ status: string }>(
+            `SELECT status FROM listings WHERE id = $1 FOR UPDATE`,
+            [listing.id],
+          );
+          const dbStatus = lockRes.rows[0]?.status ?? listing.status;
+          if (dbStatus === 'reserved' || dbStatus === 'occupied' || dbStatus === 'delisted') {
+            throw new ConflictException({
+              code: 'LISTING_ALREADY_RESERVED',
+              message: `Listing is currently "${dbStatus}" and cannot be double-booked.`,
+            });
+          }
+
+          if (validClosingCaptainId) {
+            const capCheck = await client.query(
+              `SELECT 1 FROM captains WHERE user_id = $1`,
+              [validClosingCaptainId],
+            );
+            if (!capCheck.rowCount) validClosingCaptainId = null;
+          }
+
+          await client.query(
+            `UPDATE listings SET status = 'reserved', reserved_until = $2 WHERE id = $1`,
+            [listing.id, holdExpiresAt],
+          );
+
+          await client.query(
+            `INSERT INTO offers (
+              id, listing_id, seeker_id, landlord_id, closing_captain_id,
+              agreed_rent_paise, agreed_deposit_paise, agreed_maint_paise,
+              token_paise, platform_fee_paise, gst_paise, move_in_date, lock_in_months,
+              status, hold_expires_at, move_in_otp_hash, pg_order_id, idempotency_key
+            ) VALUES (
+              $1, $2, $3, $4, $5,
+              $6, $7, $8,
+              $9, $10, $11, $12::date, $13,
+              'accepted_awaiting_token', $14, $15, $16, $17
+            )`,
+            [
+              offerId,
+              listing.id,
+              seekerId,
+              listing.ownerId,
+              validClosingCaptainId,
+              listing.rentMonthlyPaise,
+              listing.depositPaise,
+              listing.maintenancePaise,
+              input.tokenPaise,
+              platformFeePaise,
+              gstPaise,
+              moveInDate,
+              listing.lockInMonths,
+              holdExpiresAt,
+              otpHash,
+              pgOrderId,
+              `offer_create:${offerId}`,
+            ],
+          );
+        });
+      } else {
+        if (listing.status === 'reserved' || listing.status === 'occupied' || listing.status === 'delisted') {
+          throw new ConflictException({
+            code: 'LISTING_ALREADY_RESERVED',
+            message: `Listing is currently "${listing.status}" and cannot be double-booked.`,
+          });
+        }
+      }
+
+      this.inventory.updateStatus(listing.id, 'reserved', listing.ownerId, true);
+
+      const offer: InternalOffer = {
+        id: offerId,
+        listingId: listing.id,
+        listingSlug: listing.slug,
+        listingTitle: listing.title,
+        propertyName: listing.propertyName,
+        locality: listing.locality,
+        seekerId,
+        seekerName: seeker?.fullName ?? 'Seeker',
+        landlordId: listing.ownerId,
+        closingCaptainId: validClosingCaptainId,
+        agreedRentPaise: listing.rentMonthlyPaise,
+        agreedDepositPaise: listing.depositPaise,
+        agreedMaintPaise: listing.maintenancePaise,
+        tokenPaise: input.tokenPaise,
+        platformFeePaise,
+        gstPaise,
+        moveInDate,
+        lockInMonths: listing.lockInMonths,
+        status: 'accepted_awaiting_token',
+        holdExpiresAt,
+        moveInOtp: null,
+        moveInOtpPlain: otpPlain,
+        moveInOtpHash: otpHash,
+        pgOrderId,
+        pgPaymentId: null,
+        agreement: null,
+        invoice: null,
+        disputeReason: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      this.offers.set(offerId, offer);
+      return this.toPublic(offer, seekerId);
+    } finally {
+      this.lockedListings.delete(listing.id);
+    }
+  }
+
+  listMine(userId: string, isAdmin: boolean): OfferSummary[] {
+    return Array.from(this.offers.values())
+      .filter((o) => isAdmin || o.seekerId === userId || o.landlordId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((o) => this.toPublic(o, userId, isAdmin));
+  }
+
+  getOffer(offerId: string, viewerId: string, isAdmin = false): OfferSummary {
+    return this.toPublic(this.getInternal(offerId), viewerId, isAdmin);
+  }
+
+  async getLedger(offerId: string): Promise<OfferLedgerResponse> {
+    this.getInternal(offerId);
+    return this.ledger.getOfferLedgerAsync(offerId);
+  }
+
+  signWebhookPayload(rawPayload: string): string {
+    return createHmac('sha256', this.webhookSecret).update(rawPayload).digest('hex');
+  }
+
+  async handlePaymentWebhook(rawPayload: string, signatureHex: string): Promise<OfferSummary> {
+    const expected = this.signWebhookPayload(rawPayload);
+    if (!signatureHex || !safeCompareHex(signatureHex, expected)) {
+      throw new UnauthorizedException({
+        code: 'WEBHOOK_SIGNATURE_INVALID',
+        message: 'HMAC-SHA256 signature verification failed.',
+      });
+    }
+
+    const parsed = JSON.parse(rawPayload) as {
+      offerId: string;
+      pgPaymentId: string;
+      event: 'payment.captured';
+    };
+    const offer = this.getInternal(parsed.offerId);
+
+    if (offer.status !== 'accepted_awaiting_token') {
+      return this.toPublic(offer, offer.seekerId, true);
+    }
+
+    const holdExpiresAt = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+    const lines = [
+      {
+        accountCode: 'pg:razorpay_clearing',
+        direction: 'debit' as const,
+        amountPaise: offer.tokenPaise,
+        description: `Token captured via PA (${parsed.pgPaymentId})`,
+        pgReferenceId: parsed.pgPaymentId,
+      },
+      {
+        accountCode: `escrow:offer:${offer.id}`,
+        direction: 'credit' as const,
+        amountPaise: offer.tokenPaise,
+        description: 'Token held in regulated PA escrow until move-in',
+        pgReferenceId: parsed.pgPaymentId,
+      },
+    ];
+
+    if (this.db.isConnected) {
+      await this.db.withTransaction(async (client) => {
+        const lock = await client.query<{ status: string }>(
+          `SELECT status FROM offers WHERE id = $1 FOR UPDATE`,
+          [offer.id],
+        );
+        if (lock.rows[0]?.status !== 'accepted_awaiting_token') return;
+
+        await client.query(
+          `UPDATE offers SET pg_payment_id = $2, status = 'token_paid_escrow', hold_expires_at = $3 WHERE id = $1`,
+          [offer.id, parsed.pgPaymentId, holdExpiresAt],
+        );
+        await this.ledger.postJournalAsync(offer.id, `token_capture:${offer.id}`, lines, client);
+      });
+    } else {
+      this.ledger.postJournal(offer.id, `token_capture:${offer.id}`, lines);
+    }
+
+    offer.pgPaymentId = parsed.pgPaymentId;
+    offer.status = 'token_paid_escrow';
+    offer.holdExpiresAt = holdExpiresAt;
+    offer.updatedAt = new Date().toISOString();
+
+    return this.toPublic(offer, offer.seekerId, true);
+  }
+
+  async simulatePaymentCapture(offerId: string, viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    const payload = JSON.stringify({
+      event: 'payment.captured',
+      offerId: offer.id,
+      pgPaymentId: `pay_${randomUUID().slice(0, 12)}`,
+    });
+    const sig = this.signWebhookPayload(payload);
+    const updated = await this.handlePaymentWebhook(payload, sig);
+    return this.toPublic(this.getInternal(updated.id), viewerId);
+  }
+
+  async initAgreement(offerId: string, viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
+      throw new BadRequestException({
+        code: 'TOKEN_NOT_PAID',
+        message: 'Pay escrow token before generating e-Agreement.',
+      });
+    }
+
+    const digest = sha256Hex(`${offer.id}:${offer.agreedRentPaise}:${offer.moveInDate}`);
+    const agreementId = randomUUID();
+    const provider = process.env.LEEGALITY_AUTH_TOKEN ? 'leegality_live' : 'leegality_mock';
+    const estampRef = `IN-MP-${digest.slice(0, 10).toUpperCase()}`;
+
+    if (this.db.isConnected) {
+      await this.db.withTransaction(async (client) => {
+        await client.query(
+          `INSERT INTO agreements (
+            id, offer_id, provider, estamp_ref, estamp_state, signed_pdf_sha256,
+            seeker_signed, landlord_signed, police_verif_status, status
+          ) VALUES ($1, $2, $3, $4, 'Madhya Pradesh', $5, FALSE, FALSE, 'packet_ready', 'awaiting_signatures')
+          ON CONFLICT (offer_id) DO UPDATE SET
+            provider = EXCLUDED.provider,
+            estamp_ref = EXCLUDED.estamp_ref,
+            signed_pdf_sha256 = EXCLUDED.signed_pdf_sha256,
+            status = 'awaiting_signatures'`,
+          [agreementId, offer.id, provider, estampRef, digest],
+        );
+        await client.query(
+          `UPDATE offers SET status = 'kyc_and_esign' WHERE id = $1`,
+          [offer.id],
+        );
+      });
+    }
+
+    const agreement: AgreementSummary = {
+      id: agreementId,
+      offerId: offer.id,
+      provider,
+      estampRef,
+      estampState: 'Madhya Pradesh',
+      seekerSigned: false,
+      landlordSigned: false,
+      sha256Hash: digest,
+      policeVerifStatus: 'packet_ready',
+      status: 'awaiting_signatures',
+      signedAt: null,
+    };
+    offer.agreement = agreement;
+    offer.status = 'kyc_and_esign';
+    offer.updatedAt = new Date().toISOString();
+    return this.toPublic(offer, viewerId);
+  }
+
+  async signAgreement(offerId: string, party: 'seeker' | 'landlord', viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (!offer.agreement) {
+      throw new BadRequestException({ code: 'AGREEMENT_MISSING', message: 'Initialize agreement first.' });
+    }
+    const nextSeeker = party === 'seeker' ? true : offer.agreement.seekerSigned;
+    const nextLandlord = party === 'landlord' ? true : offer.agreement.landlordSigned;
+    const nextStatus: AgreementSummary['status'] =
+      nextSeeker && nextLandlord ? 'completed' : 'partially_signed';
+    const signedAt = nextStatus === 'completed' ? new Date().toISOString() : null;
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE agreements
+         SET seeker_signed = $2, landlord_signed = $3, status = $4, signed_at = $5
+         WHERE offer_id = $1`,
+        [offer.id, nextSeeker, nextLandlord, nextStatus, signedAt],
+      );
+    }
+
+    offer.agreement.seekerSigned = nextSeeker;
+    offer.agreement.landlordSigned = nextLandlord;
+    offer.agreement.status = nextStatus;
+    offer.agreement.signedAt = signedAt;
+    offer.updatedAt = new Date().toISOString();
+    return this.toPublic(offer, viewerId);
+  }
+
+  async confirmMoveInAndSettle(offerId: string, otp: string, viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (offer.status === 'disputed' || offer.status === 'refunded') {
+      throw new BadRequestException({ code: 'OFFER_FROZEN', message: `Offer is "${offer.status}" — payout frozen.` });
+    }
+    if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
+      throw new BadRequestException({ code: 'INVALID_STATE', message: 'Escrow token must be captured first.' });
+    }
+    if (!safeCompareHex(sha256Hex(otp), offer.moveInOtpHash)) {
+      throw new BadRequestException({ code: 'MOVE_IN_OTP_INVALID', message: 'Invalid 4-digit Move-In OTP.' });
+    }
+
+    const taxableFeePaise = Math.min(offer.platformFeePaise, Math.round(offer.tokenPaise * 0.3));
+    const cgstPaise = Math.round(taxableFeePaise * 0.09);
+    const sgstPaise = Math.round(taxableFeePaise * 0.09);
+    const captainBonusPaise = offer.closingCaptainId ? Math.round(taxableFeePaise * 0.35) : 0;
+    const netPlatformRevPaise = taxableFeePaise - captainBonusPaise;
+    const landlordRemainderPaise = offer.tokenPaise - netPlatformRevPaise - captainBonusPaise - cgstPaise - sgstPaise;
+
+    const lines = [
+      {
+        accountCode: `escrow:offer:${offer.id}`,
+        direction: 'debit' as const,
+        amountPaise: offer.tokenPaise,
+        description: 'Release held token escrow on verified move-in',
+      },
+      {
+        accountCode: 'platform:fee_rev',
+        direction: 'credit' as const,
+        amountPaise: netPlatformRevPaise,
+        description: 'Platform brokerage fee (net of captain split)',
+      },
+      {
+        accountCode: 'tax:gst_payable',
+        direction: 'credit' as const,
+        amountPaise: cgstPaise + sgstPaise,
+        description: '18% GST on brokerage (9% CGST + 9% SGST)',
+      },
+      {
+        accountCode: `landlord:${offer.landlordId}`,
+        direction: 'credit' as const,
+        amountPaise: landlordRemainderPaise,
+        description: 'Token balance settled to landlord linked account',
+      },
+    ];
+    if (captainBonusPaise > 0 && offer.closingCaptainId) {
+      lines.push({
+        accountCode: `captain:${offer.closingCaptainId}`,
+        direction: 'credit' as const,
+        amountPaise: captainBonusPaise,
+        description: 'Closing bonus to Visit Captain',
+      });
+    }
+
+    let invoice: InvoiceSummary;
+    if (this.db.isConnected) {
+      invoice = await this.db.withTransaction(async (client) => {
+        await client.query(`UPDATE listings SET status = 'occupied' WHERE id = $1`, [offer.listingId]);
+        await this.ledger.postJournalAsync(offer.id, `escrow_settle:${offer.id}`, lines, client);
+
+        const seqRes = await client.query<{ seq: string }>(`SELECT nextval('invoice_number_seq')::text AS seq`);
+        const invoiceNumber = `RR/2026-27/${seqRes.rows[0]!.seq.padStart(6, '0')}`;
+        const invRes = await client.query<{ id: string; issued_at: Date }>(
+          `INSERT INTO invoices (
+            invoice_number, offer_id, recipient_user_id, sac_code,
+            taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise
+          ) VALUES ($1, $2, $3, '997222', $4, $5, $6, 0, $7)
+          RETURNING id, issued_at`,
+          [invoiceNumber, offer.id, offer.seekerId, taxableFeePaise, cgstPaise, sgstPaise, taxableFeePaise + cgstPaise + sgstPaise],
+        );
+
+        await client.query(
+          `UPDATE offers SET status = 'settled', move_in_confirmed_at = NOW() WHERE id = $1`,
+          [offer.id],
+        );
+
+        return {
+          id: invRes.rows[0]!.id,
+          invoiceNumber,
+          offerId: offer.id,
+          sacCode: '997222',
+          taxablePaise: taxableFeePaise,
+          cgstPaise,
+          sgstPaise,
+          totalPaise: taxableFeePaise + cgstPaise + sgstPaise,
+          issuedAt: invRes.rows[0]!.issued_at.toISOString(),
+        };
+      });
+    } else {
+      this.ledger.postJournal(offer.id, `escrow_settle:${offer.id}`, lines);
+      invoice = {
+        id: randomUUID(),
+        invoiceNumber: `RR/2026-27/${String(this.invoiceSeq++).padStart(6, '0')}`,
+        offerId: offer.id,
+        sacCode: '997222',
+        taxablePaise: taxableFeePaise,
+        cgstPaise,
+        sgstPaise,
+        totalPaise: taxableFeePaise + cgstPaise + sgstPaise,
+        issuedAt: new Date().toISOString(),
+      };
+    }
+
+    this.inventory.updateStatus(offer.listingId, 'occupied', offer.landlordId, true);
+    offer.invoice = invoice;
+    offer.status = 'settled';
+    offer.updatedAt = new Date().toISOString();
+    return this.toPublic(offer, viewerId);
+  }
+
+  async raiseDispute(offerId: string, reason: string, viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (offer.status === 'settled' || offer.status === 'refunded') {
+      throw new BadRequestException({ code: 'CANNOT_DISPUTE', message: `Offer already ${offer.status}` });
+    }
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE offers SET status = 'disputed', dispute_reason = $2 WHERE id = $1`,
+        [offer.id, reason],
+      );
+    }
+    offer.status = 'disputed';
+    offer.disputeReason = reason;
+    offer.updatedAt = new Date().toISOString();
+    return this.toPublic(offer, viewerId);
+  }
+
+  async refundEscrow(offerId: string, viewerId: string): Promise<OfferSummary> {
+    const offer = this.getInternal(offerId);
+    if (offer.status !== 'disputed' && offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
+      throw new BadRequestException({ code: 'CANNOT_REFUND', message: `Offer in "${offer.status}" cannot be refunded.` });
+    }
+
+    const lines = [
+      {
+        accountCode: `escrow:offer:${offer.id}`,
+        direction: 'debit' as const,
+        amountPaise: offer.tokenPaise,
+        description: 'Escrow reversal for refund',
+      },
+      {
+        accountCode: `refund:seeker:${offer.seekerId}`,
+        direction: 'credit' as const,
+        amountPaise: offer.tokenPaise,
+        description: '100% Token Deposit Shield refund to seeker',
+      },
+    ];
+
+    if (this.db.isConnected) {
+      await this.db.withTransaction(async (client) => {
+        await this.ledger.postJournalAsync(offer.id, `escrow_refund:${offer.id}`, lines, client);
+        await client.query(`UPDATE offers SET status = 'refunded' WHERE id = $1`, [offer.id]);
+        await client.query(`UPDATE listings SET status = 'active_verified' WHERE id = $1`, [offer.listingId]);
+      });
+    } else {
+      this.ledger.postJournal(offer.id, `escrow_refund:${offer.id}`, lines);
+    }
+
+    offer.status = 'refunded';
+    offer.updatedAt = new Date().toISOString();
+    this.inventory.updateStatus(offer.listingId, 'active_verified', offer.landlordId, true);
+    return this.toPublic(offer, viewerId);
+  }
+}

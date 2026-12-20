@@ -1,0 +1,821 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import type {
+  CaptainProfile,
+  CheckinVisitRequest,
+  CompleteVisitRequest,
+  CreateVisitRequest,
+  DispatchAssignment,
+  VisitSummary,
+} from '@roomrenter/contracts';
+import {
+  computeH3Indices,
+  getDispatchRingCells,
+  haversineMeters,
+} from '@roomrenter/geo-utils';
+import { DatabaseService } from '../../common/database.service';
+import { AuthStore } from '../auth/auth.store';
+import { safeCompareHex, sha256Hex } from '../auth/token.util';
+import { InventoryStore } from '../inventory/inventory.store';
+
+interface InternalVisit {
+  id: string;
+  listingId: string;
+  listingSlug: string;
+  listingTitle: string;
+  propertyName: string;
+  locality: string;
+  propertyLat: number;
+  propertyLng: number;
+  rentMonthlyPaise: number;
+  isPrivateRoom: boolean;
+  seekerId: string;
+  seekerName: string;
+  landlordId: string;
+  mode: VisitSummary['mode'];
+  status: VisitSummary['status'];
+  scheduledStart: string;
+  scheduledEnd: string;
+  entryOtpPlain: string | null; // Kept only in runtime memory — never stored plaintext in Postgres
+  entryOtpHash: string;
+  assignedCaptainId: string | null;
+  activeDispatchId: string | null;
+  triedCaptainIds: Set<string>;
+  checkinAt: string | null;
+  checkinDistanceMeters: number | null;
+  accuracyRating: number | null;
+  feedbackNotes: string | null;
+  ownerRespondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+@Injectable()
+export class VisitsService implements OnModuleInit {
+  private readonly logger = new Logger(VisitsService.name);
+  private readonly emitter = new EventEmitter();
+  private readonly captains = new Map<string, CaptainProfile>();
+  private readonly visits = new Map<string, InternalVisit>();
+  private readonly dispatches = new Map<string, DispatchAssignment>();
+
+  constructor(
+    private readonly inventory: InventoryStore,
+    private readonly authStore: AuthStore,
+    private readonly db: DatabaseService,
+  ) {
+    this.emitter.setMaxListeners(100);
+  }
+
+  async onModuleInit() {
+    await this.db.ensureConnected();
+    if (!this.db.isConnected) return;
+
+    try {
+      await this.hydrateFromPostgres();
+      this.logger.log(
+        `VisitsService sharing Neon/PostgreSQL pool (hydrated ${this.captains.size} captains, ${this.visits.size} visits, ${this.dispatches.size} dispatches).`,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `VisitsService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  private async hydrateFromPostgres() {
+    const capRes = await this.db.query<{
+      user_id: string;
+      full_name: string;
+      is_online: boolean;
+      service_city: string;
+      lat: number | null;
+      lng: number | null;
+      rating: string;
+      acceptance_rate_pct: number;
+      completed_visits: number;
+      bg_check_verified: boolean;
+      earnings_today_paise: string;
+    }>(`
+      SELECT
+        c.user_id, u.full_name, c.is_online, c.service_city,
+        ST_Y(c.current_geom::geometry) AS lat,
+        ST_X(c.current_geom::geometry) AS lng,
+        c.rating::text, c.acceptance_rate_pct, c.completed_visits, c.bg_check_verified,
+        COALESCE((
+          SELECT SUM(da.offered_fee_paise)
+          FROM dispatch_assignments da
+          WHERE da.captain_id = c.user_id
+            AND da.status = 'completed'
+            AND da.responded_at >= date_trunc('day', NOW())
+        ), 0)::text AS earnings_today_paise
+      FROM captains c
+      JOIN users u ON u.id = c.user_id
+    `);
+
+    this.captains.clear();
+    for (const c of capRes.rows) {
+      const lat = c.lat ?? 22.7196;
+      const lng = c.lng ?? 75.8577;
+      this.captains.set(c.user_id, {
+        userId: c.user_id,
+        fullName: c.full_name,
+        isOnline: c.is_online,
+        serviceCity: c.service_city,
+        lat: Number(lat),
+        lng: Number(lng),
+        h3Res9: computeH3Indices(Number(lat), Number(lng)).res9Hex,
+        rating: Number(c.rating),
+        acceptanceRatePct: c.acceptance_rate_pct,
+        completedVisits: c.completed_visits,
+        earningsTodayPaise: Number(c.earnings_today_paise),
+        bgCheckVerified: c.bg_check_verified,
+      });
+    }
+
+    const vRes = await this.db.query<{
+      id: string;
+      listing_id: string;
+      listing_slug: string;
+      listing_title: string;
+      property_name: string;
+      locality: string;
+      property_lat: number;
+      property_lng: number;
+      rent_monthly_paise: string;
+      is_private_room: boolean;
+      seeker_id: string;
+      seeker_name: string;
+      landlord_id: string;
+      mode: VisitSummary['mode'];
+      status: VisitSummary['status'];
+      scheduled_start: Date;
+      scheduled_end: Date;
+      entry_otp_hash: string | null;
+      owner_responded_at: Date | null;
+      checkin_at: Date | null;
+      checkin_distance_m: number | null;
+      accuracy_rating: number | null;
+      feedback_notes: string | null;
+      created_at: Date;
+      updated_at: Date;
+    }>(`
+      SELECT
+        v.id, v.listing_id, l.slug AS listing_slug, l.title AS listing_title,
+        p.name AS property_name, p.locality,
+        ST_Y(p.geom::geometry) AS property_lat, ST_X(p.geom::geometry) AS property_lng,
+        l.rent_monthly_paise::text, l.is_private_room,
+        v.seeker_id, s.full_name AS seeker_name, p.owner_id AS landlord_id,
+        v.mode, v.status, v.scheduled_start, v.scheduled_end, v.entry_otp_hash,
+        v.owner_responded_at, v.checkin_at, v.checkin_distance_m,
+        v.accuracy_rating, v.feedback_notes, v.created_at, v.updated_at
+      FROM visit_requests v
+      JOIN listings l ON l.id = v.listing_id
+      JOIN properties p ON p.id = l.property_id
+      JOIN users s ON s.id = v.seeker_id
+      ORDER BY v.created_at DESC
+    `);
+
+    this.visits.clear();
+    for (const v of vRes.rows) {
+      this.visits.set(v.id, {
+        id: v.id,
+        listingId: v.listing_id,
+        listingSlug: v.listing_slug,
+        listingTitle: v.listing_title,
+        propertyName: v.property_name,
+        locality: v.locality,
+        propertyLat: Number(v.property_lat),
+        propertyLng: Number(v.property_lng),
+        rentMonthlyPaise: Number(v.rent_monthly_paise),
+        isPrivateRoom: v.is_private_room,
+        seekerId: v.seeker_id,
+        seekerName: v.seeker_name,
+        landlordId: v.landlord_id,
+        mode: v.mode,
+        status: v.status,
+        scheduledStart: v.scheduled_start.toISOString(),
+        scheduledEnd: v.scheduled_end.toISOString(),
+        entryOtpPlain: null,
+        entryOtpHash: v.entry_otp_hash ?? '',
+        assignedCaptainId: null,
+        activeDispatchId: null,
+        triedCaptainIds: new Set<string>(),
+        checkinAt: v.checkin_at ? v.checkin_at.toISOString() : null,
+        checkinDistanceMeters: v.checkin_distance_m,
+        accuracyRating: v.accuracy_rating,
+        feedbackNotes: v.feedback_notes,
+        ownerRespondedAt: v.owner_responded_at ? v.owner_responded_at.toISOString() : null,
+        createdAt: v.created_at.toISOString(),
+        updatedAt: v.updated_at.toISOString(),
+      });
+    }
+
+    const dRes = await this.db.query<{
+      id: string;
+      visit_request_id: string;
+      captain_id: string;
+      captain_name: string;
+      status: DispatchAssignment['status'];
+      offered_fee_paise: string;
+      close_bonus_paise: string;
+      eta_minutes: number | null;
+      offered_at: Date;
+      expires_at: Date;
+      responded_at: Date | null;
+    }>(`
+      SELECT
+        da.id, da.visit_request_id, da.captain_id, u.full_name AS captain_name,
+        da.status, da.offered_fee_paise::text, da.close_bonus_paise::text,
+        da.eta_minutes, da.offered_at, da.expires_at, da.responded_at
+      FROM dispatch_assignments da
+      JOIN users u ON u.id = da.captain_id
+      ORDER BY da.offered_at ASC
+    `);
+
+    this.dispatches.clear();
+    for (const d of dRes.rows) {
+      const visit = this.visits.get(d.visit_request_id);
+      const cap = this.captains.get(d.captain_id);
+      const distanceMeters =
+        visit && cap
+          ? haversineMeters({ lat: cap.lat, lng: cap.lng }, { lat: visit.propertyLat, lng: visit.propertyLng })
+          : 0;
+
+      this.dispatches.set(d.id, {
+        id: d.id,
+        visitRequestId: d.visit_request_id,
+        captainId: d.captain_id,
+        captainName: d.captain_name,
+        status: d.status,
+        offeredFeePaise: Number(d.offered_fee_paise),
+        closeBonusPaise: Number(d.close_bonus_paise),
+        etaMinutes: d.eta_minutes ?? 5,
+        distanceMeters,
+        offeredAt: d.offered_at.toISOString(),
+        expiresAt: d.expires_at.toISOString(),
+        respondedAt: d.responded_at ? d.responded_at.toISOString() : null,
+      });
+
+      if (visit) {
+        visit.triedCaptainIds.add(d.captain_id);
+        if (d.status === 'accepted' || d.status === 'completed') {
+          visit.assignedCaptainId = d.captain_id;
+          visit.activeDispatchId = d.id;
+        } else if (d.status === 'offered') {
+          visit.activeDispatchId = d.id;
+        }
+      }
+    }
+  }
+
+  subscribeVisit(visitId: string, listener: (summary: VisitSummary) => void): () => void {
+    const channel = `visit:${visitId}`;
+    this.emitter.on(channel, listener);
+    return () => this.emitter.off(channel, listener);
+  }
+
+  private emitVisitUpdate(visit: InternalVisit) {
+    this.emitter.emit(`visit:${visit.id}`, this.toPublic(visit, visit.seekerId));
+  }
+
+  private estimateEtaMinutes(meters: number): number {
+    return Math.max(2, Math.ceil(meters / 360));
+  }
+
+  private toPublic(v: InternalVisit, viewerUserId?: string): VisitSummary {
+    const isSeeker = viewerUserId === v.seekerId;
+    const cap = v.assignedCaptainId ? this.captains.get(v.assignedCaptainId) : undefined;
+    const dispatch = v.activeDispatchId ? this.dispatches.get(v.activeDispatchId) ?? null : null;
+
+    let assignedCaptain: VisitSummary['assignedCaptain'] = null;
+    if (cap) {
+      const dist = haversineMeters({ lat: cap.lat, lng: cap.lng }, { lat: v.propertyLat, lng: v.propertyLng });
+      assignedCaptain = {
+        userId: cap.userId,
+        fullName: cap.fullName,
+        rating: cap.rating,
+        lat: cap.lat,
+        lng: cap.lng,
+        distanceMeters: dist,
+        etaMinutes: v.status === 'checked_in' || v.status === 'completed' ? 0 : this.estimateEtaMinutes(dist),
+      };
+    }
+
+    return {
+      id: v.id,
+      listingId: v.listingId,
+      listingSlug: v.listingSlug,
+      listingTitle: v.listingTitle,
+      propertyName: v.propertyName,
+      locality: v.locality,
+      propertyLat: v.propertyLat,
+      propertyLng: v.propertyLng,
+      rentMonthlyPaise: v.rentMonthlyPaise,
+      seekerId: v.seekerId,
+      seekerName: v.seekerName,
+      landlordId: v.landlordId,
+      mode: v.mode,
+      status: v.status,
+      scheduledStart: v.scheduledStart,
+      scheduledEnd: v.scheduledEnd,
+      entryOtp: isSeeker ? v.entryOtpPlain : null,
+      assignedCaptain,
+      activeDispatch: dispatch,
+      checkinAt: v.checkinAt,
+      checkinDistanceMeters: v.checkinDistanceMeters,
+      accuracyRating: v.accuracyRating,
+      feedbackNotes: v.feedbackNotes,
+      ownerRespondedAt: v.ownerRespondedAt,
+      createdAt: v.createdAt,
+      updatedAt: v.updatedAt,
+    };
+  }
+
+  private getInternal(id: string): InternalVisit {
+    const v = this.visits.get(id);
+    if (!v) throw new NotFoundException({ code: 'VISIT_NOT_FOUND', message: 'Visit request not found' });
+    return v;
+  }
+
+  async createVisit(seekerId: string, input: CreateVisitRequest): Promise<VisitSummary> {
+    const listing = this.inventory.findByIdOrSlug(input.listingId);
+    if (listing.status === 'occupied' || listing.status === 'delisted') {
+      throw new BadRequestException({
+        code: 'LISTING_UNAVAILABLE',
+        message: 'This property is no longer available for visits.',
+      });
+    }
+
+    const seeker = await this.authStore.findById(seekerId);
+    const otpPlain = String(randomInt(1000, 10000));
+    const otpHash = sha256Hex(otpPlain);
+    const start = input.scheduledStart ? new Date(input.scheduledStart) : new Date(Date.now() + 25 * 60000);
+    const end = new Date(start.getTime() + 45 * 60000);
+    const id = randomUUID();
+    const nowIso = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `INSERT INTO visit_requests (
+          id, listing_id, seeker_id, mode, status, scheduled_start, scheduled_end, entry_otp_hash
+        ) VALUES ($1, $2, $3, $4, 'requested', $5, $6, $7)`,
+        [id, listing.id, seekerId, input.mode, start.toISOString(), end.toISOString(), otpHash],
+      );
+    }
+
+    const visit: InternalVisit = {
+      id,
+      listingId: listing.id,
+      listingSlug: listing.slug,
+      listingTitle: listing.title,
+      propertyName: listing.propertyName,
+      locality: listing.locality,
+      propertyLat: listing.lat,
+      propertyLng: listing.lng,
+      rentMonthlyPaise: listing.rentMonthlyPaise,
+      isPrivateRoom: listing.isPrivateRoom,
+      seekerId,
+      seekerName: seeker?.fullName ?? 'Seeker',
+      landlordId: listing.ownerId,
+      mode: input.mode,
+      status: 'requested',
+      scheduledStart: start.toISOString(),
+      scheduledEnd: end.toISOString(),
+      entryOtpPlain: otpPlain,
+      entryOtpHash: otpHash,
+      assignedCaptainId: null,
+      activeDispatchId: null,
+      triedCaptainIds: new Set<string>(),
+      checkinAt: null,
+      checkinDistanceMeters: null,
+      accuracyRating: null,
+      feedbackNotes: null,
+      ownerRespondedAt: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    this.visits.set(visit.id, visit);
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, seekerId);
+  }
+
+  getVisit(visitId: string, viewerUserId: string): VisitSummary {
+    return this.toPublic(this.getInternal(visitId), viewerUserId);
+  }
+
+  listSeekerVisits(seekerId: string): VisitSummary[] {
+    return Array.from(this.visits.values())
+      .filter((v) => v.seekerId === seekerId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((v) => this.toPublic(v, seekerId));
+  }
+
+  listLandlordVisits(landlordId: string, isAdmin: boolean): VisitSummary[] {
+    return Array.from(this.visits.values())
+      .filter((v) => isAdmin || v.landlordId === landlordId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((v) => this.toPublic(v, landlordId));
+  }
+
+  private async dispatchNextCaptain(visit: InternalVisit): Promise<DispatchAssignment | null> {
+    const candidates: Array<{ captain: CaptainProfile; dist: number; score: number }> = [];
+    const ringCells = new Set(getDispatchRingCells(visit.propertyLat, visit.propertyLng, 8));
+
+    for (const cap of this.captains.values()) {
+      if (!cap.isOnline || !cap.bgCheckVerified || visit.triedCaptainIds.has(cap.userId)) continue;
+      const dist = haversineMeters({ lat: cap.lat, lng: cap.lng }, { lat: visit.propertyLat, lng: visit.propertyLng });
+      const eta = this.estimateEtaMinutes(dist);
+      const inRingBonus = ringCells.has(cap.h3Res9) ? 0.15 : 0;
+      const score =
+        0.5 * (1 / eta) +
+        0.25 * (cap.rating / 5) +
+        0.15 * (cap.acceptanceRatePct / 100) +
+        inRingBonus;
+      candidates.push({ captain: cap, dist, score });
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    const chosen = candidates[0]!;
+    visit.triedCaptainIds.add(chosen.captain.userId);
+
+    const assignmentId = randomUUID();
+    const offeredFeePaise = visit.mode === 'instant_captain' ? 15000 : 12000;
+    const closeBonusPaise = visit.isPrivateRoom ? 100000 : 350000;
+    const etaMinutes = this.estimateEtaMinutes(chosen.dist);
+    const offeredAt = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 30000).toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `INSERT INTO dispatch_assignments (
+          id, visit_request_id, captain_id, status, offered_fee_paise, close_bonus_paise,
+          eta_minutes, offered_at, expires_at
+        ) VALUES ($1, $2, $3, 'offered', $4, $5, $6, $7, $8)`,
+        [assignmentId, visit.id, chosen.captain.userId, offeredFeePaise, closeBonusPaise, etaMinutes, offeredAt, expiresAt],
+      );
+    }
+
+    const assignment: DispatchAssignment = {
+      id: assignmentId,
+      visitRequestId: visit.id,
+      captainId: chosen.captain.userId,
+      captainName: chosen.captain.fullName,
+      status: 'offered',
+      offeredFeePaise,
+      closeBonusPaise,
+      etaMinutes,
+      distanceMeters: chosen.dist,
+      offeredAt,
+      expiresAt,
+      respondedAt: null,
+    };
+
+    this.dispatches.set(assignment.id, assignment);
+    visit.activeDispatchId = assignment.id;
+    visit.updatedAt = offeredAt;
+    return assignment;
+  }
+
+  async ownerRespond(
+    visitId: string,
+    actorId: string,
+    action: 'confirm' | 'decline' | 'mark_rented',
+    isAdminOrDev: boolean,
+  ): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    if (!isAdminOrDev && visit.landlordId !== actorId) {
+      throw new ForbiddenException({ code: 'VISIT_FORBIDDEN', message: 'Only property owner can confirm' });
+    }
+
+    const nowIso = new Date().toISOString();
+    visit.ownerRespondedAt = nowIso;
+    visit.updatedAt = nowIso;
+
+    if (action === 'decline') {
+      visit.status = 'cancelled_owner';
+      if (this.db.isConnected) {
+        await this.db.query(
+          `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
+          [visit.id, visit.status, nowIso],
+        );
+      }
+      this.emitVisitUpdate(visit);
+      return this.toPublic(visit, actorId);
+    }
+
+    if (action === 'mark_rented') {
+      visit.status = 'timeout_unavailable';
+      if (this.db.isConnected) {
+        await this.db.query(
+          `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
+          [visit.id, visit.status, nowIso],
+        );
+      }
+      try {
+        this.inventory.updateStatus(visit.listingId, 'occupied', visit.landlordId, true);
+      } catch {
+        // Ignore if already updated
+      }
+      this.emitVisitUpdate(visit);
+      return this.toPublic(visit, actorId);
+    }
+
+    visit.status = 'owner_confirmed';
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
+        [visit.id, visit.status, nowIso],
+      );
+    }
+    if (visit.mode === 'instant_captain' || visit.mode === 'scheduled_captain') {
+      await this.dispatchNextCaptain(visit);
+    }
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, actorId);
+  }
+
+  async getCaptainDashboard(captainId: string) {
+    let profile = this.captains.get(captainId);
+    if (!profile) {
+      const user = await this.authStore.findById(captainId);
+      const h3 = computeH3Indices(22.7196, 75.8577);
+      if (this.db.isConnected) {
+        await this.db.query(
+          `INSERT INTO captains (
+            user_id, is_online, vehicle_type, service_city, current_geom, current_h3_res9,
+            rating, acceptance_rate_pct, completed_visits, bg_check_verified, last_ping_at
+          ) VALUES (
+            $1, TRUE, 'two_wheeler', 'Indore',
+            ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, $4::bigint,
+            5.00, 100, 0, TRUE, NOW()
+          ) ON CONFLICT (user_id) DO NOTHING`,
+          [captainId, 22.7196, 75.8577, h3.res9Int64],
+        );
+      }
+      profile = {
+        userId: captainId,
+        fullName: user?.fullName ?? 'Visit Captain',
+        isOnline: true,
+        serviceCity: 'Indore',
+        lat: 22.7196,
+        lng: 75.8577,
+        h3Res9: h3.res9Hex,
+        rating: 5.0,
+        acceptanceRatePct: 100,
+        completedVisits: 0,
+        earningsTodayPaise: 0,
+        bgCheckVerified: true,
+      };
+      this.captains.set(captainId, profile);
+    }
+
+    const offeredDispatches = Array.from(this.dispatches.values())
+      .filter((d) => d.captainId === captainId && d.status === 'offered')
+      .map((d) => {
+        const visit = this.visits.get(d.visitRequestId);
+        return visit ? { dispatch: d, visit: this.toPublic(visit, captainId) } : null;
+      })
+      .filter(Boolean);
+
+    const activeJobs = Array.from(this.visits.values())
+      .filter(
+        (v) =>
+          v.assignedCaptainId === captainId &&
+          (v.status === 'captain_dispatched' || v.status === 'en_route' || v.status === 'checked_in'),
+      )
+      .map((v) => this.toPublic(v, captainId));
+
+    return { profile, offeredDispatches, activeJobs };
+  }
+
+  async updateCaptainDuty(captainId: string, isOnline: boolean, lat?: number, lng?: number): Promise<CaptainProfile> {
+    const dash = await this.getCaptainDashboard(captainId);
+    const p = dash.profile;
+    p.isOnline = isOnline;
+    if (lat !== undefined && lng !== undefined) {
+      p.lat = lat;
+      p.lng = lng;
+      p.h3Res9 = computeH3Indices(lat, lng).res9Hex;
+    }
+    if (this.db.isConnected) {
+      const h3 = computeH3Indices(p.lat, p.lng);
+      await this.db.query(
+        `UPDATE captains
+         SET is_online = $2,
+             current_geom = ST_SetSRID(ST_MakePoint($4, $3), 4326)::geography,
+             current_h3_res9 = $5::bigint,
+             last_ping_at = NOW()
+         WHERE user_id = $1`,
+        [captainId, p.isOnline, p.lat, p.lng, h3.res9Int64],
+      );
+    }
+    return p;
+  }
+
+  async respondDispatch(dispatchId: string, captainId: string, accept: boolean, isDevFastTrack = false): Promise<VisitSummary> {
+    const d = this.dispatches.get(dispatchId);
+    if (!d) throw new NotFoundException({ code: 'DISPATCH_NOT_FOUND', message: 'Dispatch offer not found' });
+    if (!isDevFastTrack && d.captainId !== captainId) {
+      throw new ForbiddenException({ code: 'DISPATCH_FORBIDDEN', message: 'Not assigned to you' });
+    }
+    if (d.status !== 'offered') {
+      throw new BadRequestException({ code: 'DISPATCH_ALREADY_HANDLED', message: 'Offer already responded' });
+    }
+
+    const visit = this.getInternal(d.visitRequestId);
+    const nowIso = new Date().toISOString();
+    d.respondedAt = nowIso;
+
+    if (accept) {
+      d.status = 'accepted';
+      visit.assignedCaptainId = d.captainId;
+      visit.status = 'captain_dispatched';
+      visit.updatedAt = nowIso;
+      if (this.db.isConnected) {
+        await this.db.withTransaction(async (client) => {
+          await client.query(
+            `UPDATE dispatch_assignments SET status = 'accepted', responded_at = $2 WHERE id = $1`,
+            [d.id, nowIso],
+          );
+          await client.query(
+            `UPDATE visit_requests SET status = 'captain_dispatched' WHERE id = $1`,
+            [visit.id],
+          );
+        });
+      }
+    } else {
+      d.status = 'rejected';
+      if (this.db.isConnected) {
+        await this.db.query(
+          `UPDATE dispatch_assignments SET status = 'rejected', responded_at = $2 WHERE id = $1`,
+          [d.id, nowIso],
+        );
+      }
+      await this.dispatchNextCaptain(visit);
+    }
+
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, captainId);
+  }
+
+  async startRoute(visitId: string, actorId: string): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    if (visit.status !== 'captain_dispatched') {
+      throw new BadRequestException({ code: 'INVALID_STATE', message: 'Visit must be captain_dispatched to start route' });
+    }
+    visit.status = 'en_route';
+    visit.updatedAt = new Date().toISOString();
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE visit_requests SET status = 'en_route' WHERE id = $1`,
+        [visit.id],
+      );
+    }
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, actorId);
+  }
+
+  async simulateCaptainStep(visitId: string, arriveNow = false): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    if (!visit.assignedCaptainId) {
+      throw new BadRequestException({ code: 'NO_CAPTAIN', message: 'No captain assigned yet' });
+    }
+    const cap = this.captains.get(visit.assignedCaptainId);
+    if (!cap) throw new NotFoundException({ code: 'CAPTAIN_NOT_FOUND', message: 'Captain not found' });
+
+    if (visit.status === 'captain_dispatched') {
+      visit.status = 'en_route';
+    }
+
+    if (arriveNow) {
+      cap.lat = visit.propertyLat + 0.0002;
+      cap.lng = visit.propertyLng;
+    } else {
+      cap.lat = cap.lat + (visit.propertyLat - cap.lat) * 0.4;
+      cap.lng = cap.lng + (visit.propertyLng - cap.lng) * 0.4;
+    }
+    const h3 = computeH3Indices(cap.lat, cap.lng);
+    cap.h3Res9 = h3.res9Hex;
+    visit.updatedAt = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE captains
+         SET current_geom = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography,
+             current_h3_res9 = $4::bigint,
+             last_ping_at = NOW()
+         WHERE user_id = $1`,
+        [cap.userId, cap.lat, cap.lng, h3.res9Int64],
+      );
+      await this.db.query(
+        `UPDATE visit_requests SET status = $2 WHERE id = $1`,
+        [visit.id, visit.status],
+      );
+    }
+
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, visit.seekerId);
+  }
+
+  async checkin(visitId: string, actorId: string, input: CheckinVisitRequest): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    const dist = haversineMeters(
+      { lat: input.lat, lng: input.lng },
+      { lat: visit.propertyLat, lng: visit.propertyLng },
+    );
+
+    if (dist > 100) {
+      throw new BadRequestException({
+        code: 'GEOFENCE_TOO_FAR',
+        message: `You are ${dist}m away. Move within 100m of the property to check in.`,
+      });
+    }
+
+    const candidateHash = sha256Hex(input.otp);
+    if (!safeCompareHex(candidateHash, visit.entryOtpHash)) {
+      throw new BadRequestException({
+        code: 'OTP_INVALID',
+        message: 'Invalid 4-digit Seeker entry OTP.',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE visit_requests
+         SET status = 'checked_in',
+             checkin_at = $2,
+             checkin_geom = ST_SetSRID(ST_MakePoint($4, $3), 4326)::geography,
+             checkin_distance_m = $5
+         WHERE id = $1`,
+        [visit.id, nowIso, input.lat, input.lng, dist],
+      );
+    }
+
+    visit.status = 'checked_in';
+    visit.checkinAt = nowIso;
+    visit.checkinDistanceMeters = dist;
+    visit.updatedAt = nowIso;
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, actorId);
+  }
+
+  async complete(visitId: string, actorId: string, input: CompleteVisitRequest): Promise<VisitSummary> {
+    const visit = this.getInternal(visitId);
+    if (visit.status !== 'checked_in') {
+      throw new BadRequestException({ code: 'INVALID_STATE', message: 'Check in with OTP first.' });
+    }
+    const nowIso = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      await this.db.withTransaction(async (client) => {
+        await client.query(
+          `UPDATE visit_requests
+           SET status = 'completed', accuracy_rating = $2, feedback_notes = $3
+           WHERE id = $1`,
+          [visit.id, input.accuracyRating, input.feedbackNotes ?? null],
+        );
+        if (visit.assignedCaptainId) {
+          await client.query(
+            `UPDATE captains SET completed_visits = completed_visits + 1 WHERE user_id = $1`,
+            [visit.assignedCaptainId],
+          );
+        }
+        if (visit.activeDispatchId) {
+          await client.query(
+            `UPDATE dispatch_assignments SET status = 'completed', responded_at = COALESCE(responded_at, $2) WHERE id = $1`,
+            [visit.activeDispatchId, nowIso],
+          );
+        }
+      });
+    }
+
+    visit.status = 'completed';
+    visit.accuracyRating = input.accuracyRating;
+    visit.feedbackNotes = input.feedbackNotes ?? null;
+    visit.updatedAt = nowIso;
+
+    if (visit.assignedCaptainId) {
+      const cap = this.captains.get(visit.assignedCaptainId);
+      const disp = visit.activeDispatchId ? this.dispatches.get(visit.activeDispatchId) : undefined;
+      if (cap) {
+        cap.completedVisits += 1;
+        cap.earningsTodayPaise += disp?.offeredFeePaise ?? 15000;
+      }
+      if (disp) disp.status = 'completed';
+    }
+
+    this.emitVisitUpdate(visit);
+    return this.toPublic(visit, actorId);
+  }
+}

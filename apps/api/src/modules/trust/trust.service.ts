@@ -1,0 +1,477 @@
+import { randomUUID } from 'node:crypto';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
+import type {
+  AdminOverviewResponse,
+  AuditLogEntry,
+  CreateReportRequest,
+  FreshnessSweepResult,
+  GeoHeatmapCell,
+  ListingSummary,
+  ReportFlag,
+} from '@roomrenter/contracts';
+import { DatabaseService } from '../../common/database.service';
+import { BookingService } from '../booking/booking.service';
+import { InventoryStore } from '../inventory/inventory.store';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+@Injectable()
+export class TrustService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(TrustService.name);
+  private readonly reports = new Map<string, ReportFlag>();
+  private readonly auditLogs: AuditLogEntry[] = [];
+  private sweepTimer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly inventory: InventoryStore,
+    private readonly booking: BookingService,
+    private readonly db: DatabaseService,
+  ) {}
+
+  async onModuleInit() {
+    await this.db.ensureConnected();
+    if (this.db.isConnected) {
+      try {
+        await this.hydrateFromPostgres();
+        this.logger.log(
+          `TrustService sharing Neon/PostgreSQL pool (hydrated ${this.reports.size} reports, ${this.auditLogs.length} audit logs).`,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `TrustService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    } else {
+      await this.logAudit(
+        'system:boot',
+        'trust.initialized',
+        'system',
+        null,
+        'Trust & Safety moderation engine started (Indore)',
+      );
+    }
+
+    // Periodic freshness decay sweep every 15 minutes
+    this.sweepTimer = setInterval(() => {
+      void this.runFreshnessSweep('system:cron').then((result) => {
+        this.logger.log(
+          `Scheduled freshness sweep: checked=${result.checked}, warned=${result.warned}, autoPaused=${result.autoPaused}`,
+        );
+      });
+    }, 15 * 60 * 1000);
+    this.sweepTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+  }
+
+  private async hydrateFromPostgres() {
+    const rRes = await this.db.query<{
+      id: string;
+      reporter_id: string | null;
+      entity_id: string;
+      listing_title: string | null;
+      locality: string | null;
+      reason: ReportFlag['reason'];
+      details: string | null;
+      status: ReportFlag['status'];
+      resolved_by: string | null;
+      resolved_at: Date | null;
+      created_at: Date;
+    }>(`
+      SELECT
+        r.id, r.reporter_id, r.entity_id,
+        l.title AS listing_title, p.locality,
+        r.reason, r.details, r.status, r.resolved_by, r.resolved_at, r.created_at
+      FROM reports_flags r
+      LEFT JOIN listings l ON l.id = r.entity_id AND r.entity_type = 'listing'
+      LEFT JOIN properties p ON p.id = l.property_id
+      ORDER BY r.created_at DESC
+    `);
+
+    this.reports.clear();
+    for (const r of rRes.rows) {
+      this.reports.set(r.id, {
+        id: r.id,
+        reporterId: r.reporter_id ?? 'system:price_anomaly',
+        listingId: r.entity_id,
+        listingTitle: r.listing_title ?? 'Listing',
+        locality: r.locality ?? 'Indore',
+        reason: r.reason,
+        details: r.details,
+        status: r.status,
+        resolvedBy: r.resolved_by,
+        resolvedAt: r.resolved_at ? r.resolved_at.toISOString() : null,
+        createdAt: r.created_at.toISOString(),
+      });
+    }
+
+    const aRes = await this.db.query<{
+      id: string;
+      actor_id: string | null;
+      action: string;
+      entity_type: string;
+      entity_id: string | null;
+      metadata: { summary?: string; actorLabel?: string } | null;
+      created_at: Date;
+    }>(`
+      SELECT id::text, actor_id, action, entity_type, entity_id, metadata, created_at
+      FROM audit_logs
+      ORDER BY created_at DESC
+      LIMIT 200
+    `);
+
+    this.auditLogs.length = 0;
+    for (const a of aRes.rows) {
+      this.auditLogs.push({
+        id: a.id,
+        actorId: a.actor_id ?? a.metadata?.actorLabel ?? 'system',
+        action: a.action,
+        entityType: a.entity_type,
+        entityId: a.entity_id,
+        summary: a.metadata?.summary ?? a.action,
+        createdAt: a.created_at.toISOString(),
+      });
+    }
+  }
+
+  private async logAudit(
+    actorId: string,
+    action: string,
+    entityType: string,
+    entityId: string | null,
+    summary: string,
+  ): Promise<void> {
+    let entryId: string = randomUUID();
+    let createdAt = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      const dbActorId = UUID_RE.test(actorId) ? actorId : null;
+      const dbEntityId = entityId && UUID_RE.test(entityId) ? entityId : null;
+      try {
+        const res = await this.db.query<{ id: string; created_at: Date }>(
+          `INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, metadata)
+           VALUES ($1, $2, $3, $4, $5::jsonb)
+           RETURNING id::text, created_at`,
+          [dbActorId, action, entityType, dbEntityId, JSON.stringify({ summary, actorLabel: actorId })],
+        );
+        entryId = res.rows[0]!.id;
+        createdAt = res.rows[0]!.created_at.toISOString();
+      } catch (err) {
+        this.logger.warn(`audit_logs insert failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    this.auditLogs.unshift({
+      id: entryId,
+      actorId,
+      action,
+      entityType,
+      entityId,
+      summary,
+      createdAt,
+    });
+    if (this.auditLogs.length > 200) this.auditLogs.pop();
+  }
+
+  async createReport(reporterId: string, input: CreateReportRequest): Promise<ReportFlag> {
+    const listing = this.inventory.findByIdOrSlug(input.listingId);
+    const id = randomUUID();
+    let createdAt = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      const dbReporterId = UUID_RE.test(reporterId) ? reporterId : null;
+      const res = await this.db.query<{ created_at: Date }>(
+        `INSERT INTO reports_flags (id, reporter_id, entity_type, entity_id, reason, details, status)
+         VALUES ($1, $2, 'listing', $3, $4, $5, 'open')
+         RETURNING created_at`,
+        [id, dbReporterId, listing.id, input.reason, input.details ?? null],
+      );
+      createdAt = res.rows[0]!.created_at.toISOString();
+    }
+
+    const report: ReportFlag = {
+      id,
+      reporterId,
+      listingId: listing.id,
+      listingTitle: listing.title,
+      locality: listing.locality,
+      reason: input.reason,
+      details: input.details ?? null,
+      status: 'open',
+      resolvedBy: null,
+      resolvedAt: null,
+      createdAt,
+    };
+    this.reports.set(report.id, report);
+    await this.logAudit(
+      reporterId,
+      'report.created',
+      'listing',
+      listing.id,
+      `Reported "${listing.title}" for ${input.reason}`,
+    );
+    return report;
+  }
+
+  async resolveReport(
+    reportId: string,
+    adminId: string,
+    resolution: 'valid_pause' | 'dismiss',
+  ): Promise<ReportFlag> {
+    const report = this.reports.get(reportId);
+    if (!report) throw new NotFoundException({ code: 'REPORT_NOT_FOUND', message: 'Report not found' });
+
+    const nextStatus: ReportFlag['status'] = resolution === 'valid_pause' ? 'resolved_valid' : 'dismissed';
+    const resolvedAt = new Date().toISOString();
+
+    if (this.db.isConnected) {
+      const dbResolverId = UUID_RE.test(adminId) ? adminId : null;
+      await this.db.query(
+        `UPDATE reports_flags SET status = $2, resolved_by = $3, resolved_at = $4 WHERE id = $1`,
+        [report.id, nextStatus, dbResolverId, resolvedAt],
+      );
+    }
+
+    report.status = nextStatus;
+    report.resolvedBy = adminId;
+    report.resolvedAt = resolvedAt;
+
+    if (resolution === 'valid_pause') {
+      try {
+        this.inventory.updateStatus(report.listingId, 'auto_paused', adminId, true);
+      } catch {
+        // ignore if already removed
+      }
+      await this.logAudit(
+        adminId,
+        'report.resolved_paused',
+        'listing',
+        report.listingId,
+        `Valid report (${report.reason}): auto-paused "${report.listingTitle}"`,
+      );
+    } else {
+      await this.logAudit(
+        adminId,
+        'report.dismissed',
+        'report',
+        report.id,
+        `Dismissed report on "${report.listingTitle}"`,
+      );
+    }
+    return report;
+  }
+
+  async verifyListing(listingId: string, adminId: string, action: 'approve' | 'reject'): Promise<ListingSummary> {
+    const listing = this.inventory.findByIdOrSlug(listingId);
+    if (action === 'approve') {
+      const updated = this.inventory.approve(listing.id);
+      await this.logAudit(
+        adminId,
+        'listing.verified',
+        'listing',
+        listing.id,
+        `Approved "${listing.title}" as field_verified`,
+      );
+      return updated;
+    }
+    const rejected = this.inventory.updateStatus(listing.id, 'rejected', adminId, true);
+    await this.logAudit(
+      adminId,
+      'listing.rejected',
+      'listing',
+      listing.id,
+      `Rejected "${listing.title}" during moderation`,
+    );
+    return rejected;
+  }
+
+  async runFreshnessSweep(actorId: string): Promise<FreshnessSweepResult> {
+    const all = this.inventory.listByOwner(actorId, true);
+    let checked = 0;
+    let decayed = 0;
+    let warned = 0;
+    let autoPaused = 0;
+
+    for (const item of all) {
+      if (item.status !== 'active_verified' && item.status !== 'stale_warning') continue;
+      checked += 1;
+
+      const last = item.lastConfirmedAt ? new Date(item.lastConfirmedAt).getTime() : 0;
+      const ageDays = (Date.now() - last) / (86400 * 1000);
+
+      if (ageDays >= 9) {
+        this.inventory.updateStatus(item.id, 'auto_paused', actorId, true);
+        item.freshnessScore = Math.min(item.freshnessScore, 20);
+        if (this.db.isConnected) {
+          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, item.freshnessScore]);
+        }
+        autoPaused += 1;
+        await this.logAudit(actorId, 'listing.auto_paused', 'listing', item.id, `Auto-paused stale listing (${Math.floor(ageDays)}d old): ${item.title}`);
+      } else if (ageDays >= 7) {
+        if (item.status !== 'stale_warning') {
+          this.inventory.updateStatus(item.id, 'stale_warning', actorId, true);
+          warned += 1;
+          await this.logAudit(actorId, 'listing.stale_warning', 'listing', item.id, `Flagged stale (${Math.floor(ageDays)}d old): ${item.title}`);
+        }
+        item.freshnessScore = Math.min(item.freshnessScore, 45);
+        if (this.db.isConnected) {
+          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, item.freshnessScore]);
+        }
+      } else if (ageDays >= 3) {
+        const nextScore = Math.max(55, Math.round(100 - (ageDays - 2) * 9));
+        if (nextScore < item.freshnessScore) {
+          item.freshnessScore = nextScore;
+          if (this.db.isConnected) {
+            await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, nextScore]);
+          }
+          decayed += 1;
+        }
+      }
+    }
+
+    const result: FreshnessSweepResult = {
+      checked,
+      decayed,
+      warned,
+      autoPaused,
+      ranAt: new Date().toISOString(),
+    };
+    await this.logAudit(
+      actorId,
+      'freshness.sweep',
+      'system',
+      null,
+      `Sweep checked ${checked} listings (decayed=${decayed}, warned=${warned}, autoPaused=${autoPaused})`,
+    );
+    return result;
+  }
+
+  async refundDispute(offerId: string, adminId: string) {
+    const refunded = await this.booking.refundEscrow(offerId, adminId);
+    await this.logAudit(
+      adminId,
+      'dispute.refunded',
+      'offer',
+      offerId,
+      `Refunded 100% Deposit Shield token & relisted "${refunded.listingTitle}"`,
+    );
+    return refunded;
+  }
+
+  private buildHeatmap(allListings: ListingSummary[]): GeoHeatmapCell[] {
+    const map = new Map<string, ListingSummary[]>();
+    for (const item of allListings) {
+      const tokens = item.locality.split(' ');
+      const hub = tokens[0] === 'HSR' || tokens[0] === 'BTM' || tokens[0] === 'JP'
+        ? tokens.slice(0, 2).join(' ')
+        : (tokens[0] ?? item.locality);
+      const arr = map.get(hub) ?? [];
+      arr.push(item);
+      map.set(hub, arr);
+    }
+
+    return Array.from(map.entries())
+      .map(([locality, group]) => {
+        const activeCount = group.filter((x) => x.status === 'active_verified').length;
+        const staleCount = group.filter((x) => x.status === 'stale_warning' || x.status === 'auto_paused').length;
+        const avgFreshness = Math.round(group.reduce((s, x) => s + x.freshnessScore, 0) / group.length);
+        const supplySignal: GeoHeatmapCell['supplySignal'] =
+          staleCount > 0 ? 'stale_risk' : activeCount <= 1 ? 'low_supply' : 'healthy';
+
+        return {
+          locality,
+          h3Res8: group[0]!.h3Res8,
+          listingCount: group.length,
+          activeCount,
+          staleCount,
+          avgFreshness,
+          instantReadyCount: group.filter((x) => x.instantVisitReady).length,
+          supplySignal,
+        };
+      })
+      .sort((a, b) => b.listingCount - a.listingCount);
+  }
+
+  async getAdminOverview(adminId: string): Promise<AdminOverviewResponse> {
+    const allListings = this.inventory.listByOwner(adminId, true);
+
+    const rentsByBhk = new Map<string, number[]>();
+    for (const l of allListings) {
+      if (l.status === 'active_verified' || l.status === 'pending_verification') {
+        const arr = rentsByBhk.get(l.bhkType) ?? [];
+        arr.push(l.rentMonthlyPaise);
+        rentsByBhk.set(l.bhkType, arr);
+      }
+    }
+    for (const l of allListings) {
+      if (l.status !== 'active_verified' && l.status !== 'pending_verification') continue;
+      const arr = [...(rentsByBhk.get(l.bhkType) ?? [])].sort((a, b) => a - b);
+      if (arr.length < 3) continue;
+      const median = arr[Math.floor(arr.length / 2)] ?? l.rentMonthlyPaise;
+      const diffPct = Math.round(((l.rentMonthlyPaise - median) / Math.max(1, median)) * 100);
+      const alreadyFlagged = Array.from(this.reports.values()).some(
+        (r) => r.listingId === l.id && r.reason === 'scam_attempt' && r.status === 'open',
+      );
+      if (diffPct <= -40 && !alreadyFlagged) {
+        const id = randomUUID();
+        const details = `Auto-flagged: priced ${Math.abs(diffPct)}% below ${l.bhkType.toUpperCase()} median (bait-and-switch risk).`;
+        let createdAt = new Date().toISOString();
+        if (this.db.isConnected) {
+          const res = await this.db.query<{ created_at: Date }>(
+            `INSERT INTO reports_flags (id, reporter_id, entity_type, entity_id, reason, details, status)
+             VALUES ($1, NULL, 'listing', $2, 'scam_attempt', $3, 'open')
+             RETURNING created_at`,
+            [id, l.id, details],
+          );
+          createdAt = res.rows[0]!.created_at.toISOString();
+        }
+        this.reports.set(id, {
+          id,
+          reporterId: 'system:price_anomaly',
+          listingId: l.id,
+          listingTitle: l.title,
+          locality: l.locality,
+          reason: 'scam_attempt',
+          details,
+          status: 'open',
+          resolvedBy: null,
+          resolvedAt: null,
+          createdAt,
+        });
+        await this.logAudit('system:anomaly', 'listing.price_anomaly', 'listing', l.id, `Flagged ${l.title} (${diffPct}% vs median)`);
+      }
+    }
+
+    const pendingListings = allListings.filter((l) => l.status === 'pending_verification');
+    const openReports = Array.from(this.reports.values())
+      .filter((r) => r.status === 'open')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const disputedOffers = this.booking
+      .listMine(adminId, true)
+      .filter((o) => o.status === 'disputed');
+
+    return {
+      stats: {
+        totalListings: allListings.length,
+        activeVerified: allListings.filter((l) => l.status === 'active_verified').length,
+        pendingQueue: pendingListings.length,
+        staleOrPaused: allListings.filter((l) => l.status === 'stale_warning' || l.status === 'auto_paused').length,
+        openReports: openReports.length,
+        disputedEscrows: disputedOffers.length,
+      },
+      pendingListings,
+      openReports,
+      disputedOffers,
+      heatmap: this.buildHeatmap(allListings),
+      auditLogs: this.auditLogs.slice(0, 40),
+    };
+  }
+}

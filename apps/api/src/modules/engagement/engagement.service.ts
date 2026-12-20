@@ -1,0 +1,292 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import type {
+  CreateSearchAlertRequest,
+  ListingSummary,
+  LocalityPageResponse,
+  SearchAlert,
+} from '@roomrenter/contracts';
+import { DatabaseService } from '../../common/database.service';
+import { InventoryStore } from '../inventory/inventory.store';
+
+function toSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+function hubName(locality: string): string {
+  const lower = locality.toLowerCase();
+  if (lower.includes('palasia')) return 'Palasia';
+  return locality.trim();
+}
+
+interface AlertFiltersJson {
+  locality?: string | null;
+  bhkTypes?: SearchAlert['bhkTypes'];
+  maxRentPaise?: number | null;
+  instantVisitOnly?: boolean;
+}
+
+@Injectable()
+export class EngagementService implements OnModuleInit {
+  private readonly logger = new Logger(EngagementService.name);
+  private readonly savedByUser = new Map<string, Set<string>>();
+  private readonly alertsByUser = new Map<string, SearchAlert[]>();
+
+  constructor(
+    private readonly inventory: InventoryStore,
+    private readonly db: DatabaseService,
+  ) {}
+
+  async onModuleInit() {
+    await this.db.ensureConnected();
+    if (this.db.isConnected) {
+      this.logger.log('EngagementService sharing Neon/PostgreSQL pool for saved_listings & search_alerts.');
+    }
+  }
+
+  private mapAlertRow(row: {
+    id: string;
+    user_id: string;
+    label: string;
+    filters_json: AlertFiltersJson | null;
+    notify_whatsapp: boolean;
+    is_active: boolean;
+    created_at: Date;
+  }): SearchAlert {
+    const f = row.filters_json ?? {};
+    return {
+      id: row.id,
+      userId: row.user_id,
+      label: row.label,
+      locality: f.locality ?? null,
+      bhkTypes: Array.isArray(f.bhkTypes) ? f.bhkTypes : [],
+      maxRentPaise: f.maxRentPaise ?? null,
+      instantVisitOnly: Boolean(f.instantVisitOnly),
+      notifyWhatsapp: row.notify_whatsapp,
+      isActive: row.is_active,
+      createdAt: row.created_at.toISOString(),
+    };
+  }
+
+  async toggleSaved(
+    userId: string,
+    listingId: string,
+  ): Promise<{ saved: boolean; listingId: string; totalSaved: number }> {
+    const listing = this.inventory.findByIdOrSlug(listingId);
+
+    if (this.db.isConnected) {
+      return this.db.withTransaction(async (client) => {
+        const existing = await client.query(
+          `SELECT 1 FROM saved_listings WHERE user_id = $1 AND listing_id = $2`,
+          [userId, listing.id],
+        );
+        let saved: boolean;
+        if (existing.rowCount && existing.rowCount > 0) {
+          await client.query(
+            `DELETE FROM saved_listings WHERE user_id = $1 AND listing_id = $2`,
+            [userId, listing.id],
+          );
+          saved = false;
+        } else {
+          await client.query(
+            `INSERT INTO saved_listings (user_id, listing_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+            [userId, listing.id],
+          );
+          saved = true;
+        }
+        const countRes = await client.query<{ cnt: string }>(
+          `SELECT COUNT(*)::text AS cnt FROM saved_listings WHERE user_id = $1`,
+          [userId],
+        );
+        return { saved, listingId: listing.id, totalSaved: Number(countRes.rows[0]?.cnt ?? 0) };
+      });
+    }
+
+    const set = this.savedByUser.get(userId) ?? new Set<string>();
+    let saved: boolean;
+    if (set.has(listing.id)) {
+      set.delete(listing.id);
+      saved = false;
+    } else {
+      set.add(listing.id);
+      saved = true;
+    }
+    this.savedByUser.set(userId, set);
+    return { saved, listingId: listing.id, totalSaved: set.size };
+  }
+
+  async getSavedIds(userId: string): Promise<string[]> {
+    if (this.db.isConnected) {
+      const res = await this.db.query<{ listing_id: string }>(
+        `SELECT listing_id FROM saved_listings WHERE user_id = $1 ORDER BY created_at DESC`,
+        [userId],
+      );
+      return res.rows.map((r) => r.listing_id);
+    }
+    return Array.from(this.savedByUser.get(userId) ?? []);
+  }
+
+  async listSaved(userId: string): Promise<ListingSummary[]> {
+    const ids = await this.getSavedIds(userId);
+    if (ids.length === 0) return [];
+    const results: ListingSummary[] = [];
+    for (const id of ids) {
+      try {
+        results.push(this.inventory.findByIdOrSlug(id));
+      } catch {
+        // Skip deleted listings safely
+      }
+    }
+    return results;
+  }
+
+  async createAlert(userId: string, input: CreateSearchAlertRequest): Promise<SearchAlert> {
+    if (this.db.isConnected) {
+      const filters: AlertFiltersJson = {
+        locality: input.locality ?? null,
+        bhkTypes: input.bhkTypes,
+        maxRentPaise: input.maxRentPaise ?? null,
+        instantVisitOnly: input.instantVisitOnly,
+      };
+      const res = await this.db.query<{
+        id: string;
+        user_id: string;
+        label: string;
+        filters_json: AlertFiltersJson;
+        notify_whatsapp: boolean;
+        is_active: boolean;
+        created_at: Date;
+      }>(
+        `INSERT INTO search_alerts (user_id, label, filters_json, notify_whatsapp, is_active)
+         VALUES ($1, $2, $3::jsonb, $4, TRUE)
+         RETURNING id, user_id, label, filters_json, notify_whatsapp, is_active, created_at`,
+        [userId, input.label, JSON.stringify(filters), input.notifyWhatsapp],
+      );
+      return this.mapAlertRow(res.rows[0]!);
+    }
+
+    const alert: SearchAlert = {
+      id: randomUUID(),
+      userId,
+      label: input.label,
+      locality: input.locality ?? null,
+      bhkTypes: input.bhkTypes,
+      maxRentPaise: input.maxRentPaise ?? null,
+      instantVisitOnly: input.instantVisitOnly,
+      notifyWhatsapp: input.notifyWhatsapp,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    const list = this.alertsByUser.get(userId) ?? [];
+    list.unshift(alert);
+    this.alertsByUser.set(userId, list);
+    return alert;
+  }
+
+  async listAlerts(userId: string): Promise<SearchAlert[]> {
+    if (this.db.isConnected) {
+      const res = await this.db.query<{
+        id: string;
+        user_id: string;
+        label: string;
+        filters_json: AlertFiltersJson;
+        notify_whatsapp: boolean;
+        is_active: boolean;
+        created_at: Date;
+      }>(
+        `SELECT id, user_id, label, filters_json, notify_whatsapp, is_active, created_at
+         FROM search_alerts WHERE user_id = $1 ORDER BY created_at DESC`,
+        [userId],
+      );
+      return res.rows.map((r) => this.mapAlertRow(r));
+    }
+    return this.alertsByUser.get(userId) ?? [];
+  }
+
+  async deleteAlert(userId: string, alertId: string): Promise<{ deleted: boolean }> {
+    if (this.db.isConnected) {
+      const res = await this.db.query(
+        `DELETE FROM search_alerts WHERE id = $1 AND user_id = $2`,
+        [alertId, userId],
+      );
+      if (!res.rowCount || res.rowCount === 0) {
+        throw new NotFoundException({ code: 'ALERT_NOT_FOUND', message: 'Alert not found' });
+      }
+      return { deleted: true };
+    }
+    const list = this.alertsByUser.get(userId) ?? [];
+    const next = list.filter((a) => a.id !== alertId);
+    if (next.length === list.length) {
+      throw new NotFoundException({ code: 'ALERT_NOT_FOUND', message: 'Alert not found' });
+    }
+    this.alertsByUser.set(userId, next);
+    return { deleted: true };
+  }
+
+  listLocalities(): Array<{ slug: string; name: string; count: number; medianRentPaise: number }> {
+    const all = this.inventory.listPublicActive();
+    const groups = new Map<string, { name: string; items: ListingSummary[] }>();
+    for (const item of all) {
+      const name = hubName(item.locality);
+      const slug = toSlug(name);
+      const g = groups.get(slug) ?? { name, items: [] };
+      g.items.push(item);
+      groups.set(slug, g);
+    }
+    return Array.from(groups.entries())
+      .map(([slug, g]) => {
+        const rents = g.items.map((x) => x.rentMonthlyPaise).sort((a, b) => a - b);
+        return {
+          slug,
+          name: g.name,
+          count: g.items.length,
+          medianRentPaise: rents[Math.floor(rents.length / 2)] ?? 0,
+        };
+      })
+      .sort((a, b) => b.count - a.count);
+  }
+
+  getLocalityPage(slug: string): LocalityPageResponse {
+    const normalized = toSlug(slug);
+    const all = this.inventory.listPublicActive();
+    const matching = all.filter((item) => toSlug(hubName(item.locality)) === normalized);
+    if (matching.length === 0) {
+      throw new NotFoundException({
+        code: 'LOCALITY_NOT_FOUND',
+        message: `No verified listings found for locality "${slug}"`,
+      });
+    }
+
+    const name = hubName(matching[0]!.locality);
+    const rents = matching.map((x) => x.rentMonthlyPaise).sort((a, b) => a - b);
+    const median = rents[Math.floor(rents.length / 2)] ?? 0;
+
+    const privateRooms = matching.filter((x) => x.isPrivateRoom);
+    const flats = matching.filter((x) => !x.isPrivateRoom);
+
+    const siblings = this.listLocalities()
+      .filter((loc) => loc.slug !== normalized)
+      .map((loc) => ({ slug: loc.slug, name: loc.name, count: loc.count }));
+
+    return {
+      slug: normalized,
+      name,
+      city: matching[0]!.city,
+      state: matching[0]!.state,
+      totalListings: matching.length,
+      instantVisitCount: matching.filter((x) => x.instantVisitReady).length,
+      medianRentPaise: median,
+      minPrivateRoomPaise: privateRooms.length
+        ? Math.min(...privateRooms.map((x) => x.rentMonthlyPaise))
+        : null,
+      minFlatPaise: flats.length
+        ? Math.min(...flats.map((x) => x.rentMonthlyPaise))
+        : null,
+      listings: matching,
+      siblingLocalities: siblings,
+    };
+  }
+}
