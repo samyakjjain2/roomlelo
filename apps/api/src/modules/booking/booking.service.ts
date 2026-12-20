@@ -2,7 +2,9 @@ import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   UnauthorizedException,
@@ -208,7 +210,24 @@ export class BookingService implements OnModuleInit {
   }
 
   private get webhookSecret(): string {
-    return process.env.RAZORPAY_WEBHOOK_SECRET ?? 'dev_razorpay_webhook_secret';
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+    if (secret) return secret;
+    if (process.env.NODE_ENV === 'production') {
+      throw new InternalServerErrorException({
+        code: 'WEBHOOK_SECRET_MISSING',
+        message: 'RAZORPAY_WEBHOOK_SECRET must be configured in production.',
+      });
+    }
+    return 'dev_razorpay_webhook_secret';
+  }
+
+  private assertParty(offer: InternalOffer, viewerId: string, isAdmin = false) {
+    if (!isAdmin && offer.seekerId !== viewerId && offer.landlordId !== viewerId) {
+      throw new ForbiddenException({
+        code: 'OFFER_FORBIDDEN',
+        message: 'You are not a party to this offer.',
+      });
+    }
   }
 
   private toPublic(o: InternalOffer, viewerUserId: string, isAdmin = false): OfferSummary {
@@ -384,11 +403,14 @@ export class BookingService implements OnModuleInit {
   }
 
   getOffer(offerId: string, viewerId: string, isAdmin = false): OfferSummary {
-    return this.toPublic(this.getInternal(offerId), viewerId, isAdmin);
+    const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
-  async getLedger(offerId: string): Promise<OfferLedgerResponse> {
-    this.getInternal(offerId);
+  async getLedger(offerId: string, viewerId?: string, isAdmin = false): Promise<OfferLedgerResponse> {
+    const offer = this.getInternal(offerId);
+    if (viewerId) this.assertParty(offer, viewerId, isAdmin);
     return this.ledger.getOfferLedgerAsync(offerId);
   }
 
@@ -416,6 +438,12 @@ export class BookingService implements OnModuleInit {
       throw new BadRequestException({
         code: 'WEBHOOK_INVALID_JSON',
         message: 'Webhook payload is not valid JSON.',
+      });
+    }
+    if (parsed.event && parsed.event !== 'payment.captured') {
+      throw new BadRequestException({
+        code: 'WEBHOOK_UNSUPPORTED_EVENT',
+        message: `Ignoring unsupported webhook event "${parsed.event}".`,
       });
     }
     if (!parsed.offerId || !parsed.pgPaymentId) {
@@ -475,8 +503,9 @@ export class BookingService implements OnModuleInit {
     return this.toPublic(offer, offer.seekerId, true);
   }
 
-  async simulatePaymentCapture(offerId: string, viewerId: string): Promise<OfferSummary> {
+  async simulatePaymentCapture(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
     const payload = JSON.stringify({
       event: 'payment.captured',
       offerId: offer.id,
@@ -484,11 +513,12 @@ export class BookingService implements OnModuleInit {
     });
     const sig = this.signWebhookPayload(payload);
     const updated = await this.handlePaymentWebhook(payload, sig);
-    return this.toPublic(this.getInternal(updated.id), viewerId);
+    return this.toPublic(this.getInternal(updated.id), viewerId, isAdmin);
   }
 
-  async initAgreement(offerId: string, viewerId: string): Promise<OfferSummary> {
+  async initAgreement(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
     if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
       throw new BadRequestException({
         code: 'TOKEN_NOT_PAID',
@@ -554,8 +584,22 @@ export class BookingService implements OnModuleInit {
     return this.toPublic(offer, viewerId);
   }
 
-  async signAgreement(offerId: string, party: 'seeker' | 'landlord', viewerId: string): Promise<OfferSummary> {
+  async signAgreement(
+    offerId: string,
+    party: 'seeker' | 'landlord',
+    viewerId: string,
+    isAdmin = false,
+  ): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
+    if (!isAdmin) {
+      if (party === 'seeker' && viewerId !== offer.seekerId) {
+        throw new ForbiddenException({ code: 'SIGN_FORBIDDEN', message: 'Only the seeker can sign as seeker.' });
+      }
+      if (party === 'landlord' && viewerId !== offer.landlordId) {
+        throw new ForbiddenException({ code: 'SIGN_FORBIDDEN', message: 'Only the landlord can sign as landlord.' });
+      }
+    }
     if (!offer.agreement) {
       throw new BadRequestException({ code: 'AGREEMENT_MISSING', message: 'Initialize agreement first.' });
     }
@@ -582,8 +626,9 @@ export class BookingService implements OnModuleInit {
     return this.toPublic(offer, viewerId);
   }
 
-  async confirmMoveInAndSettle(offerId: string, otp: string, viewerId: string): Promise<OfferSummary> {
+  async confirmMoveInAndSettle(offerId: string, otp: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
     if (offer.status === 'disputed' || offer.status === 'refunded') {
       throw new BadRequestException({ code: 'OFFER_FROZEN', message: `Offer is "${offer.status}" — payout frozen.` });
     }
@@ -701,8 +746,9 @@ export class BookingService implements OnModuleInit {
     return this.toPublic(offer, viewerId);
   }
 
-  async raiseDispute(offerId: string, reason: string, viewerId: string): Promise<OfferSummary> {
+  async raiseDispute(offerId: string, reason: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
     if (offer.status === 'settled' || offer.status === 'refunded') {
       throw new BadRequestException({ code: 'CANNOT_DISPUTE', message: `Offer already ${offer.status}` });
     }
@@ -718,8 +764,9 @@ export class BookingService implements OnModuleInit {
     return this.toPublic(offer, viewerId);
   }
 
-  async refundEscrow(offerId: string, viewerId: string): Promise<OfferSummary> {
+  async refundEscrow(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
+    this.assertParty(offer, viewerId, isAdmin);
     if (offer.status !== 'disputed' && offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
       throw new BadRequestException({ code: 'CANNOT_REFUND', message: `Offer in "${offer.status}" cannot be refunded.` });
     }

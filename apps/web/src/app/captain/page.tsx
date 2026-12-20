@@ -45,8 +45,19 @@ export default function CaptainAppPage() {
       return;
     }
     void loadDash();
-    const timer = setInterval(() => void loadDash(), 5000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        void loadDash();
+      }
+    }, 5000);
+    const onVisible = () => {
+      if (!document.hidden) void loadDash();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [loadDash, ready, router, user]);
 
   async function toggleDuty() {

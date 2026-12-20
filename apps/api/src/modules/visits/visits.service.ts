@@ -283,7 +283,22 @@ export class VisitsService implements OnModuleInit {
   }
 
   private emitVisitUpdate(visit: InternalVisit) {
-    this.emitter.emit(`visit:${visit.id}`, this.toPublic(visit, visit.seekerId));
+    // Always redact plaintext entryOtp on SSE streams (Seeker reads OTP via authenticated GET /visits/:id)
+    this.emitter.emit(`visit:${visit.id}`, this.toPublic(visit, undefined));
+  }
+
+  private assertVisitParticipant(visit: InternalVisit, actorId: string, isAdmin = false) {
+    if (
+      !isAdmin &&
+      visit.seekerId !== actorId &&
+      visit.landlordId !== actorId &&
+      visit.assignedCaptainId !== actorId
+    ) {
+      throw new ForbiddenException({
+        code: 'VISIT_FORBIDDEN',
+        message: 'You are not authorized to access or update this visit.',
+      });
+    }
   }
 
   private estimateEtaMinutes(meters: number): number {
@@ -408,8 +423,10 @@ export class VisitsService implements OnModuleInit {
     return this.toPublic(visit, seekerId);
   }
 
-  getVisit(visitId: string, viewerUserId: string): VisitSummary {
-    return this.toPublic(this.getInternal(visitId), viewerUserId);
+  getVisit(visitId: string, viewerUserId: string, isAdmin = false): VisitSummary {
+    const visit = this.getInternal(visitId);
+    this.assertVisitParticipant(visit, viewerUserId, isAdmin);
+    return this.toPublic(visit, viewerUserId);
   }
 
   listSeekerVisits(seekerId: string): VisitSummary[] {
@@ -687,8 +704,9 @@ export class VisitsService implements OnModuleInit {
     return this.toPublic(visit, captainId);
   }
 
-  async startRoute(visitId: string, actorId: string): Promise<VisitSummary> {
+  async startRoute(visitId: string, actorId: string, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
+    this.assertVisitParticipant(visit, actorId, isAdmin);
     if (visit.status !== 'captain_dispatched') {
       throw new BadRequestException({ code: 'INVALID_STATE', message: 'Visit must be captain_dispatched to start route' });
     }
@@ -746,8 +764,9 @@ export class VisitsService implements OnModuleInit {
     return this.toPublic(visit, visit.seekerId);
   }
 
-  async checkin(visitId: string, actorId: string, input: CheckinVisitRequest): Promise<VisitSummary> {
+  async checkin(visitId: string, actorId: string, input: CheckinVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
+    this.assertVisitParticipant(visit, actorId, isAdmin);
     const dist = haversineMeters(
       { lat: input.lat, lng: input.lng },
       { lat: visit.propertyLat, lng: visit.propertyLng },
@@ -789,8 +808,9 @@ export class VisitsService implements OnModuleInit {
     return this.toPublic(visit, actorId);
   }
 
-  async complete(visitId: string, actorId: string, input: CompleteVisitRequest): Promise<VisitSummary> {
+  async complete(visitId: string, actorId: string, input: CompleteVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
+    this.assertVisitParticipant(visit, actorId, isAdmin);
     if (visit.status !== 'checked_in') {
       throw new BadRequestException({ code: 'INVALID_STATE', message: 'Check in with OTP first.' });
     }

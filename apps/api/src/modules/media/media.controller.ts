@@ -100,12 +100,15 @@ export class MediaController {
   }
 
   @Get('file/:assetId')
-  @ApiOperation({ summary: 'Stream uploaded media file' })
-  streamFile(@Param('assetId') assetId: string, @Res() res: HttpResponse) {
+  @ApiOperation({ summary: 'Stream uploaded media file (non-blocking)' })
+  streamFile(@Param('assetId') assetId: string, @Res() res: HttpResponse & NodeJS.WritableStream) {
     const { filePath, mimeType } = this.mediaService.getFileForStream(assetId);
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    const data = fs.readFileSync(filePath);
-    res.status(200).send(data);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      res.status(404).send({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
+    });
+    stream.pipe(res);
   }
 }

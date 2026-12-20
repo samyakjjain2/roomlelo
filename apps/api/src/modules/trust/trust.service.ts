@@ -392,7 +392,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   }
 
   async refundDispute(offerId: string, adminId: string) {
-    const refunded = await this.booking.refundEscrow(offerId, adminId);
+    const refunded = await this.booking.refundEscrow(offerId, adminId, true);
     await this.logAudit(
       adminId,
       'dispute.refunded',

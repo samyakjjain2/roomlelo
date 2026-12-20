@@ -26,7 +26,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000'
 function InboxContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, ready, apiFetch } = useAuth();
+  const { user, accessToken, ready, apiFetch } = useAuth();
 
   const [tab, setTab] = useState<'chats' | 'calls'>('chats');
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
@@ -82,10 +82,12 @@ function InboxContent() {
   }, [loadThreads, ready, router, user]);
 
   useEffect(() => {
-    if (!activeThreadId || !user) return;
+    if (!activeThreadId || !user || !accessToken) return;
     void loadMessages(activeThreadId);
 
-    const es = new EventSource(`${API_BASE}/api/v1/chats/${activeThreadId}/stream`);
+    const es = new EventSource(
+      `${API_BASE}/api/v1/chats/${activeThreadId}/stream?token=${encodeURIComponent(accessToken)}`,
+    );
     es.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data) as ChatMessage;
@@ -97,7 +99,7 @@ function InboxContent() {
       }
     };
     return () => es.close();
-  }, [activeThreadId, loadMessages, user]);
+  }, [accessToken, activeThreadId, loadMessages, user]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });

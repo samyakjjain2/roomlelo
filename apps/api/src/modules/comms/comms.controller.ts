@@ -3,14 +3,18 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   MessageEvent,
   Param,
   Post,
+  Query,
   Sse,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateChatThreadRequestSchema,
@@ -20,7 +24,7 @@ import {
 import { Observable } from 'rxjs';
 import { CurrentUser } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import type { AccessTokenPayload } from '../auth/token.util';
+import { safeCompareHex, verifyAccessJwt, type AccessTokenPayload } from '../auth/token.util';
 import { CommsService } from './comms.service';
 
 function isAdmin(user: AccessTokenPayload): boolean {
@@ -30,7 +34,10 @@ function isAdmin(user: AccessTokenPayload): boolean {
 @ApiTags('comms')
 @Controller()
 export class CommsController {
-  constructor(private readonly service: CommsService) {}
+  constructor(
+    private readonly service: CommsService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Post('chats')
   @UseGuards(JwtAuthGuard)
@@ -77,8 +84,28 @@ export class CommsController {
   }
 
   @Sse('chats/:threadId/stream')
-  @ApiOperation({ summary: 'Real-time SSE stream for chat messages' })
-  stream(@Param('threadId') threadId: string): Observable<MessageEvent> {
+  @ApiOperation({ summary: 'Real-time authenticated SSE stream for chat messages' })
+  stream(
+    @Param('threadId') threadId: string,
+    @Query('token') queryToken?: string,
+    @Headers('authorization') authHeader?: string,
+  ): Observable<MessageEvent> {
+    const rawToken =
+      queryToken?.trim() ||
+      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
+    const secret =
+      this.config.get<string>('JWT_ACCESS_SECRET') ??
+      'dev_access_secret_replace_with_32_plus_chars';
+    const user = rawToken ? verifyAccessJwt(rawToken, secret) : null;
+    if (!user) {
+      throw new UnauthorizedException({
+        code: 'SSE_UNAUTHORIZED',
+        message: 'Valid access token required for chat stream.',
+      });
+    }
+    // Enforce thread participant check before subscribing
+    this.service.getMessages(threadId, user.sub, isAdmin(user));
+
     return new Observable<MessageEvent>((subscriber) => {
       const unsub = this.service.subscribeThread(threadId, (msg) => {
         subscriber.next({ data: msg });
@@ -102,11 +129,26 @@ export class CommsController {
 
   @Post('calls/:id/webhook-complete')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Simulate Exotel call completion callback with duration & status' })
+  @ApiOperation({ summary: 'Exotel call completion callback with duration & status (requires token in production)' })
   callWebhook(
     @Param('id') id: string,
+    @Headers('x-exotel-token') exotelToken: string | undefined,
     @Body() body: { durationSec?: number; status?: 'completed' | 'no_answer' | 'busy' | 'failed' },
   ) {
+    const expected = this.config.get<string>('EXOTEL_WEBHOOK_SECRET')?.trim();
+    if (expected) {
+      if (!exotelToken || !safeCompareHex(exotelToken, expected)) {
+        throw new UnauthorizedException({
+          code: 'EXOTEL_TOKEN_INVALID',
+          message: 'Invalid call webhook token.',
+        });
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new UnauthorizedException({
+        code: 'EXOTEL_WEBHOOK_SECRET_MISSING',
+        message: 'EXOTEL_WEBHOOK_SECRET must be configured in production.',
+      });
+    }
     return this.service.completeCallWebhook(
       id,
       Number(body.durationSec ?? 64),

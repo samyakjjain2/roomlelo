@@ -63,8 +63,8 @@ export class BookingController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get immutable double-entry ledger & debit/credit balance proof' })
-  ledger(@Param('id') id: string) {
-    return this.service.getLedger(id);
+  ledger(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
+    return this.service.getLedger(id, user.sub, isAdmin(user));
   }
 
   @Post('webhooks/payments')
@@ -88,7 +88,7 @@ export class BookingController {
     if (process.env.NODE_ENV === 'production') {
       throw new BadRequestException({ code: 'DEV_ONLY', message: 'Disabled in production' });
     }
-    return this.service.simulatePaymentCapture(id, user.sub);
+    return this.service.simulatePaymentCapture(id, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/agreement/init')
@@ -97,7 +97,7 @@ export class BookingController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate draft 11-month e-Agreement with Madhya Pradesh e-Stamp reference' })
   initAgreement(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
-    return this.service.initAgreement(id, user.sub);
+    return this.service.initAgreement(id, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/agreement/sign')
@@ -110,7 +110,7 @@ export class BookingController {
     @Param('id') id: string,
     @Body() body: { party?: 'seeker' | 'landlord' },
   ) {
-    return this.service.signAgreement(id, body.party ?? 'seeker', user.sub);
+    return this.service.signAgreement(id, body.party ?? 'seeker', user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/move-in-confirm')
@@ -127,7 +127,7 @@ export class BookingController {
     if (!parsed.success) {
       throw new BadRequestException({ code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid OTP' });
     }
-    return this.service.confirmMoveInAndSettle(id, parsed.data.otp, user.sub);
+    return this.service.confirmMoveInAndSettle(id, parsed.data.otp, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/dispute')
@@ -144,7 +144,7 @@ export class BookingController {
     if (!parsed.success) {
       throw new BadRequestException({ code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Provide reason' });
     }
-    return this.service.raiseDispute(id, parsed.data.reason, user.sub);
+    return this.service.raiseDispute(id, parsed.data.reason, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/refund')
@@ -153,6 +153,6 @@ export class BookingController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refund 100% Deposit Shield token via balanced reversal journal & relist' })
   refund(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
-    return this.service.refundEscrow(id, user.sub);
+    return this.service.refundEscrow(id, user.sub, isAdmin(user));
   }
 }

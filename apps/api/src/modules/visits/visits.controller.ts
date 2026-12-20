@@ -82,7 +82,7 @@ export class VisitsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get visit detail with live Captain GPS/ETA & Seeker-only OTP' })
   getOne(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
-    return this.service.getVisit(id, user.sub);
+    return this.service.getVisit(id, user.sub, isAdmin(user));
   }
 
   @Sse(':id/stream')
@@ -118,7 +118,7 @@ export class VisitsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Captain marks trip as en_route' })
   startRoute(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
-    return this.service.startRoute(id, user.sub);
+    return this.service.startRoute(id, user.sub, isAdmin(user));
   }
 
   @Post(':id/simulate-step')
@@ -147,7 +147,7 @@ export class VisitsController {
     @Body() body: unknown,
   ) {
     const dto = parseOrThrow(CheckinVisitRequestSchema, body);
-    return this.service.checkin(id, user.sub, dto);
+    return this.service.checkin(id, user.sub, dto, isAdmin(user));
   }
 
   @Post(':id/complete')
@@ -161,7 +161,7 @@ export class VisitsController {
     @Body() body: unknown,
   ) {
     const dto = parseOrThrow(CompleteVisitRequestSchema, body);
-    return this.service.complete(id, user.sub, dto);
+    return this.service.complete(id, user.sub, dto, isAdmin(user));
   }
 }
 

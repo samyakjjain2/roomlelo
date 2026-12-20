@@ -205,9 +205,14 @@ export class InventoryStore implements OnModuleInit {
       ORDER BY sort_order ASC, created_at ASC
     `);
     const apiBase = process.env.API_PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? '4000'}`;
+    const seenSha = new Map<string, string>();
     for (const m of mediaRes.rows) {
       const target = this.listings.get(m.listing_id);
       if (!target) continue;
+      const sha = m.sha256_hex ?? '';
+      const firstId = sha ? (seenSha.get(sha) ?? null) : null;
+      const isDup = Boolean(firstId && firstId !== m.id);
+      if (sha && !firstId) seenSha.set(sha, m.id);
       target.media.push({
         id: m.id,
         listingId: m.listing_id,
@@ -217,9 +222,9 @@ export class InventoryStore implements OnModuleInit {
         url: m.public_url ?? `${apiBase}/api/v1/media/file/${m.id}`,
         roomTag: m.room_tag,
         captureSource: m.capture_source,
-        sha256: m.sha256_hex ?? '',
-        duplicateWarning: false,
-        duplicateOfId: null,
+        sha256: sha,
+        duplicateWarning: isDup,
+        duplicateOfId: isDup ? firstId : null,
         moderationStatus: m.moderation_status,
         sortOrder: m.sort_order,
         createdAt: m.created_at.toISOString(),
