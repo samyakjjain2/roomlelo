@@ -52,10 +52,62 @@ export class AuthService {
     return this.config.get<string>('NODE_ENV') === 'production';
   }
 
+  private get msg91AuthKey(): string {
+    return (this.config.get<string>('MSG91_AUTH_KEY') ?? '').trim();
+  }
+
+  private get msg91TemplateId(): string {
+    return (this.config.get<string>('MSG91_OTP_TEMPLATE_ID') ?? '').trim();
+  }
+
+  private get allowDevOtp(): boolean {
+    return !this.isProd || this.config.get<string>('BETA_ALLOW_DEV_OTP') === 'true';
+  }
+
+  private async dispatchMsg91Otp(phoneE164: string, otp: string): Promise<void> {
+    const mobile = phoneE164.replace(/\D/g, '');
+    const url = new URL('https://control.msg91.com/api/v5/otp');
+    url.searchParams.set('template_id', this.msg91TemplateId);
+    url.searchParams.set('mobile', mobile);
+    url.searchParams.set('otp', otp);
+
+    const res = await fetch(url.toString(), {
+      method: 'POST',
+      headers: {
+        authkey: this.msg91AuthKey,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      this.logger.error(`MSG91 OTP send failed (${res.status}): ${body.slice(0, 200)}`);
+      throw new HttpException(
+        {
+          code: 'OTP_DELIVERY_FAILED',
+          message: 'Could not send SMS OTP right now. Please try again shortly.',
+        },
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+  }
+
   async sendOtp(phoneE164: string): Promise<SendOtpResponse> {
-    const otp = this.isProd
-      ? String(randomInt(100000, 1000000))
-      : '123456';
+    const hasMsg91 = Boolean(this.msg91AuthKey && this.msg91TemplateId);
+    const useDevOtp = !hasMsg91 && this.allowDevOtp;
+
+    if (this.isProd && !hasMsg91 && !this.allowDevOtp) {
+      throw new HttpException(
+        {
+          code: 'SMS_PROVIDER_UNCONFIGURED',
+          message: 'SMS OTP provider (MSG91) is not configured yet.',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    const otp = useDevOtp ? '123456' : String(randomInt(100000, 1000000));
 
     const { allowed } = await this.store.checkAndSaveOtpChallenge({
       phoneE164,
@@ -75,11 +127,11 @@ export class AuthService {
       );
     }
 
-    if (!this.isProd) {
-      this.logger.log(`[DEV OTP] ${phoneE164} -> ${otp}`);
+    if (hasMsg91) {
+      await this.dispatchMsg91Otp(phoneE164, otp);
+      this.logger.log(`OTP dispatched via MSG91 to ${phoneE164.slice(0, 5)}*****`);
     } else {
-      // Production: dispatch via MSG91 DLT template
-      this.logger.log(`OTP dispatched via SMS provider to ${phoneE164.slice(0, 5)}*****`);
+      this.logger.log(`[DEV/BETA OTP] ${phoneE164} -> ${otp}`);
     }
 
     return {
@@ -87,7 +139,7 @@ export class AuthService {
       phoneE164,
       expiresInSec: OTP_TTL_SEC,
       resendAfterSec: 30,
-      ...(this.isProd ? {} : { devHint: 'Use dev OTP 123456' }),
+      ...(useDevOtp && !this.isProd ? { devHint: 'Use dev OTP 123456' } : {}),
     };
   }
 
