@@ -29,6 +29,7 @@ import {
   InteractiveMap,
   type MapViewport,
 } from '../../components/interactive-map';
+import { trackEvent } from '../../lib/analytics';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -92,6 +93,10 @@ function ExploreContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<ListingSummary | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    trackEvent('map_view', { locality: sp.get('q') ?? 'Indore' });
+  }, [sp]);
 
   const buildQueryString = useCallback(
     (includeBbox: boolean) => {

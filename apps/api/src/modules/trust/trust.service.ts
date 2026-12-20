@@ -21,11 +21,48 @@ import { InventoryStore } from '../inventory/inventory.store';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export const ALLOWED_FUNNEL_EVENTS = [
+  'map_view',
+  'listing_view',
+  'shortlist_toggle',
+  'visit_requested',
+  'visit_completed',
+  'offer_created',
+  'deal_closed',
+  'whatsapp_share',
+] as const;
+
+export type FunnelEventName = (typeof ALLOWED_FUNNEL_EVENTS)[number];
+
+export interface FunnelMetricsResponse {
+  windowDays: number;
+  totalEvents: number;
+  stages: Array<{
+    event: FunnelEventName;
+    label: string;
+    count: number;
+    conversionFromPrevPct: number | null;
+  }>;
+  whatsappShares: number;
+  topLocalities: Array<{ locality: string; count: number }>;
+}
+
+interface StoredAnalyticsEvent {
+  eventName: FunnelEventName;
+  userId: string | null;
+  sessionId: string | null;
+  listingId: string | null;
+  locality: string | null;
+  properties: Record<string, unknown>;
+  createdAt: number;
+}
+
 @Injectable()
 export class TrustService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TrustService.name);
   private readonly reports = new Map<string, ReportFlag>();
   private readonly auditLogs: AuditLogEntry[] = [];
+  private readonly memEvents: StoredAnalyticsEvent[] = [];
   private sweepTimer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -398,6 +435,121 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
         };
       })
       .sort((a, b) => b.listingCount - a.listingCount);
+  }
+
+  async recordAnalyticsEvent(input: {
+    eventName: FunnelEventName;
+    userId?: string | null;
+    sessionId?: string | null;
+    listingId?: string | null;
+    locality?: string | null;
+    properties?: Record<string, unknown>;
+  }): Promise<{ recorded: true }> {
+    const dbUserId = input.userId && UUID_RE.test(input.userId) ? input.userId : null;
+    const dbListingId = input.listingId && UUID_RE.test(input.listingId) ? input.listingId : null;
+    const props = input.properties ?? {};
+
+    if (this.db.isConnected) {
+      await this.db.query(
+        `INSERT INTO analytics_events (event_name, user_id, session_id, listing_id, locality, properties)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+        [
+          input.eventName,
+          dbUserId,
+          input.sessionId?.slice(0, 80) ?? null,
+          dbListingId,
+          input.locality?.slice(0, 120) ?? null,
+          JSON.stringify(props),
+        ],
+      );
+      return { recorded: true };
+    }
+
+    this.memEvents.push({
+      eventName: input.eventName,
+      userId: dbUserId,
+      sessionId: input.sessionId ?? null,
+      listingId: dbListingId,
+      locality: input.locality ?? null,
+      properties: props,
+      createdAt: Date.now(),
+    });
+    if (this.memEvents.length > 5000) this.memEvents.shift();
+    return { recorded: true };
+  }
+
+  async getFunnelMetrics(windowDays = 30): Promise<FunnelMetricsResponse> {
+    const safeDays = Math.min(90, Math.max(1, Math.round(windowDays)));
+    const counts = new Map<string, number>();
+    const locCounts = new Map<string, number>();
+
+    if (this.db.isConnected) {
+      const evRes = await this.db.query<{ event_name: string; cnt: string }>(
+        `SELECT event_name, COUNT(*)::text AS cnt
+         FROM analytics_events
+         WHERE created_at >= NOW() - ($1::int * interval '1 day')
+         GROUP BY event_name`,
+        [safeDays],
+      );
+      for (const r of evRes.rows) {
+        counts.set(r.event_name, Number(r.cnt));
+      }
+
+      const locRes = await this.db.query<{ locality: string; cnt: string }>(
+        `SELECT locality, COUNT(*)::text AS cnt
+         FROM analytics_events
+         WHERE locality IS NOT NULL
+           AND locality <> ''
+           AND created_at >= NOW() - ($1::int * interval '1 day')
+         GROUP BY locality
+         ORDER BY COUNT(*) DESC
+         LIMIT 6`,
+        [safeDays],
+      );
+      for (const r of locRes.rows) {
+        locCounts.set(r.locality, Number(r.cnt));
+      }
+    } else {
+      const cutoff = Date.now() - safeDays * 86400 * 1000;
+      for (const ev of this.memEvents) {
+        if (ev.createdAt < cutoff) continue;
+        counts.set(ev.eventName, (counts.get(ev.eventName) ?? 0) + 1);
+        if (ev.locality) locCounts.set(ev.locality, (locCounts.get(ev.locality) ?? 0) + 1);
+      }
+    }
+
+    const stageDefs: Array<{ event: FunnelEventName; label: string }> = [
+      { event: 'map_view', label: 'Map Views' },
+      { event: 'listing_view', label: 'Listing Details' },
+      { event: 'shortlist_toggle', label: 'Shortlists' },
+      { event: 'visit_requested', label: 'Visits Requested' },
+      { event: 'visit_completed', label: 'Visits Completed' },
+      { event: 'offer_created', label: 'Offers Created' },
+      { event: 'deal_closed', label: 'Deals Closed' },
+    ];
+
+    let prev: number | null = null;
+    const stages = stageDefs.map((s) => {
+      const count = counts.get(s.event) ?? 0;
+      const conversionFromPrevPct =
+        prev !== null && prev > 0 ? Math.min(100, Math.round((count / prev) * 100)) : null;
+      prev = count;
+      return { event: s.event, label: s.label, count, conversionFromPrevPct };
+    });
+
+    const totalEvents = Array.from(counts.values()).reduce((a, b) => a + b, 0);
+    const topLocalities = Array.from(locCounts.entries())
+      .map(([locality, count]) => ({ locality, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
+    return {
+      windowDays: safeDays,
+      totalEvents,
+      stages,
+      whatsappShares: counts.get('whatsapp_share') ?? 0,
+      topLocalities,
+    };
   }
 
   async getAdminOverview(adminId: string): Promise<AdminOverviewResponse> {

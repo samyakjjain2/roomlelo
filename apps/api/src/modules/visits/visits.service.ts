@@ -816,6 +816,15 @@ export class VisitsService implements OnModuleInit {
     }
 
     this.emitVisitUpdate(visit);
+    if (this.db.isConnected) {
+      void this.db
+        .query(
+          `INSERT INTO analytics_events (event_name, user_id, listing_id, locality, properties)
+           VALUES ('visit_completed', $1, $2, $3, $4::jsonb)`,
+          [visit.seekerId, visit.listingId, visit.locality, JSON.stringify({ accuracyRating: input.accuracyRating })],
+        )
+        .catch(() => undefined);
+    }
     return this.toPublic(visit, actorId);
   }
 }

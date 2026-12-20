@@ -22,12 +22,30 @@ import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, Button, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
-type Tab = 'queue' | 'reports' | 'disputes' | 'heatmap' | 'audit';
+type Tab = 'queue' | 'reports' | 'disputes' | 'heatmap' | 'funnel' | 'audit';
+
+interface FunnelResponse {
+  windowDays: number;
+  totalEvents: number;
+  stages: Array<{
+    event: string;
+    label: string;
+    count: number;
+    conversionFromPrevPct: number | null;
+  }>;
+  whatsappShares: number;
+  topLocalities: Array<{ locality: string; count: number }>;
+}
+
+const WHATSAPP_BETA_BLURB = `Finding a clean room or flat in Indore without random broker spam?
+Check RoomLelo (Indore Beta) — verified rooms & flats in Vijay Nagar, Palasia & Bhawarkua with real rent/deposit breakdown:
+https://roomlelo.in/explore`;
 
 export default function AdminConsolePage() {
   const router = useRouter();
   const { user, ready, apiFetch } = useAuth();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
+  const [funnel, setFunnel] = useState<FunnelResponse | null>(null);
   const [tab, setTab] = useState<Tab>('queue');
   const [sweepResult, setSweepResult] = useState<FreshnessSweepResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +64,10 @@ export default function AdminConsolePage() {
     }
     if (res.ok) {
       setData((await res.json()) as AdminOverviewResponse);
+    }
+    const fRes = await apiFetch('/api/v1/admin/funnel?days=30');
+    if (fRes.ok) {
+      setFunnel((await fRes.json()) as FunnelResponse);
     }
   }, [apiFetch]);
 
@@ -190,6 +212,10 @@ export default function AdminConsolePage() {
               <Chip active={tab === 'heatmap'} onClick={() => setTab('heatmap')}>
                 <Map className="mr-1 h-3.5 w-3.5" />
                 H3 Supply Heatmap
+              </Chip>
+              <Chip active={tab === 'funnel'} onClick={() => setTab('funnel')}>
+                <Activity className="mr-1 h-3.5 w-3.5" />
+                Beta Funnel ({funnel?.totalEvents ?? 0})
               </Chip>
               <Chip active={tab === 'audit'} onClick={() => setTab('audit')}>
                 <ScrollText className="mr-1 h-3.5 w-3.5" />
@@ -348,7 +374,90 @@ export default function AdminConsolePage() {
               </div>
             )}
 
-            {/* Tab 5: Immutable Audit Log */}
+            {/* Tab 5: Live Indore Beta Funnel & WhatsApp Share */}
+            {tab === 'funnel' && (
+              <div className="grid gap-4 lg:grid-cols-3">
+                <Card className="p-4 lg:col-span-2 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      30-Day Conversion Funnel (Indore)
+                    </h3>
+                    <span className="text-[11px] font-medium text-slate-500">
+                      WhatsApp Shares: <strong className="text-slate-900">{funnel?.whatsappShares ?? 0}</strong>
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {(funnel?.stages ?? []).map((stage) => {
+                      const topCount = Math.max(1, funnel?.stages[0]?.count ?? 1);
+                      const widthPct = Math.max(stage.count > 0 ? 6 : 0, Math.round((stage.count / topCount) * 100));
+                      return (
+                        <div key={stage.event} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-700">{stage.label}</span>
+                            <span className="tabular-nums text-slate-600">
+                              <strong className="text-slate-900">{stage.count}</strong>
+                              {stage.conversionFromPrevPct !== null && (
+                                <span className="ml-1.5 text-[10px] text-teal-700">
+                                  ({stage.conversionFromPrevPct}% of prev)
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-teal-600 transition-all"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+
+                <div className="space-y-4">
+                  <Card className="p-4 space-y-2.5">
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      Top Localities by Demand
+                    </h3>
+                    {funnel && funnel.topLocalities.length > 0 ? (
+                      <div className="space-y-1.5 text-xs">
+                        {funnel.topLocalities.map((loc) => (
+                          <div key={loc.locality} className="flex items-center justify-between">
+                            <span className="text-slate-700">{loc.locality}</span>
+                            <span className="font-bold tabular-nums text-slate-900">{loc.count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">No events recorded yet. Open /explore to start tracking!</p>
+                    )}
+                  </Card>
+
+                  <Card className="p-4 space-y-2.5">
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      WhatsApp Group Invite (Zero Ad Spend)
+                    </h3>
+                    <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-700 border border-slate-200">
+                      {WHATSAPP_BETA_BLURB}
+                    </pre>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      className="w-full"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(WHATSAPP_BETA_BLURB);
+                        setToast('Copied Indore WhatsApp invite blurb!');
+                      }}
+                    >
+                      Copy WhatsApp Blurb
+                    </Button>
+                  </Card>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 6: Immutable Audit Log */}
             {tab === 'audit' && (
               <Card className="overflow-x-auto p-4">
                 <table className="w-full text-left text-xs">

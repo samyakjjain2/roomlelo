@@ -7,6 +7,7 @@ import { Bell, Calendar, Check, Flag, Heart, Lock, MessageSquare, Share2, UserCh
 import type { ChatThreadSummary, OfferSummary, VisitMode, VisitSummary } from '@roomrenter/contracts';
 import { Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../lib/auth-context';
+import { trackEvent } from '../lib/analytics';
 
 export function ListingActions({
   listingId,
@@ -30,6 +31,10 @@ export function ListingActions({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    trackEvent('listing_view', { userId: user?.id, listingId, locality });
+  }, [listingId, locality, user?.id]);
+
+  useEffect(() => {
     if (!user) return;
     void (async () => {
       const res = await apiFetch('/api/v1/saved/ids');
@@ -50,6 +55,7 @@ export function ListingActions({
       const body = (await res.json()) as { saved: boolean };
       setSaved(body.saved);
       setMsg(body.saved ? 'Saved to your shortlist!' : 'Removed from shortlist.');
+      if (body.saved) trackEvent('shortlist_toggle', { userId: user.id, listingId, locality });
     }
   }
 
@@ -58,10 +64,18 @@ export function ListingActions({
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      trackEvent('whatsapp_share', { userId: user?.id, listingId, locality, properties: { channel: 'copy' } });
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setMsg(url);
     }
+  }
+
+  function handleWhatsAppShare() {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    const text = `Check this verified home on RoomLelo (${locality}): ${title} — ${url}`;
+    trackEvent('whatsapp_share', { userId: user?.id, listingId, locality, properties: { channel: 'whatsapp' } });
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
 
   async function handleBookVisit() {
@@ -85,6 +99,7 @@ export function ListingActions({
         throw new Error(err.message ?? 'Could not request visit');
       }
       const visit = (await res.json()) as VisitSummary;
+      trackEvent('visit_requested', { userId: user.id, listingId, locality, properties: { mode } });
       setModalOpen(false);
       router.push(`/visits/${visit.id}`);
     } catch (err) {
@@ -167,14 +182,18 @@ export function ListingActions({
         {instantVisitReady ? 'Visit Now (Instant)' : 'Schedule Visit'}
       </Button>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button size="md" variant="secondary" onClick={() => void handleSave()}>
           <Heart className={`h-4 w-4 ${saved ? 'fill-red-500 text-red-500' : 'text-slate-600'}`} />
           {saved ? 'Saved' : 'Save'}
         </Button>
         <Button size="md" variant="secondary" onClick={() => void handleShare()}>
           {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4 text-slate-600" />}
-          {copied ? 'Copied' : 'Share'}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button size="md" variant="secondary" onClick={handleWhatsAppShare}>
+          <MessageSquare className="h-4 w-4 text-emerald-600" />
+          WA
         </Button>
       </div>
 

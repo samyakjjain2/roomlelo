@@ -354,6 +354,15 @@ export class BookingService implements OnModuleInit {
         updatedAt: nowIso,
       };
       this.offers.set(offerId, offer);
+      if (this.db.isConnected) {
+        void this.db
+          .query(
+            `INSERT INTO analytics_events (event_name, user_id, listing_id, locality, properties)
+             VALUES ('offer_created', $1, $2, $3, $4::jsonb)`,
+            [seekerId, listing.id, listing.locality, JSON.stringify({ tokenPaise: input.tokenPaise })],
+          )
+          .catch(() => undefined);
+      }
       return this.toPublic(offer, seekerId);
     } finally {
       this.lockedListings.delete(listing.id);
@@ -645,6 +654,15 @@ export class BookingService implements OnModuleInit {
     offer.invoice = invoice;
     offer.status = 'settled';
     offer.updatedAt = new Date().toISOString();
+    if (this.db.isConnected) {
+      void this.db
+        .query(
+          `INSERT INTO analytics_events (event_name, user_id, listing_id, locality, properties)
+           VALUES ('deal_closed', $1, $2, $3, $4::jsonb)`,
+          [offer.seekerId, offer.listingId, offer.locality, JSON.stringify({ invoiceNumber: invoice.invoiceNumber })],
+        )
+        .catch(() => undefined);
+    }
     return this.toPublic(offer, viewerId);
   }
 

@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -15,12 +16,56 @@ import { CurrentUser, Roles } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import type { AccessTokenPayload } from '../auth/token.util';
-import { TrustService } from './trust.service';
+import {
+  ALLOWED_FUNNEL_EVENTS,
+  type FunnelEventName,
+  TrustService,
+} from './trust.service';
 
 @ApiTags('trust-and-admin')
 @Controller()
 export class TrustController {
   constructor(private readonly service: TrustService) {}
+
+  @Post('events')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Ingest closed-beta funnel telemetry event (persisted to Neon analytics_events)' })
+  trackEvent(
+    @Body()
+    body: {
+      eventName?: string;
+      userId?: string;
+      sessionId?: string;
+      listingId?: string;
+      locality?: string;
+      properties?: Record<string, unknown>;
+    },
+  ) {
+    const name = body?.eventName as FunnelEventName | undefined;
+    if (!name || !ALLOWED_FUNNEL_EVENTS.includes(name)) {
+      throw new BadRequestException({
+        code: 'INVALID_EVENT_NAME',
+        message: `eventName must be one of: ${ALLOWED_FUNNEL_EVENTS.join(', ')}`,
+      });
+    }
+    return this.service.recordAnalyticsEvent({
+      eventName: name,
+      userId: body.userId ?? null,
+      sessionId: body.sessionId ?? null,
+      listingId: body.listingId ?? null,
+      locality: body.locality ?? null,
+      properties: body.properties && typeof body.properties === 'object' ? body.properties : {},
+    });
+  }
+
+  @Get('admin/funnel')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Admin conversion funnel & top Indore localities analytics' })
+  funnel(@Query('days') days?: string) {
+    return this.service.getFunnelMetrics(days ? Number(days) : 30);
+  }
 
   @Post('reports')
   @UseGuards(JwtAuthGuard)
