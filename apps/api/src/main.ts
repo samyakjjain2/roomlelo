@@ -20,6 +20,7 @@ async function bootstrap() {
   const instance = httpAdapter.getInstance() as {
     disable?: (name: string) => void;
     use?: (fn: (req: unknown, res: { setHeader: (k: string, v: string) => void }, next: () => void) => void) => void;
+    get?: (path: string, handler: (req: unknown, res: { json: (body: unknown) => void }) => void) => void;
   };
   instance.disable?.('x-powered-by');
   instance.use?.((_req, res, next) => {
@@ -28,6 +29,18 @@ async function bootstrap() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-XSS-Protection', '0');
     next();
+  });
+
+  // Friendly root landing response so visiting the API URL directly returns 200 OK
+  instance.get?.('/', (_req, res) => {
+    res.json({
+      service: 'roomlelo-api',
+      status: 'ok',
+      city: 'Indore',
+      scope: 'rooms_and_flats_v1',
+      health: '/api/v1/health',
+      docs: '/api/docs',
+    });
   });
 
   const allowedOrigins = (process.env.APP_BASE_URL ?? 'http://localhost:3000')
