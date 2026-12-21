@@ -26,6 +26,8 @@ services:
         generateValue: true
       - key: ADMIN_PHONES
         sync: false
+      - key: ADMIN_EMAILS
+        sync: false
       - key: APP_BASE_URL
         sync: false
       - key: API_PUBLIC_URL
@@ -47,6 +49,12 @@ services:
       - key: MSG91_AUTH_KEY
         sync: false
       - key: MSG91_OTP_TEMPLATE_ID
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false

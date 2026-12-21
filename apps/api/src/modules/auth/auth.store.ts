@@ -39,6 +39,7 @@ export class AuthStore implements OnModuleInit {
   // In-memory dev stores (only used when NODE_ENV !== 'production' and Postgres is unreachable)
   private readonly memUsers = new Map<string, StoredUser>();
   private readonly memUsersByPhone = new Map<string, string>();
+  private readonly memUsersByEmail = new Map<string, string>();
   private readonly memConsents = new Map<string, ConsentRecord[]>();
   private readonly refreshTokens = new Map<string, RefreshTokenRecord>();
   private readonly memOtpChallenges = new Map<string, OtpChallengeRecord>();
@@ -77,6 +78,121 @@ export class AuthStore implements OnModuleInit {
         .map((s) => s.trim())
         .filter(Boolean),
     );
+  }
+
+  private getConfiguredAdminEmails(): Set<string> {
+    const raw = this.config.get<string>('ADMIN_EMAILS') ?? process.env.ADMIN_EMAILS ?? '';
+    return new Set(
+      raw
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    );
+  }
+
+  async findOrCreateByEmail(rawEmail: string, fullName?: string): Promise<StoredUser> {
+    const email = rawEmail.trim().toLowerCase();
+    const isConfiguredAdmin = this.getConfiguredAdminEmails().has(email);
+    const defaultName = fullName?.trim() || email.split('@')[0]?.slice(0, 40) || 'RoomLelo User';
+
+    if (this.mode === 'postgres' && this.pool) {
+      const existing = await this.pool.query<{
+        id: string;
+        phone_e164: string | null;
+        full_name: string;
+        email: string | null;
+        trust_score: string;
+        preferred_lang: string;
+        created_at: Date;
+      }>(
+        `SELECT id, phone_e164, full_name, email, trust_score, preferred_lang, created_at
+         FROM users WHERE email = $1`,
+        [email],
+      );
+
+      let userRow = existing.rows[0];
+      if (!userRow) {
+        const inserted = await this.pool.query<{
+          id: string;
+          phone_e164: string | null;
+          full_name: string;
+          email: string | null;
+          trust_score: string;
+          preferred_lang: string;
+          created_at: Date;
+        }>(
+          `INSERT INTO users (phone_e164, email, full_name) VALUES (NULL, $1, $2)
+           RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
+          [email, defaultName.length >= 2 ? defaultName : 'RoomLelo User'],
+        );
+        userRow = inserted.rows[0];
+        if (!userRow) throw new Error('Failed to create email user row');
+        await this.pool.query(
+          `INSERT INTO user_roles (user_id, role) VALUES ($1, 'seeker') ON CONFLICT DO NOTHING`,
+          [userRow.id],
+        );
+      }
+
+      if (isConfiguredAdmin) {
+        await this.pool.query(
+          `INSERT INTO user_roles (user_id, role)
+           VALUES ($1, 'admin'), ($1, 'trust_safety'), ($1, 'landlord'), ($1, 'seeker')
+           ON CONFLICT DO NOTHING`,
+          [userRow.id],
+        );
+      }
+
+      const rolesRes = await this.pool.query<{ role: UserRole }>(
+        `SELECT role FROM user_roles WHERE user_id = $1 ORDER BY granted_at ASC`,
+        [userRow.id],
+      );
+      const roles: UserRole[] = rolesRes.rows.map((r) => r.role);
+      await this.pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userRow.id]);
+
+      const activeRole: UserRole =
+        isConfiguredAdmin && roles.includes('admin') ? 'admin' : (roles[0] ?? 'seeker');
+
+      return {
+        id: userRow.id,
+        phoneE164: userRow.phone_e164,
+        fullName: userRow.full_name,
+        email: userRow.email,
+        roles: roles.length ? roles : ['seeker'],
+        activeRole,
+        trustScore: Number(userRow.trust_score),
+        preferredLang: userRow.preferred_lang,
+        createdAt: userRow.created_at.toISOString(),
+      };
+    }
+
+    const existingId = this.memUsersByEmail.get(email);
+    if (existingId) {
+      const found = this.memUsers.get(existingId);
+      if (found) {
+        if (isConfiguredAdmin && !found.roles.includes('admin')) {
+          found.roles.push('admin', 'trust_safety');
+        }
+        return found;
+      }
+    }
+    const id = randomUUID();
+    const initialRoles: UserRole[] = isConfiguredAdmin
+      ? ['admin', 'trust_safety', 'landlord', 'seeker']
+      : ['seeker'];
+    const user: StoredUser = {
+      id,
+      phoneE164: null,
+      fullName: defaultName.length >= 2 ? defaultName : 'RoomLelo User',
+      email,
+      roles: initialRoles,
+      activeRole: initialRoles[0] ?? 'seeker',
+      trustScore: 3.5,
+      preferredLang: 'en',
+      createdAt: new Date().toISOString(),
+    };
+    this.memUsers.set(id, user);
+    this.memUsersByEmail.set(email, id);
+    return user;
   }
 
   async findOrCreateByPhone(phoneE164: string, fullName?: string): Promise<StoredUser> {
@@ -187,7 +303,7 @@ export class AuthStore implements OnModuleInit {
     if (this.mode === 'postgres' && this.pool) {
       const res = await this.pool.query<{
         id: string;
-        phone_e164: string;
+        phone_e164: string | null;
         full_name: string;
         email: string | null;
         trust_score: string;

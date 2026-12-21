@@ -16,7 +16,7 @@
     "clean": "turbo run clean",
     "test": "node --test tests/core.test.mjs",
     "db:migrate": "node infra/scripts/migrate.mjs",
-    "db:migrate:all": "node infra/scripts/migrate.mjs && node infra/scripts/migrate_v2_fields.mjs && node infra/scripts/migrate_v3_auth_and_media.mjs && node infra/scripts/migrate_v4_analytics.mjs",
+    "db:migrate:all": "node infra/scripts/migrate.mjs && node infra/scripts/migrate_v2_fields.mjs && node infra/scripts/migrate_v3_auth_and_media.mjs && node infra/scripts/migrate_v4_analytics.mjs && node infra/scripts/migrate_v5_email_otp.mjs",
     "db:seed": "node infra/scripts/seed.mjs",
     "deploy:check": "node infra/scripts/deploy_check.mjs",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",

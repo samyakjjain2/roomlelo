@@ -3,7 +3,8 @@ import type { UserRole } from '@roomrenter/contracts';
 
 export interface AccessTokenPayload {
   sub: string;
-  phone: string;
+  phone: string | null;
+  email?: string | null;
   roles: UserRole[];
   activeRole: UserRole;
   iat: number;

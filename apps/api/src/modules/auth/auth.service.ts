@@ -14,11 +14,14 @@ import type {
   AuthUser,
   ConsentPurpose,
   ConsentRecord,
+  SendEmailOtpResponse,
   SendOtpResponse,
   UserRole,
+  VerifyEmailOtpRequest,
   VerifyOtpRequest,
 } from '@roomrenter/contracts';
 import { AuthStore } from './auth.store';
+import { dispatchEmailOtp, getConfiguredEmailProvider } from './email-otp.util';
 import {
   generateOpaqueToken,
   resolveJwtAccessSecret,
@@ -197,6 +200,124 @@ export class AuthService {
     return this.issueSession(user, user.activeRole, randomUUID());
   }
 
+  async sendEmailOtp(rawEmail: string): Promise<SendEmailOtpResponse> {
+    const email = rawEmail.trim().toLowerCase();
+    const challengeKey = `email:${email}`;
+    const emailProvider = getConfiguredEmailProvider();
+    const useDevOtp = !emailProvider && this.allowDevOtp;
+
+    if (this.isProd && !emailProvider && !this.allowDevOtp) {
+      throw new HttpException(
+        {
+          code: 'EMAIL_PROVIDER_UNCONFIGURED',
+          message: 'Email OTP provider (Resend/Brevo) is not configured yet.',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    const otp = useDevOtp ? '123456' : String(randomInt(100000, 1000000));
+
+    const { allowed } = await this.store.checkAndSaveOtpChallenge({
+      phoneE164: challengeKey,
+      otpHash: sha256Hex(`${challengeKey}:${otp}`),
+      ttlSec: OTP_TTL_SEC,
+      maxPerWindow: 3,
+      windowMs: 10 * 60 * 1000,
+    });
+
+    if (!allowed) {
+      throw new HttpException(
+        {
+          code: 'OTP_RATE_LIMITED',
+          message: 'Too many OTP requests. Please wait a few minutes.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    let usedProvider: 'resend' | 'brevo' | 'dev' = 'dev';
+    if (emailProvider) {
+      try {
+        const sent = await dispatchEmailOtp({ toEmail: email, otp, expiresInMin: OTP_TTL_SEC / 60 });
+        usedProvider = sent.provider;
+        this.logger.log(`Email OTP dispatched via ${sent.provider} to ${email.replace(/(.).+(@.+)/, '$1***$2')}`);
+      } catch (err) {
+        await this.store.deleteOtpChallenge(challengeKey).catch(() => undefined);
+        this.logger.error(`Email OTP delivery failed: ${err instanceof Error ? err.message : String(err)}`);
+        throw new HttpException(
+          {
+            code: 'OTP_DELIVERY_FAILED',
+            message: 'Could not send email OTP right now. Please try again shortly.',
+          },
+          HttpStatus.BAD_GATEWAY,
+        );
+      }
+    } else {
+      this.logger.log(`[DEV/BETA EMAIL OTP] ${email} -> ${otp}`);
+    }
+
+    return {
+      sent: true,
+      email,
+      provider: usedProvider,
+      expiresInSec: OTP_TTL_SEC,
+      resendAfterSec: 30,
+      ...(useDevOtp && !this.isProd ? { devHint: 'Use dev OTP 123456' } : {}),
+    };
+  }
+
+  async verifyEmailOtp(
+    input: VerifyEmailOtpRequest,
+    meta: { ipAddress?: string; userAgent?: string },
+  ): Promise<AuthSessionResponse> {
+    const email = input.email.trim().toLowerCase();
+    const challengeKey = `email:${email}`;
+    const challenge = await this.store.getAndIncrementOtpChallenge(challengeKey);
+    if (!challenge || challenge.expiresAt < Date.now()) {
+      await this.store.deleteOtpChallenge(challengeKey);
+      throw new BadRequestException({
+        code: 'OTP_EXPIRED',
+        message: 'OTP expired or not requested. Please resend OTP.',
+      });
+    }
+
+    if (challenge.attempts > OTP_MAX_ATTEMPTS) {
+      await this.store.deleteOtpChallenge(challengeKey);
+      throw new BadRequestException({
+        code: 'OTP_MAX_ATTEMPTS',
+        message: 'Too many invalid attempts. Please request a new OTP.',
+      });
+    }
+
+    const candidateHash = sha256Hex(`${challengeKey}:${input.otp}`);
+    if (!safeCompareHex(candidateHash, challenge.otpHash)) {
+      throw new BadRequestException({
+        code: 'OTP_INVALID',
+        message: `Invalid OTP. ${Math.max(0, OTP_MAX_ATTEMPTS - challenge.attempts)} attempts remaining.`,
+      });
+    }
+
+    await this.store.deleteOtpChallenge(challengeKey);
+
+    const user = await this.store.findOrCreateByEmail(email, input.fullName);
+
+    if (input.consents?.length) {
+      for (const c of input.consents) {
+        await this.store.recordConsent({
+          userId: user.id,
+          purpose: c.purpose,
+          policyVersion: c.policyVersion,
+          granted: c.granted,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        });
+      }
+    }
+
+    return this.issueSession(user, user.activeRole, randomUUID());
+  }
+
   async refreshSession(rawRefreshToken: string): Promise<AuthSessionResponse> {
     const tokenHash = sha256Hex(rawRefreshToken);
     const existing = await this.store.getRefreshToken(tokenHash);
@@ -315,7 +436,7 @@ export class AuthService {
   private async issueSession(
     user: {
       id: string;
-      phoneE164: string;
+      phoneE164: string | null;
       fullName: string;
       email: string | null;
       roles: UserRole[];
@@ -329,6 +450,7 @@ export class AuthService {
       {
         sub: user.id,
         phone: user.phoneE164,
+        email: user.email,
         roles: user.roles,
         activeRole,
       },

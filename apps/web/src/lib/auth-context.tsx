@@ -5,6 +5,7 @@ import type {
   AuthSessionResponse,
   AuthUser,
   ConsentPurpose,
+  SendEmailOtpResponse,
   SendOtpResponse,
   UserRole,
 } from '@roomrenter/contracts';
@@ -22,6 +23,13 @@ interface AuthContextValue {
   sendOtp: (phoneE164: string) => Promise<SendOtpResponse>;
   verifyOtp: (input: {
     phoneE164: string;
+    otp: string;
+    fullName?: string;
+    consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
+  }) => Promise<AuthSessionResponse>;
+  sendEmailOtp: (email: string) => Promise<SendEmailOtpResponse>;
+  verifyEmailOtp: (input: {
+    email: string;
     otp: string;
     fullName?: string;
     consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
@@ -89,6 +97,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok) throw new Error(await parseError(res));
     return (await res.json()) as SendOtpResponse;
   }, []);
+
+  const sendEmailOtp = useCallback(async (email: string): Promise<SendEmailOtpResponse> => {
+    const res = await fetch(`${API_BASE}/api/v1/auth/email-otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) throw new Error(await parseError(res));
+    return (await res.json()) as SendEmailOtpResponse;
+  }, []);
+
+  const verifyEmailOtp = useCallback(
+    async (input: {
+      email: string;
+      otp: string;
+      fullName?: string;
+      consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
+    }): Promise<AuthSessionResponse> => {
+      const res = await fetch(`${API_BASE}/api/v1/auth/email-otp/verify`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      if (!res.ok) throw new Error(await parseError(res));
+      const data = (await res.json()) as AuthSessionResponse;
+      persist({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        storageMode: data.storageMode,
+        user: data.user,
+      });
+      return data;
+    },
+    [persist],
+  );
 
   const verifyOtp = useCallback(
     async (input: {
@@ -219,6 +263,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ready,
         sendOtp,
         verifyOtp,
+        sendEmailOtp,
+        verifyEmailOtp,
         switchRole,
         rotateRefreshToken,
         logout,

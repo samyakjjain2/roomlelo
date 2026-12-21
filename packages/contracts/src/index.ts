@@ -807,6 +807,13 @@ export const PhoneE164Schema = z
   .trim()
   .regex(/^\+[1-9][0-9]{7,14}$/, 'Use E.164 format, e.g. +919876543211');
 
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address')
+  .max(160);
+
 export const SendOtpRequestSchema = z.object({
   phoneE164: PhoneE164Schema,
 });
@@ -820,6 +827,37 @@ export const SendOtpResponseSchema = z.object({
   devHint: z.string().optional(),
 });
 export type SendOtpResponse = z.infer<typeof SendOtpResponseSchema>;
+
+export const SendEmailOtpRequestSchema = z.object({
+  email: EmailSchema,
+});
+export type SendEmailOtpRequest = z.infer<typeof SendEmailOtpRequestSchema>;
+
+export const SendEmailOtpResponseSchema = z.object({
+  sent: z.boolean(),
+  email: z.string(),
+  provider: z.enum(['resend', 'brevo', 'dev']),
+  expiresInSec: z.number().int().positive(),
+  resendAfterSec: z.number().int().positive(),
+  devHint: z.string().optional(),
+});
+export type SendEmailOtpResponse = z.infer<typeof SendEmailOtpResponseSchema>;
+
+export const VerifyEmailOtpRequestSchema = z.object({
+  email: EmailSchema,
+  otp: z.string().trim().regex(/^[0-9]{6}$/, 'Enter 6-digit OTP'),
+  fullName: z.string().trim().min(2).max(120).optional(),
+  consents: z
+    .array(
+      z.object({
+        purpose: ConsentPurposeSchema,
+        policyVersion: z.string().default('v1.0'),
+        granted: z.boolean(),
+      }),
+    )
+    .optional(),
+});
+export type VerifyEmailOtpRequest = z.infer<typeof VerifyEmailOtpRequestSchema>;
 
 export const VerifyOtpRequestSchema = z.object({
   phoneE164: PhoneE164Schema,
@@ -850,7 +888,7 @@ export type SwitchRoleRequest = z.infer<typeof SwitchRoleRequestSchema>;
 
 export const AuthUserSchema = z.object({
   id: z.string(),
-  phoneE164: z.string(),
+  phoneE164: z.string().nullable(),
   fullName: z.string(),
   email: z.string().nullable(),
   roles: z.array(UserRoleSchema),

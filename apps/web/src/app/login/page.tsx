@@ -3,15 +3,17 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Home, Lock, Phone, ShieldCheck } from 'lucide-react';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { ArrowLeft, Home, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, sendOtp, verifyOtp } = useAuth();
+  const { user, sendOtp, verifyOtp, sendEmailOtp, verifyEmailOtp } = useAuth();
 
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [method, setMethod] = useState<'email' | 'phone'>('email');
+  const [step, setStep] = useState<'input' | 'otp'>('input');
+  const [email, setEmail] = useState('');
   const [phoneDigits, setPhoneDigits] = useState('');
   const [fullName, setFullName] = useState('');
   const [otp, setOtp] = useState('');
@@ -39,16 +41,36 @@ export default function LoginPage() {
   }, [countdown]);
 
   const phoneE164 = `+91${phoneDigits.replace(/\D/g, '').slice(-10)}`;
+  const normalizedEmail = email.trim().toLowerCase();
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (phoneDigits.replace(/\D/g, '').length !== 10) {
-      setError('Enter a valid 10-digit Indian mobile number.');
-      return;
-    }
     if (!coreConsent) {
       setError('Please accept the core service & privacy notice to continue.');
+      return;
+    }
+    if (method === 'email') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        setError('Enter a valid email address.');
+        return;
+      }
+      setBusy(true);
+      try {
+        const res = await sendEmailOtp(normalizedEmail);
+        setDevHint(res.devHint ?? null);
+        setCountdown(res.resendAfterSec);
+        setStep('otp');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to send email OTP');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (phoneDigits.replace(/\D/g, '').length !== 10) {
+      setError('Enter a valid 10-digit Indian mobile number.');
       return;
     }
     setBusy(true);
@@ -71,19 +93,46 @@ export default function LoginPage() {
       setError('Enter the 6-digit OTP.');
       return;
     }
+    const consents = [
+      { purpose: 'core_service' as const, policyVersion: 'v1.0', granted: coreConsent },
+      { purpose: 'marketing_comms' as const, policyVersion: 'v1.0', granted: marketingConsent },
+    ];
     setBusy(true);
     try {
-      await verifyOtp({
-        phoneE164,
-        otp: otp.trim(),
-        ...(fullName.trim().length >= 2 ? { fullName: fullName.trim() } : {}),
-        consents: [
-          { purpose: 'core_service', policyVersion: 'v1.0', granted: coreConsent },
-          { purpose: 'marketing_comms', policyVersion: 'v1.0', granted: marketingConsent },
-        ],
-      });
+      if (method === 'email') {
+        await verifyEmailOtp({
+          email: normalizedEmail,
+          otp: otp.trim(),
+          ...(fullName.trim().length >= 2 ? { fullName: fullName.trim() } : {}),
+          consents,
+        });
+      } else {
+        await verifyOtp({
+          phoneE164,
+          otp: otp.trim(),
+          ...(fullName.trim().length >= 2 ? { fullName: fullName.trim() } : {}),
+          consents,
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResend() {
+    setError(null);
+    setBusy(true);
+    try {
+      const res =
+        method === 'email'
+          ? await sendEmailOtp(normalizedEmail)
+          : await sendOtp(phoneE164);
+      setDevHint(res.devHint ?? null);
+      setCountdown(res.resendAfterSec);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend OTP');
     } finally {
       setBusy(false);
     }
@@ -114,17 +163,52 @@ export default function LoginPage() {
           <div className="mb-5 space-y-1.5">
             <Badge tone="verified">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Phone OTP · DPDP Compliant
+              {method === 'email' ? 'Email OTP' : 'Phone OTP'} · DPDP Compliant
             </Badge>
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-              {step === 'phone' ? 'Sign in or create account' : 'Verify 6-digit OTP'}
+              {step === 'input' ? 'Sign in or create account' : 'Verify 6-digit OTP'}
             </h1>
             <p className="text-sm text-slate-500">
-              {step === 'phone'
-                ? 'One phone number works as both Seeker and Landlord.'
-                : `Code sent to ${phoneE164}`}
+              {step === 'input'
+                ? 'One account works as both Seeker and Landlord.'
+                : `Code sent to ${method === 'email' ? normalizedEmail : phoneE164}`}
             </p>
           </div>
+
+          {step === 'input' && (
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMethod('email');
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                  method === 'email'
+                    ? 'bg-white text-[#0b6e63] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Email OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMethod('phone');
+                  setError(null);
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                  method === 'phone'
+                    ? 'bg-white text-[#0b6e63] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Phone OTP
+              </button>
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
@@ -132,28 +216,49 @@ export default function LoginPage() {
             </div>
           )}
 
-          {step === 'phone' ? (
+          {step === 'input' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Mobile Number
-                </label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
-                  <span className="flex items-center gap-1 border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phoneDigits}
-                    onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder="Enter 10-digit mobile"
-                    className="w-full px-3 py-2.5 text-sm font-medium tracking-wide text-slate-900 outline-none tabular-nums"
-                  />
+              {method === 'email' ? (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Email Address
+                  </label>
+                  <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
+                    <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 py-2.5">
+                      <Mail className="h-4 w-4 text-slate-400" />
+                    </span>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      className="w-full px-3 py-2.5 text-sm font-medium text-slate-900 outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Mobile Number
+                  </label>
+                  <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
+                    <span className="flex items-center gap-1 border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={phoneDigits}
+                      onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="Enter 10-digit mobile"
+                      className="w-full px-3 py-2.5 text-sm font-medium tracking-wide text-slate-900 outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -179,8 +284,8 @@ export default function LoginPage() {
                   />
                   <span>
                     <strong className="text-slate-900">Required:</strong> I consent to RoomLelo
-                    processing my phone number to verify my account, manage visits, and send
-                    essential transactional alerts (DPDP Policy v1.0).
+                    processing my {method === 'email' ? 'email address' : 'phone number'} to verify
+                    my account, manage visits, and send essential transactional alerts (DPDP Policy v1.0).
                   </span>
                 </label>
                 <label className="flex cursor-pointer items-start gap-2.5">
@@ -238,18 +343,18 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setStep('phone');
+                    setStep('input');
                     setOtp('');
                     setError(null);
                   }}
                   className="font-medium text-slate-700 hover:underline"
                 >
-                  Change number
+                  Change {method === 'email' ? 'email' : 'number'}
                 </button>
                 <button
                   type="button"
                   disabled={countdown > 0 || busy}
-                  onClick={() => void sendOtp(phoneE164).then((r) => setCountdown(r.resendAfterSec))}
+                  onClick={() => void handleResend()}
                   className="font-medium text-teal-700 disabled:text-slate-400"
                 >
                   {countdown > 0 ? `Resend in ${countdown}s` : 'Resend OTP'}

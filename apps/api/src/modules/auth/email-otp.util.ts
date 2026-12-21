@@ -1,0 +1,118 @@
+export interface SendEmailOtpInput {
+  toEmail: string;
+  otp: string;
+  expiresInMin?: number;
+}
+
+export interface SendEmailOtpResult {
+  provider: 'resend' | 'brevo';
+  messageId: string | null;
+}
+
+export function getConfiguredEmailProvider(): 'resend' | 'brevo' | null {
+  if (process.env.RESEND_API_KEY?.trim()) return 'resend';
+  if (process.env.BREVO_API_KEY?.trim()) return 'brevo';
+  return null;
+}
+
+export function isEmailOtpConfigured(): boolean {
+  return getConfiguredEmailProvider() !== null;
+}
+
+function buildEmailHtml(otp: string, expiresInMin: number): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#f6f8f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e1726;">
+    <div style="max-width:480px;margin:32px auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px;">
+      <div style="display:inline-block;background:#0b6e63;color:#ffffff;font-weight:800;font-size:14px;padding:6px 12px;border-radius:10px;letter-spacing:-0.02em;">
+        RoomLelo · Indore
+      </div>
+      <h1 style="font-size:20px;margin:20px 0 8px;color:#0f172a;">Your login verification code</h1>
+      <p style="font-size:14px;line-height:1.5;color:#475569;margin:0 0 24px;">
+        Enter this 6-digit code to sign in to RoomLelo. It expires in <strong>${expiresInMin} minutes</strong>.
+      </p>
+      <div style="background:#0f172a;color:#fcd34d;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:0.35em;text-align:center;padding:18px 16px;border-radius:12px;">
+        ${otp}
+      </div>
+      <p style="font-size:12px;line-height:1.5;color:#64748b;margin:24px 0 0;">
+        Never share this code with anyone. If you did not request it, you can safely ignore this email.
+      </p>
+    </div>
+  </body>
+</html>`;
+}
+
+function parseFromHeader(raw?: string): { name: string; email: string } {
+  const value = raw?.trim() || 'RoomLelo <onboarding@resend.dev>';
+  const match = /^([^<]+)<([^>]+)>$/.exec(value);
+  if (match) {
+    return { name: match[1]!.trim(), email: match[2]!.trim() };
+  }
+  return { name: 'RoomLelo', email: value };
+}
+
+/**
+ * Zero-dependency transactional email OTP dispatcher.
+ * Supports Resend (3,000 free/mo) and Brevo (300 free/day) REST APIs over HTTPS
+ * (works on Render free tier where outbound SMTP ports may be blocked).
+ */
+export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEmailOtpResult> {
+  const expiresInMin = input.expiresInMin ?? 5;
+  const subject = `${input.otp} is your RoomLelo verification code`;
+  const html = buildEmailHtml(input.otp, expiresInMin);
+  const text = `Your RoomLelo verification code is ${input.otp}. It expires in ${expiresInMin} minutes. Never share this code with anyone.`;
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const from = process.env.EMAIL_FROM?.trim() || 'RoomLelo <onboarding@resend.dev>';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        text,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Resend API failed (${res.status}): ${body.slice(0, 200)}`);
+    }
+    const data = (await res.json()) as { id?: string };
+    return { provider: 'resend', messageId: data.id ?? null };
+  }
+
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoKey) {
+    const sender = parseFromHeader(process.env.EMAIL_FROM);
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': brevoKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: input.toEmail }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Brevo API failed (${res.status}): ${body.slice(0, 200)}`);
+    }
+    const data = (await res.json()) as { messageId?: string };
+    return { provider: 'brevo', messageId: data.messageId ?? null };
+  }
+
+  throw new Error('No email OTP provider configured (set RESEND_API_KEY or BREVO_API_KEY).');
+}

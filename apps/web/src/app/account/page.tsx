@@ -187,7 +187,7 @@ export default function AccountPage() {
                 <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950">
                   {user.fullName}
                 </h1>
-                <p className="mt-0.5 text-sm text-slate-500 tabular-nums">{user.phoneE164}</p>
+                <p className="mt-0.5 text-sm text-slate-500 tabular-nums">{user.email ?? user.phoneE164 ?? 'Verified User'}</p>
               </div>
               <Badge tone="verified">
                 <ShieldCheck className="h-3 w-3" />

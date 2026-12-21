@@ -15,8 +15,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateConsentRequestSchema,
   RefreshTokenRequestSchema,
+  SendEmailOtpRequestSchema,
   SendOtpRequestSchema,
   SwitchRoleRequestSchema,
+  VerifyEmailOtpRequestSchema,
   VerifyOtpRequestSchema,
 } from '@roomrenter/contracts';
 import { CurrentUser, Roles } from './auth.decorators';
@@ -114,6 +116,31 @@ export class AuthController {
   ) {
     const dto = parseOrThrow(VerifyOtpRequestSchema, body);
     const session = await this.authService.verifyOtp(dto, {
+      ipAddress: req.ip,
+      userAgent: getHeader(req, 'user-agent'),
+    });
+    setRefreshCookie(res, session.refreshToken);
+    return session;
+  }
+
+  @Post('email-otp/send')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send 6-digit login OTP via Email (Resend/Brevo; dev uses 123456)' })
+  sendEmailOtp(@Body() body: unknown) {
+    const dto = parseOrThrow(SendEmailOtpRequestSchema, body);
+    return this.authService.sendEmailOtp(dto.email);
+  }
+
+  @Post('email-otp/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Email OTP, record DPDP consents, and issue JWT + rotating refresh token cookie' })
+  async verifyEmailOtp(
+    @Body() body: unknown,
+    @Req() req: RequestMeta,
+    @Res({ passthrough: true }) res: ResponseMeta,
+  ) {
+    const dto = parseOrThrow(VerifyEmailOtpRequestSchema, body);
+    const session = await this.authService.verifyEmailOtp(dto, {
       ipAddress: req.ip,
       userAgent: getHeader(req, 'user-agent'),
     });
