@@ -88,25 +88,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const sendOtp = useCallback(async (phoneE164: string): Promise<SendOtpResponse> => {
-    const res = await fetch(`${API_BASE}/api/v1/auth/otp/send`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phoneE164 }),
-    });
-    if (!res.ok) throw new Error(await parseError(res));
-    return (await res.json()) as SendOtpResponse;
-  }, []);
+  const authPost = useCallback(
+    async (path: string, body: unknown, withCredentials = false): Promise<Response> => {
+      try {
+        return await fetch(`${API_BASE}${path}`, {
+          method: 'POST',
+          ...(withCredentials ? { credentials: 'include' as const } : {}),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(45000),
+        });
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'TimeoutError') {
+          throw new Error('Server is waking up — please wait 15 seconds and tap again.');
+        }
+        throw new Error(
+          'Could not reach the RoomLelo API. Please check your connection or try again in a moment.',
+        );
+      }
+    },
+    [],
+  );
 
-  const sendEmailOtp = useCallback(async (email: string): Promise<SendEmailOtpResponse> => {
-    const res = await fetch(`${API_BASE}/api/v1/auth/email-otp/send`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    if (!res.ok) throw new Error(await parseError(res));
-    return (await res.json()) as SendEmailOtpResponse;
-  }, []);
+  const sendOtp = useCallback(
+    async (phoneE164: string): Promise<SendOtpResponse> => {
+      const res = await authPost('/api/v1/auth/otp/send', { phoneE164 });
+      if (!res.ok) throw new Error(await parseError(res));
+      return (await res.json()) as SendOtpResponse;
+    },
+    [authPost],
+  );
+
+  const sendEmailOtp = useCallback(
+    async (email: string): Promise<SendEmailOtpResponse> => {
+      const res = await authPost('/api/v1/auth/email-otp/send', { email });
+      if (!res.ok) throw new Error(await parseError(res));
+      return (await res.json()) as SendEmailOtpResponse;
+    },
+    [authPost],
+  );
 
   const verifyEmailOtp = useCallback(
     async (input: {
@@ -115,12 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fullName?: string;
       consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
     }): Promise<AuthSessionResponse> => {
-      const res = await fetch(`${API_BASE}/api/v1/auth/email-otp/verify`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      });
+      const res = await authPost('/api/v1/auth/email-otp/verify', input, true);
       if (!res.ok) throw new Error(await parseError(res));
       const data = (await res.json()) as AuthSessionResponse;
       persist({
@@ -131,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return data;
     },
-    [persist],
+    [authPost, persist],
   );
 
   const verifyOtp = useCallback(

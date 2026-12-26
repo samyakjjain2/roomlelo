@@ -43,13 +43,32 @@ async function bootstrap() {
     });
   });
 
-  const allowedOrigins = (process.env.APP_BASE_URL ?? 'http://localhost:3000')
+  const envOrigins = (process.env.APP_BASE_URL ?? 'http://localhost:3000')
     .split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+  // Explicit production frontend origins so trailing slashes or stale APP_BASE_URL
+  // never block login/API calls from the live RoomLelo Vercel deployment.
+  const knownProdOrigins =
+    process.env.NODE_ENV === 'production'
+      ? ['https://roomlelo-pearl.vercel.app']
+      : ['http://localhost:3000'];
+  const allowedOrigins = Array.from(new Set([...envOrigins, ...knownProdOrigins]));
+
   app.enableCors({
-    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      // Allow server-to-server / curl requests with no Origin header
+      if (!origin) return callback(null, true);
+      const clean = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(clean)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   });
 
