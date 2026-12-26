@@ -10,8 +10,10 @@ export interface SendEmailOtpResult {
 }
 
 export function getConfiguredEmailProvider(): 'resend' | 'brevo' | null {
-  if (process.env.RESEND_API_KEY?.trim()) return 'resend';
+  // Prefer Brevo when both keys exist so unverified Resend sandbox mode
+  // never blocks real client email addresses (Brevo sends to anyone on free tier).
   if (process.env.BREVO_API_KEY?.trim()) return 'brevo';
+  if (process.env.RESEND_API_KEY?.trim()) return 'resend';
   return null;
 }
 
@@ -62,32 +64,6 @@ export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEm
   const html = buildEmailHtml(input.otp, expiresInMin);
   const text = `Your RoomLelo verification code is ${input.otp}. It expires in ${expiresInMin} minutes. Never share this code with anyone.`;
 
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-  if (resendKey) {
-    const from = process.env.EMAIL_FROM?.trim() || 'RoomLelo <onboarding@resend.dev>';
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: [input.toEmail],
-        subject,
-        html,
-        text,
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Resend API failed (${res.status}): ${body.slice(0, 200)}`);
-    }
-    const data = (await res.json()) as { id?: string };
-    return { provider: 'resend', messageId: data.id ?? null };
-  }
-
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {
     const sender = parseFromHeader(process.env.EMAIL_FROM);
@@ -112,6 +88,32 @@ export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEm
     }
     const data = (await res.json()) as { messageId?: string };
     return { provider: 'brevo', messageId: data.messageId ?? null };
+  }
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const from = process.env.EMAIL_FROM?.trim() || 'RoomLelo <onboarding@resend.dev>';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.toEmail],
+        subject,
+        html,
+        text,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Resend API failed (${res.status}): ${body.slice(0, 200)}`);
+    }
+    const data = (await res.json()) as { id?: string };
+    return { provider: 'resend', messageId: data.id ?? null };
   }
 
   throw new Error('No email OTP provider configured (set RESEND_API_KEY or BREVO_API_KEY).');
