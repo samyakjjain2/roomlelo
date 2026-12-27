@@ -25,11 +25,39 @@ import type { ConsentPurpose, ConsentRecord, UserRole } from '@roomrenter/contra
 import { Badge, Button, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
-const CONSENT_PURPOSES: Array<{ key: ConsentPurpose; label: string; desc: string }> = [
-  { key: 'core_service', label: 'Core Account & Visits', desc: 'Essential sign-in, scheduled visits, and booking updates' },
-  { key: 'kyc_verification', label: 'Identity Verification (KYC)', desc: 'DigiLocker / PAN checks required when finalizing a booking' },
-  { key: 'police_verification', label: 'Tenant Police Verification', desc: 'State-mandated verification packet after move-in' },
-  { key: 'marketing_comms', label: 'WhatsApp & Price-Drop Alerts', desc: 'New rooms and rent drops matching your Indore shortlist' },
+const CONSENT_PURPOSES: Array<{
+  key: ConsentPurpose;
+  label: string;
+  desc: string;
+  mode: 'required' | 'optional' | 'on_demand';
+  whenNeeded?: string;
+}> = [
+  {
+    key: 'core_service',
+    label: 'Core Account & Visits',
+    desc: 'Essential sign-in, scheduled visits, and booking updates. Cannot be turned off while your account is active.',
+    mode: 'required',
+  },
+  {
+    key: 'marketing_comms',
+    label: 'WhatsApp & Price-Drop Alerts',
+    desc: 'Optional updates on new rooms and rent drops matching your Indore shortlist. Off by default.',
+    mode: 'optional',
+  },
+  {
+    key: 'kyc_verification',
+    label: 'Identity Verification (KYC)',
+    desc: 'DigiLocker / PAN checks — never enabled by default.',
+    mode: 'on_demand',
+    whenNeeded: 'Requested only when you finalize a booking',
+  },
+  {
+    key: 'police_verification',
+    label: 'Tenant Police Verification',
+    desc: 'State-mandated verification packet — never enabled by default.',
+    mode: 'on_demand',
+    whenNeeded: 'Requested only after move-in',
+  },
 ];
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -88,6 +116,7 @@ export default function AccountPage() {
   }
 
   async function handleToggleConsent(purpose: ConsentPurpose, granted: boolean) {
+    if (purpose === 'core_service') return;
     setBusy(true);
     try {
       const res = await apiFetch('/api/v1/consents', {
@@ -97,7 +126,7 @@ export default function AccountPage() {
       if (res.ok) {
         await loadConsents();
         const label = CONSENT_LABELS[purpose] ?? purpose;
-        setStatusMsg(`${label} updated to ${granted ? 'Active' : 'Revoked'}.`);
+        setStatusMsg(`${label} updated to ${granted ? 'Allowed' : 'Turned Off'}.`);
       } else {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setStatusMsg(b.message ?? 'Could not update privacy preference right now.');
@@ -111,7 +140,7 @@ export default function AccountPage() {
 
   if (!ready || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f8f7] text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-[#f6f8f7] text-sm text-slate-600">
         Loading your account...
       </div>
     );
@@ -124,20 +153,29 @@ export default function AccountPage() {
     }
   }
 
-  const isLandlord = user.roles.includes('landlord') || user.roles.includes('partner_broker');
-  const isCaptain = user.roles.includes('captain');
-  const isAdmin = user.roles.includes('admin') || user.roles.includes('trust_safety');
+  const activeIsLandlord = user.activeRole === 'landlord' || user.activeRole === 'partner_broker';
+  const activeIsCaptain = user.activeRole === 'captain';
+  const activeIsAdmin = user.activeRole === 'admin' || user.activeRole === 'trust_safety';
 
   const quickLinks = [
-    { href: '/explore', label: 'Explore Indore Map', desc: 'Browse verified rooms & flats', icon: Compass },
+    { href: '/explore', label: 'Explore Indore Map', desc: 'Browse rooms & flats', icon: Compass },
     { href: '/saved', label: 'Saved Homes & Alerts', desc: 'Your shortlist & price alerts', icon: Heart },
     { href: '/visits', label: 'Scheduled Visits', desc: 'Track tours & entry OTP', icon: Calendar },
     { href: '/inbox', label: 'Safe Chat Inbox', desc: 'Masked messages & calls', icon: MessageSquare },
     { href: '/vault', label: 'Escrow & Agreements', desc: 'Tokens, e-Sign & invoices', icon: Lock },
-    ...(isLandlord ? [{ href: '/landlord', label: 'Landlord Portal', desc: 'Manage listings & pings', icon: Building2 }] : []),
-    ...(isCaptain ? [{ href: '/captain', label: 'Visit Captain Console', desc: 'Duty toggle & check-ins', icon: UserCheck }] : []),
-    ...(isAdmin ? [{ href: '/admin', label: 'Admin & Trust Console', desc: 'Moderation & live funnel', icon: ShieldCheck }] : []),
+    ...(activeIsLandlord ? [{ href: '/landlord', label: 'Landlord Portal', desc: 'Manage listings & pings', icon: Building2 }] : []),
+    ...(activeIsCaptain ? [{ href: '/captain', label: 'Visit Captain Console', desc: 'Duty toggle & check-ins', icon: UserCheck }] : []),
+    ...(activeIsAdmin ? [{ href: '/admin', label: 'Admin & Trust Console', desc: 'Moderation & live funnel', icon: ShieldCheck }] : []),
   ];
+
+  const signInBadgeLabel =
+    user.email && user.phoneE164
+      ? 'Email & Phone Verified'
+      : user.email
+        ? 'Email Verified'
+        : user.phoneE164
+          ? 'Phone Verified'
+          : 'Signed In';
 
   return (
     <div className="min-h-screen bg-[#f6f8f7]">
@@ -146,14 +184,14 @@ export default function AccountPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-950"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-950"
             >
               <ArrowLeft className="h-4 w-4" />
               Home
             </Link>
-            <span className="text-slate-300">|</span>
+            <span className="text-slate-400">|</span>
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0b6e63] text-white shadow-sm">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white shadow-sm">
                 <Home className="h-4 w-4" />
               </div>
               <span className="font-display text-sm font-extrabold tracking-[-0.02em] text-slate-950">
@@ -174,7 +212,7 @@ export default function AccountPage() {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         {statusMsg && (
-          <div className="rounded-xl border border-[#0b6e63]/20 bg-[#e6f4f1] px-4 py-3 text-xs font-semibold text-[#08564d]">
+          <div className="rounded-xl border border-[#085f55]/25 bg-[#e6f4f1] px-4 py-3 text-xs font-semibold text-[#064c44]">
             {statusMsg}
           </div>
         )}
@@ -183,27 +221,33 @@ export default function AccountPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="space-y-5 p-6">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="space-y-1">
                 <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950">
                   {user.fullName}
                 </h1>
-                <p className="mt-0.5 text-sm text-slate-500 tabular-nums">{user.email ?? user.phoneE164 ?? 'Verified User'}</p>
+                {user.email && (
+                  <p className="text-sm text-slate-700">{user.email}</p>
+                )}
+                <p className="text-xs text-slate-600 tabular-nums">
+                  {user.phoneE164 ? `Phone: ${user.phoneE164}` : 'No phone number added'}
+                </p>
               </div>
               <Badge tone="verified">
                 <ShieldCheck className="h-3 w-3" />
-                Verified
+                {signInBadgeLabel}
               </Badge>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral">
-                <UserCheck className="h-3.5 w-3.5 text-[#0b6e63]" />
-                {ROLE_LABELS[user.activeRole] ?? user.activeRole}
-              </Badge>
-              <Badge tone="neutral">
-                Trust Score {user.trustScore.toFixed(1)} / 5
+                <UserCheck className="h-3.5 w-3.5 text-[#064c44]" />
+                Mode: {ROLE_LABELS[user.activeRole] ?? user.activeRole}
               </Badge>
             </div>
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              {signInBadgeLabel} confirms your login contact only. Full ID / KYC verification and
+              trust ratings appear only after completed checks.
+            </p>
 
             <div className="border-t border-slate-100 pt-4">
               <div className="mb-2.5 text-xs font-bold text-slate-700">
@@ -231,17 +275,22 @@ export default function AccountPage() {
                   </Button>
                 )}
               </div>
-              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
-                Use one phone number to find homes as a Seeker or list your own property as a Landlord.
+              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-600">
+                Use one account to find homes as a Seeker or list your own property as a Landlord.
               </p>
             </div>
           </Card>
 
           {/* Useful Consumer Quick Actions */}
           <Card className="space-y-4 p-6">
-            <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
-              Your RoomLelo Shortcuts
-            </h2>
+            <div>
+              <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
+                Your RoomLelo Shortcuts
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Showing shortcuts for <strong>{ROLE_LABELS[user.activeRole] ?? user.activeRole}</strong> mode.
+              </p>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {quickLinks.map((item) => {
                 const Icon = item.icon;
@@ -249,18 +298,18 @@ export default function AccountPage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group flex items-start justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#f9fbfa] p-3 transition hover:border-[#0b6e63]/35 hover:bg-white"
+                    className="group flex items-start justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#f9fbfa] p-3 transition hover:border-[#085f55]/40 hover:bg-white"
                   >
                     <div className="flex items-start gap-2.5">
-                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0b6e63]" />
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#064c44]" />
                       <div>
-                        <div className="text-xs font-bold text-slate-900 group-hover:text-[#0b6e63]">
+                        <div className="text-xs font-bold text-slate-900 group-hover:text-[#064c44]">
                           {item.label}
                         </div>
-                        <div className="text-[11px] text-slate-500">{item.desc}</div>
+                        <div className="text-[11px] text-slate-600">{item.desc}</div>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-[#0b6e63]" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-[#064c44]" />
                   </Link>
                 );
               })}
@@ -273,16 +322,16 @@ export default function AccountPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#0b6e63]" />
+                <ShieldCheck className="h-4 w-4 text-[#064c44]" />
                 <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
                   Privacy &amp; Data Preferences
                 </h2>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-600">
                 Manage how RoomLelo uses your data under India&apos;s DPDP Act 2023.
               </p>
             </div>
-            <Link href="/privacy" className="text-xs font-semibold text-[#0b6e63] hover:underline">
+            <Link href="/privacy" className="text-xs font-semibold text-[#064c44] hover:underline">
               Read Privacy Notice →
             </Link>
           </div>
@@ -290,6 +339,8 @@ export default function AccountPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {CONSENT_PURPOSES.map((p) => {
               const isGranted = latestConsentState.get(p.key) ?? false;
+              const isRequired = p.mode === 'required';
+              const isOnDemand = p.mode === 'on_demand';
               return (
                 <div
                   key={p.key}
@@ -297,23 +348,39 @@ export default function AccountPage() {
                 >
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                      {isGranted ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0b6e63]" />
+                      {isRequired || isGranted ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#064c44]" />
                       ) : (
-                        <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-slate-600" />
                       )}
                       {p.label}
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{p.desc}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{p.desc}</p>
+                    {isOnDemand && !isGranted && p.whenNeeded && (
+                      <p className="mt-1 text-[11px] font-semibold text-[#064c44]">
+                        {p.whenNeeded}
+                      </p>
+                    )}
                   </div>
-                  <Button
-                    size="sm"
-                    variant={isGranted ? 'secondary' : 'primary'}
-                    disabled={busy}
-                    onClick={() => void handleToggleConsent(p.key, !isGranted)}
-                  >
-                    {isGranted ? 'Turn Off' : 'Allow'}
-                  </Button>
+                  {isRequired ? (
+                    <Badge tone="verified" className="shrink-0">
+                      Required
+                    </Badge>
+                  ) : isOnDemand && !isGranted ? (
+                    <Badge tone="neutral" className="shrink-0">
+                      Off until needed
+                    </Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant={isGranted ? 'secondary' : 'primary'}
+                      disabled={busy}
+                      className="shrink-0"
+                      onClick={() => void handleToggleConsent(p.key, !isGranted)}
+                    >
+                      {isGranted ? 'Turn Off' : 'Allow'}
+                    </Button>
+                  )}
                 </div>
               );
             })}
