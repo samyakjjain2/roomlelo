@@ -27,25 +27,26 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f8f7] text-[#0e1726]">
         <AuthProvider>
           <div className="flex-1">{children}</div>
-          <footer className="border-t border-slate-900/[0.07] bg-white/90 px-4 py-7 text-xs text-slate-500">
+          <footer className="border-t border-slate-900/[0.08] bg-white px-4 py-7 text-xs text-slate-700">
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:px-2">
               <div className="flex flex-col items-center gap-1 sm:items-start">
-                <p className="font-display text-sm font-bold tracking-[-0.02em] text-slate-900">
+                <p className="font-display text-sm font-bold tracking-[-0.02em] text-slate-950">
                   RoomLelo · Indore, MP
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-600">
                   © 2026 RoomLelo · Verified Private Rooms &amp; Whole Flats · Zero Broker Spam
                 </p>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium">
-                <Link href="/explore" className="hover:text-[#0b6e63]">Explore</Link>
-                <Link href="/tools/rent-estimator" className="hover:text-[#0b6e63]">Rent Estimator</Link>
-                <Link href="/tools/hra-receipt" className="hover:text-[#0b6e63]">HRA Receipts</Link>
-                <Link href="/landlord" className="hover:text-[#0b6e63]">Landlords</Link>
-                <Link href="/privacy" className="hover:text-[#0b6e63]">Privacy &amp; DPDP</Link>
-                <Link href="/terms" className="hover:text-[#0b6e63]">Terms</Link>
-                <Link href="/status" className="hover:text-[#0b6e63]">Status</Link>
-              </div>
+              <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium text-slate-700">
+                <Link href="/explore" className="hover:text-[#064c44] hover:underline">Explore</Link>
+                <Link href="/tools/rent-estimator" className="hover:text-[#064c44] hover:underline">Rent Estimator</Link>
+                <Link href="/tools/hra-receipt" className="hover:text-[#064c44] hover:underline">HRA Receipts</Link>
+                <Link href="/landlord" className="hover:text-[#064c44] hover:underline">Landlords</Link>
+                <Link href="/sitemap" className="hover:text-[#064c44] hover:underline">Site Map</Link>
+                <Link href="/privacy" className="hover:text-[#064c44] hover:underline">Privacy &amp; DPDP</Link>
+                <Link href="/terms" className="hover:text-[#064c44] hover:underline">Terms</Link>
+                <Link href="/status" className="hover:text-[#064c44] hover:underline">Status</Link>
+              </nav>
             </div>
           </footer>
         </AuthProvider>

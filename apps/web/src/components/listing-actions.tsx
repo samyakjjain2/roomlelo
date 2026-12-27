@@ -259,7 +259,7 @@ export function ListingActions({
                 <h3 className="font-display text-lg font-bold text-slate-900">Book Property Visit</h3>
                 <p className="text-xs text-slate-500">Pick how you want to tour {title}</p>
               </div>
-              <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+              <button type="button" aria-label="Close modal" onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-slate-600 hover:bg-slate-100">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -310,12 +310,13 @@ export function ListingActions({
 
             {mode !== 'instant_captain' && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Preferred Slot</label>
+                <label htmlFor="visit-preferred-slot" className="mb-1 block text-xs font-semibold text-slate-700">Preferred Slot</label>
                 <input
+                  id="visit-preferred-slot"
                   type="datetime-local"
                   value={scheduledSlot}
                   onChange={(e) => setScheduledSlot(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]"
                 />
               </div>
             )}

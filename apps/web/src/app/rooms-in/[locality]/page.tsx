@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Bell, Home, MapPin, ShieldCheck, Zap } from 'lucide-react';
 import type { LocalityPageResponse } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card } from '@roomrenter/ui';
+import { Badge, buttonClasses, Card } from '@roomrenter/ui';
 
 const API_BASE =
   process.env.API_INTERNAL_URL ??
@@ -113,11 +113,12 @@ export default async function LocalitySeoPage({
               Live freshness-checked homes with true monthly cost breakdowns and instant visits.
             </p>
           </div>
-          <Link href={`/saved?alertLocality=${encodeURIComponent(data.name)}`}>
-            <Button variant="accent" size="md">
-              <Bell className="h-4 w-4" />
-              WhatsApp Alert for {data.name}
-            </Button>
+          <Link
+            href={`/saved?alertLocality=${encodeURIComponent(data.name)}`}
+            className={buttonClasses({ variant: 'accent', size: 'md' })}
+          >
+            <Bell className="h-4 w-4" />
+            WhatsApp Alert for {data.name}
           </Link>
         </div>
 
@@ -205,8 +206,8 @@ export default async function LocalitySeoPage({
           <Card className="p-8 text-center">
             <p className="text-sm font-semibold text-slate-800">No verified listings in {data.name} yet</p>
             <p className="mt-1 text-xs text-slate-500">Be the first owner to post in {data.name}, Indore.</p>
-            <Link href="/landlord/new" className="mt-4 inline-block">
-              <Button size="sm" variant="primary">List Property →</Button>
+            <Link href="/landlord/new" className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}>
+              List Property →
             </Link>
           </Card>
         ) : (

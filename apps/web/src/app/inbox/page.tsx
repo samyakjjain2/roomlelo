@@ -185,12 +185,16 @@ function InboxContent() {
               Explore
             </Link>
             <span className="text-slate-300">|</span>
-            <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-teal-600" />
+            <h1 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
+              <ShieldCheck className="h-4 w-4 text-teal-700" />
               Safe Inbox &amp; Masked Calls
-            </span>
+            </h1>
           </div>
-          <Link href="/" className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+          <Link
+            href="/"
+            aria-label="RoomLelo Home"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white"
+          >
             <Home className="h-4 w-4" />
           </Link>
         </div>
@@ -400,9 +404,10 @@ function InboxContent() {
               >
                 <input
                   value={draft}
+                  aria-label="Type a message"
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about move-in date, rules, parking..."
-                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm outline-none focus:border-teal-600 focus:bg-white"
+                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus:border-[#085f55] focus:bg-white"
                 />
                 <Button type="submit" variant="primary" size="md" disabled={sending || !draft.trim()}>
                   <Send className="h-4 w-4" />

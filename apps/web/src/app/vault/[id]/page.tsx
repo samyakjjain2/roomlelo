@@ -265,6 +265,7 @@ export default function OfferVaultDetailPage({
                 </div>
                 <div className="flex gap-2">
                   <input
+                    aria-label="4-digit move-in OTP"
                     value={otpInput}
                     onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder={offer.moveInOtp ?? '4-digit OTP'}
@@ -299,6 +300,7 @@ export default function OfferVaultDetailPage({
                 {offer.status !== 'disputed' ? (
                   <div className="flex gap-2">
                     <input
+                      aria-label="Dispute reason"
                       value={disputeReason}
                       onChange={(e) => setDisputeReason(e.target.value)}
                       placeholder="e.g. AC missing vs listing video"

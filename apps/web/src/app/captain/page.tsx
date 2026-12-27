@@ -329,6 +329,7 @@ export default function CaptainAppPage() {
                   )}
                   <div className="flex gap-2">
                     <input
+                      aria-label="4-digit visit entry OTP"
                       value={otpByVisit[job.id] ?? ''}
                       onChange={(e) =>
                         setOtpByVisit((prev) => ({
@@ -337,7 +338,7 @@ export default function CaptainAppPage() {
                         }))
                       }
                       placeholder="4-digit OTP"
-                      className="w-36 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-center font-mono text-sm font-bold text-white outline-none focus:border-amber-400"
+                      className="w-36 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-center font-mono text-sm font-bold text-white focus:border-amber-400"
                     />
                     <Button
                       variant="primary"

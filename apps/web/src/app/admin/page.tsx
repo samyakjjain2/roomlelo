@@ -19,7 +19,7 @@ import type {
   FreshnessSweepResult,
 } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 type Tab = 'queue' | 'reports' | 'disputes' | 'heatmap' | 'funnel' | 'audit';
@@ -172,8 +172,8 @@ export default function AdminConsolePage() {
             <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" />
             <h1 className="font-display text-lg font-bold text-slate-900">Restricted Console</h1>
             <p className="text-sm text-amber-900">{error}</p>
-            <Link href="/login" className="inline-block">
-              <Button variant="primary">Switch to Admin (Ops) Account</Button>
+            <Link href="/login" className={buttonClasses({ variant: 'primary' })}>
+              Switch to Admin (Ops) Account
             </Link>
           </Card>
         )}

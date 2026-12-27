@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Calculator, MapPin, TrendingDown, TrendingUp } from 'lucide-react';
 import type { BhkType, Furnishing, SearchListingsResponse } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, buttonClasses, Card, Chip } from '@roomrenter/ui';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -100,8 +100,8 @@ export default function FairRentEstimatorPage() {
               Fair Rent Estimator
             </span>
           </div>
-          <Link href="/explore">
-            <Button size="sm" variant="secondary">Explore Map</Button>
+          <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
+            Explore Map
           </Link>
         </div>
       </header>
@@ -120,11 +120,12 @@ export default function FairRentEstimatorPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="space-y-4 p-5">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">Locality</label>
+              <label htmlFor="rent-locality" className="mb-1.5 block text-xs font-semibold text-slate-700">Locality</label>
               <select
+                id="rent-locality"
                 value={locality}
                 onChange={(e) => setLocality(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
               >
                 {LOCALITIES.map((l) => (
                   <option key={l}>{l}</option>
@@ -155,18 +156,19 @@ export default function FairRentEstimatorPage() {
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
+              <label htmlFor="rent-quoted-slider" className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
                 <span>Quoted / Current Rent</span>
-                <span className="text-teal-700 tabular-nums">{formatInrFromPaise(quotedRent * 100)}/mo</span>
-              </div>
+                <span className="text-[#064c44] tabular-nums">{formatInrFromPaise(quotedRent * 100)}/mo</span>
+              </label>
               <input
+                id="rent-quoted-slider"
                 type="range"
                 min={8000}
                 max={65000}
                 step={500}
                 value={quotedRent}
                 onChange={(e) => setQuotedRent(Number(e.target.value))}
-                className="w-full accent-teal-600"
+                className="w-full accent-teal-700"
               />
             </div>
           </Card>
@@ -176,7 +178,7 @@ export default function FairRentEstimatorPage() {
             {estimate ? (
               <>
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Estimated Fair Rent Range ({estimate.usedLocality ? locality : 'Indore BHK benchmark'})
                   </div>
                   <div className="font-display text-3xl font-extrabold text-slate-900 tabular-nums">
@@ -214,17 +216,18 @@ export default function FairRentEstimatorPage() {
                   </p>
                 </div>
 
-                <Link href={`/explore?bhk=${bhk}&maxRent=${estimate.high}${locality !== 'All Indore' ? `&q=${encodeURIComponent(locality)}` : ''}`}>
-                  <Button variant="primary" className="w-full">
-                    Browse Verified Homes ≤ {formatInrFromPaise(estimate.high * 100)}
-                  </Button>
+                <Link
+                  href={`/explore?bhk=${bhk}&maxRent=${estimate.high}${locality !== 'All Indore' ? `&q=${encodeURIComponent(locality)}` : ''}`}
+                  className={buttonClasses({ variant: 'primary', className: 'w-full' })}
+                >
+                  Browse Verified Homes ≤ {formatInrFromPaise(estimate.high * 100)}
                 </Link>
               </>
             ) : (
               <div className="space-y-3 text-center text-sm text-slate-500">
                 <p>No live Indore listings posted yet for fair-rent calculation.</p>
-                <Link href="/landlord/new" className="inline-block">
-                  <Button size="sm" variant="primary">Post First Indore Listing →</Button>
+                <Link href="/landlord/new" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+                  Post First Indore Listing →
                 </Link>
               </div>
             )}

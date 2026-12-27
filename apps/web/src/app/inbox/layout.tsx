@@ -1,0 +1,6 @@
+import type { Metadata } from 'next';
+export const metadata: Metadata = {
+  title: 'Safe Chat Inbox & Masked Calls | RoomLelo',
+  description: 'Chat safely with landlords and seekers with automatic contact-info masking.',
+};
+export default function Layout({ children }: { children: React.ReactNode }) { return children; }

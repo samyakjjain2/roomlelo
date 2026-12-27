@@ -11,37 +11,47 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: 'sm' | 'md' | 'lg';
 }
 
+export function buttonClasses({
+  variant = 'primary',
+  size = 'md',
+  className,
+}: {
+  variant?: NonNullable<ButtonProps['variant']>;
+  size?: NonNullable<ButtonProps['size']>;
+  className?: string;
+} = {}): string {
+  const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
+    primary:
+      'bg-[#085f55] text-white shadow-[0_1px_2px_rgba(14,23,38,0.08),0_6px_14px_-6px_rgba(8,95,85,0.55)] ring-1 ring-inset ring-white/15 hover:bg-[#064c44] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
+    secondary:
+      'bg-white text-slate-900 border border-slate-300 shadow-[0_1px_2px_rgba(14,23,38,0.04)] hover:border-slate-400 hover:bg-[#f9fbfa] hover:-translate-y-[0.5px] active:translate-y-0 active:scale-[0.985]',
+    accent:
+      'bg-amber-400 text-slate-950 font-semibold shadow-[0_1px_2px_rgba(180,83,9,0.18),0_6px_14px_-6px_rgba(245,158,11,0.55)] ring-1 ring-inset ring-amber-200/60 hover:bg-amber-300 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
+    ghost:
+      'bg-transparent text-slate-700 hover:bg-slate-900/[0.06] hover:text-slate-950 active:scale-[0.985]',
+  };
+  const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
+    sm: 'h-8 px-3 text-xs rounded-[10px]',
+    md: 'h-10 px-4 text-sm rounded-xl',
+    lg: 'h-12 px-6 text-[15px] rounded-[14px]',
+  };
+  return cn(
+    'inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08564d] disabled:opacity-50 disabled:pointer-events-none',
+    variantStyles[variant],
+    sizeStyles[size],
+    className,
+  );
+}
+
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', type = 'button', ...props }, ref) => {
-    const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
-      primary:
-        'bg-[#0b6e63] text-white shadow-[0_1px_2px_rgba(14,23,38,0.08),0_6px_14px_-6px_rgba(11,110,99,0.55)] ring-1 ring-inset ring-white/15 hover:bg-[#08564d] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
-      secondary:
-        'bg-white text-slate-900 border border-slate-200/90 shadow-[0_1px_2px_rgba(14,23,38,0.04)] hover:border-slate-300 hover:bg-[#f9fbfa] hover:-translate-y-[0.5px] active:translate-y-0 active:scale-[0.985]',
-      accent:
-        'bg-amber-400 text-slate-950 font-semibold shadow-[0_1px_2px_rgba(180,83,9,0.18),0_6px_14px_-6px_rgba(245,158,11,0.55)] ring-1 ring-inset ring-amber-200/60 hover:bg-amber-300 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985]',
-      ghost:
-        'bg-transparent text-slate-700 hover:bg-slate-900/[0.045] hover:text-slate-950 active:scale-[0.985]',
-    };
-    const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
-      sm: 'h-8 px-3 text-xs rounded-[10px]',
-      md: 'h-10 px-4 text-sm rounded-xl',
-      lg: 'h-12 px-6 text-[15px] rounded-[14px]',
-    };
-    return (
-      <button
-        ref={ref}
-        type={type}
-        className={cn(
-          'inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b6e63]/50 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none',
-          variantStyles[variant],
-          sizeStyles[size],
-          className,
-        )}
-        {...props}
-      />
-    );
-  },
+  ({ className, variant = 'primary', size = 'md', type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={buttonClasses({ variant, size, className })}
+      {...props}
+    />
+  ),
 );
 Button.displayName = 'Button';
 
@@ -51,11 +61,11 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export function Badge({ className, tone = 'neutral', ...props }: BadgeProps) {
   const tones: Record<NonNullable<BadgeProps['tone']>, string> = {
-    verified: 'bg-[#e6f4f1] text-[#08564d] border-[#0b6e63]/20',
-    live: 'bg-amber-50 text-amber-900 border-amber-300/80',
-    warning: 'bg-orange-50 text-orange-800 border-orange-200',
-    neutral: 'bg-slate-100/90 text-slate-700 border-slate-200/80',
-    danger: 'bg-red-50 text-red-700 border-red-200',
+    verified: 'bg-[#e6f4f1] text-[#064c44] border-[#085f55]/25',
+    live: 'bg-amber-50 text-amber-950 border-amber-300/80',
+    warning: 'bg-orange-50 text-orange-950 border-orange-300',
+    neutral: 'bg-slate-100 text-slate-800 border-slate-300/80',
+    danger: 'bg-red-50 text-red-900 border-red-300',
   };
   return (
     <span
@@ -93,10 +103,10 @@ export function Chip({ className, active = false, type = 'button', ...props }: C
     <button
       type={type}
       className={cn(
-        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[-0.005em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap active:scale-[0.97]',
+        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[-0.005em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08564d] active:scale-[0.97]',
         active
-          ? 'bg-[#0b6e63] text-white border-[#0b6e63] shadow-[0_4px_10px_-4px_rgba(11,110,99,0.6)]'
-          : 'bg-white text-slate-700 border-slate-200/90 hover:border-[#0b6e63]/40 hover:bg-[#e6f4f1]/60 hover:text-[#08564d]',
+          ? 'bg-[#085f55] text-white border-[#085f55] shadow-[0_4px_10px_-4px_rgba(8,95,85,0.6)]'
+          : 'bg-white text-slate-800 border-slate-300 hover:border-[#085f55]/50 hover:bg-[#e6f4f1]/60 hover:text-[#064c44]',
         className,
       )}
       {...props}

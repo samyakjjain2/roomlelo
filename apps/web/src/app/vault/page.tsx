@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home, Lock, ShieldCheck } from 'lucide-react';
 import type { OfferSummary } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card } from '@roomrenter/ui';
+import { Badge, buttonClasses, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 function offerTone(status: OfferSummary['status']): 'verified' | 'live' | 'warning' | 'neutral' | 'danger' {
@@ -71,8 +71,8 @@ export default function VaultHubPage() {
             <p className="mt-1 text-xs text-slate-500">
               Open any room or flat listing and click Reserve with Escrow Token (₹5,000) to lock it safely.
             </p>
-            <Link href="/explore" className="mt-4 inline-block">
-              <Button size="sm" variant="primary">Explore Rooms &amp; Flats</Button>
+            <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}>
+              Explore Rooms &amp; Flats
             </Link>
           </Card>
         ) : (
@@ -90,7 +90,7 @@ export default function VaultHubPage() {
                       {o.propertyName} · {o.locality} · Token {formatInrFromPaise(o.tokenPaise)} · Rent {formatInrFromPaise(o.agreedRentPaise)}/mo
                     </p>
                   </div>
-                  <Button size="sm" variant="secondary">Open Vault →</Button>
+                  <span className={buttonClasses({ size: 'sm', variant: 'secondary' })}>Open Vault →</span>
                 </Card>
               </Link>
             ))}

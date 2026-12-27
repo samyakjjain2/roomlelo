@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { ListingSummary, VisitSummary } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 interface MineResponse {
@@ -223,17 +223,13 @@ export default function LandlordDashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Link href="/account">
-              <Button size="sm" variant="ghost">
-                {user.fullName.split(' ')[0]}
-              </Button>
+            <Link href="/account" className={buttonClasses({ size: 'sm', variant: 'ghost' })}>
+              {user.fullName.split(' ')[0]}
             </Link>
             {hasLandlordAccess && (
-              <Link href="/landlord/new">
-                <Button size="sm" variant="primary">
-                  <Plus className="h-4 w-4" />
-                  Add Room / Flat
-                </Button>
+              <Link href="/landlord/new" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+                <Plus className="h-4 w-4" />
+                Add Room / Flat
               </Link>
             )}
           </div>
@@ -341,8 +337,8 @@ export default function LandlordDashboardPage() {
                           </Button>
                         </div>
                       ) : (
-                        <Link href={`/visits/${v.id}`}>
-                          <Button size="sm" variant="secondary">Track →</Button>
+                        <Link href={`/visits/${v.id}`} className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
+                          Track →
                         </Link>
                       )}
                     </div>

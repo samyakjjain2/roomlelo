@@ -387,10 +387,11 @@ export default function LiveVisitTrackerPage({
 
                 <div className="flex gap-2 pt-1">
                   <input
+                    aria-label="4-digit visit entry OTP"
                     value={otpInput}
                     onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder={visit.entryOtp ?? '4-digit OTP'}
-                    className="w-32 rounded-xl border border-slate-300 px-3 py-2 text-center font-mono text-sm font-bold outline-none focus:border-teal-600"
+                    className="w-32 rounded-xl border border-slate-300 px-3 py-2 text-center font-mono text-sm font-bold focus:border-[#085f55]"
                   />
                   <Button
                     variant="primary"

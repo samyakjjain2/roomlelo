@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Calendar, Home, MapPin, Navigation, Zap } from 'lucide-react';
 import type { VisitSummary } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card } from '@roomrenter/ui';
+import { Badge, buttonClasses, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 function statusTone(s: VisitSummary['status']): 'verified' | 'live' | 'warning' | 'neutral' | 'danger' {
@@ -59,8 +59,8 @@ export default function MyVisitsPage() {
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-2xl font-bold text-slate-900">Property Visits ({visits.length})</h1>
-          <Link href="/explore">
-            <Button size="sm" variant="primary">Book New Visit</Button>
+          <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+            Book New Visit
           </Link>
         </div>
 
@@ -71,8 +71,8 @@ export default function MyVisitsPage() {
             <p className="mt-1 text-xs text-slate-500">
               Open any room or flat listing and tap Visit Now to dispatch a Captain live.
             </p>
-            <Link href="/explore" className="mt-4 inline-block">
-              <Button size="sm" variant="primary">Browse Verified Homes</Button>
+            <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}>
+              Browse Verified Homes
             </Link>
           </Card>
         ) : (
@@ -98,10 +98,10 @@ export default function MyVisitsPage() {
                       {v.propertyName} · {v.locality} · {formatInrFromPaise(v.rentMonthlyPaise)}/mo
                     </p>
                   </div>
-                  <Button size="sm" variant="secondary">
+                  <span className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
                     <Navigation className="h-3.5 w-3.5" />
                     Track Live →
-                  </Button>
+                  </span>
                 </Card>
               </Link>
             ))}

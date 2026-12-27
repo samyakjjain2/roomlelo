@@ -24,7 +24,7 @@ import type {
   SearchSort,
 } from '@roomrenter/contracts';
 import { formatInrFromPaise, formatPinPrice } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip, Skeleton } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip, Skeleton } from '@roomrenter/ui';
 import {
   InteractiveMap,
   type MapViewport,
@@ -300,20 +300,22 @@ function ExploreContent() {
           {/* Search Input w/ Locality Autocomplete */}
           <div className="relative flex-1 max-w-xl">
             <div className="flex items-center rounded-full border border-slate-200 bg-[#f8faf9] px-4 py-2 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10">
-              <Search className="mr-2 h-4 w-4 text-slate-400" />
+              <Search className="mr-2 h-4 w-4 text-slate-600" />
               <input
                 value={query}
+                aria-label="Search Indore locality"
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search Indore locality, e.g. Vijay Nagar, Bhawarkua, Palasia..."
-                className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-600 focus-visible:outline-none"
               />
               {query && (
                 <button
                   type="button"
+                  aria-label="Clear search query"
                   onClick={() => setQuery('')}
-                  className="text-slate-400 hover:text-slate-700"
+                  className="text-slate-600 hover:text-slate-900"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -353,10 +355,11 @@ function ExploreContent() {
             <SlidersHorizontal className="h-4 w-4" />
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </Button>
-          <Link href="/landlord" className="hidden md:block">
-            <Button size="sm" variant="ghost">
-              List Property
-            </Button>
+          <Link
+            href="/landlord"
+            className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex' })}
+          >
+            List Property
           </Link>
         </div>
 
@@ -399,19 +402,21 @@ function ExploreContent() {
       <div className="grid flex-1 overflow-hidden lg:grid-cols-[minmax(440px,46%)_1fr]">
         {/* Left: Ranked Cards */}
         <section className="overflow-y-auto border-r border-slate-200 bg-slate-50 p-4">
+          <h1 className="sr-only">Explore Verified Rooms and Flats in Indore</h1>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="font-semibold text-slate-800 tabular-nums">
               {searchData ? `${searchData.total} verified rooms & flats` : 'Searching...'}
               {searchData && (
-                <span className="ml-2 rounded-full bg-slate-200/70 px-2 py-0.5 font-mono text-[10px] font-normal text-slate-600">
+                <span className="ml-2 rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-normal text-slate-700">
                   {searchData.latencyMs}ms · {searchData.engine}
                 </span>
               )}
             </div>
             <select
+              aria-label="Sort listings"
               value={sort}
               onChange={(e) => setSort(e.target.value as SearchSort)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
             >
               <option value="recommended">Recommended</option>
               <option value="price_asc">Rent: Low → High</option>
@@ -436,8 +441,8 @@ function ExploreContent() {
                 <Button size="sm" variant="secondary" onClick={resetAllFilters}>
                   Clear filters
                 </Button>
-                <Link href="/landlord/new">
-                  <Button size="sm" variant="primary">List Property</Button>
+                <Link href="/landlord/new" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+                  List Property
                 </Link>
               </div>
             </Card>
@@ -578,10 +583,15 @@ function ExploreContent() {
                                 className={`h-4 w-4 ${savedIds.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`}
                               />
                             </button>
-                            <Link href={`/listings/${item.slug}`} onClick={(e) => e.stopPropagation()}>
-                              <Button size="sm" variant={item.instantVisitReady ? 'primary' : 'secondary'}>
-                                {item.instantVisitReady ? 'Visit Now' : 'View →'}
-                              </Button>
+                            <Link
+                              href={`/listings/${item.slug}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className={buttonClasses({
+                                size: 'sm',
+                                variant: item.instantVisitReady ? 'primary' : 'secondary',
+                              })}
+                            >
+                              {item.instantVisitReady ? 'Visit Now' : 'View →'}
                             </Link>
                           </div>
                         </div>
@@ -638,12 +648,13 @@ function ExploreContent() {
                 </div>
                 <input
                   type="range"
+                  aria-label="Maximum monthly rent"
                   min={8000}
                   max={60000}
                   step={2000}
                   value={maxRent}
                   onChange={(e) => setMaxRent(Number(e.target.value))}
-                  className="w-full accent-teal-600"
+                  className="w-full accent-teal-700"
                 />
               </div>
 
@@ -672,9 +683,10 @@ function ExploreContent() {
               <div>
                 <div className="mb-2 font-semibold text-slate-800">Tenant Eligibility</div>
                 <select
+                  aria-label="Tenant eligibility"
                   value={tenantPref}
                   onChange={(e) => setTenantPref(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 >
                   <option value="any">Anyone</option>
                   <option value="family">Family</option>
@@ -785,8 +797,9 @@ function ExploreContent() {
               </div>
               <button
                 type="button"
+                aria-label="Close listing preview"
                 onClick={() => setPreviewItem(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-600 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -824,10 +837,11 @@ function ExploreContent() {
             </div>
 
             <div className="flex gap-2">
-              <Link href={`/listings/${previewItem.slug}`} className="flex-1">
-                <Button variant="primary" className="w-full">
-                  View Full Listing Page →
-                </Button>
+              <Link
+                href={`/listings/${previewItem.slug}`}
+                className={buttonClasses({ variant: 'primary', className: 'flex-1' })}
+              >
+                View Full Listing Page →
               </Link>
               <Button variant="secondary" onClick={() => setPreviewItem(null)}>
                 Close

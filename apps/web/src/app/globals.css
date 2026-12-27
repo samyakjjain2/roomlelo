@@ -24,7 +24,18 @@ body {
 
 ::selection {
   background-color: rgba(11, 110, 99, 0.18);
-  color: #08564d;
+  color: #064c44;
+}
+
+/* Strong keyboard focus visibility (WCAG 2.4.7 / F78) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #064c44;
+  outline-offset: 2px;
 }
 
 /* Subtle architectural dot/mesh backdrop for calm hero authority */

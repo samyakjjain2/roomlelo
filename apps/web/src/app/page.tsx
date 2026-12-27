@@ -25,7 +25,7 @@ import type {
   SearchListingsResponse,
 } from '@roomrenter/contracts';
 import { formatInrFromPaise, formatPinPrice } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { RecentlyViewedStrip } from '../components/recently-viewed-strip';
 import { useAuth } from '../lib/auth-context';
 
@@ -154,32 +154,30 @@ export default function HomePage() {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1 sm:gap-1.5">
-            <Link href="/explore" className="hidden sm:block">
-              <Button size="sm" variant="ghost">Explore Map</Button>
+          <nav aria-label="Primary navigation" className="flex items-center gap-1 sm:gap-1.5">
+            <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden sm:inline-flex' })}>
+              Explore Map
             </Link>
-            <Link href="/visits" className="hidden md:block">
-              <Button size="sm" variant="ghost">Visits</Button>
+            <Link href="/visits" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex' })}>
+              Visits
             </Link>
-            <Link href="/saved" className="hidden md:block">
-              <Button size="sm" variant="ghost">Saved</Button>
+            <Link href="/saved" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex' })}>
+              Saved
             </Link>
-            <Link href="/inbox" className="hidden lg:block">
-              <Button size="sm" variant="ghost">Inbox</Button>
+            <Link href="/inbox" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden lg:inline-flex' })}>
+              Inbox
             </Link>
-            <Link href="/landlord" className="hidden sm:block">
-              <Button size="sm" variant="secondary">List Property</Button>
+            <Link href="/landlord" className={buttonClasses({ size: 'sm', variant: 'secondary', className: 'hidden sm:inline-flex' })}>
+              List Property
             </Link>
             {user ? (
-              <Link href="/account">
-                <Button size="sm" variant="primary">
-                  <UserCircle2 className="h-4 w-4" />
-                  {user.fullName.split(' ')[0]}
-                </Button>
+              <Link href="/account" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+                <UserCircle2 className="h-4 w-4" />
+                {user.fullName.split(' ')[0]}
               </Link>
             ) : (
-              <Link href="/login">
-                <Button size="sm" variant="primary">Sign In</Button>
+              <Link href="/login" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+                Sign In
               </Link>
             )}
           </nav>
@@ -223,9 +221,10 @@ export default function HomePage() {
                 <Search className="mr-3 h-[18px] w-[18px] shrink-0 text-slate-400" />
                 <input
                   value={query}
+                  aria-label="Search Indore locality"
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search Vijay Nagar, Palasia, Bhawarkua, Saket Nagar..."
-                  className="w-full bg-transparent text-[15px] font-medium text-slate-900 outline-none placeholder:text-slate-400"
+                  className="w-full bg-transparent text-[15px] font-medium text-slate-900 placeholder:text-slate-600 focus-visible:outline-none"
                 />
               </div>
               <Button type="submit" size="lg" variant="primary" className="shrink-0 sm:px-7">
@@ -307,7 +306,7 @@ export default function HomePage() {
                     <div className="font-display text-2xl font-extrabold leading-none tracking-[-0.03em] text-slate-950">
                       {item.metric}
                     </div>
-                    <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
+                    <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-600">
                       {item.unit}
                     </div>
                   </div>
@@ -337,11 +336,9 @@ export default function HomePage() {
                 Benchmarked against local medians so you spot fair rent instantly.
               </p>
             </div>
-            <Link href="/explore">
-              <Button variant="secondary" size="sm">
-                Open Live Map
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Button>
+            <Link href="/explore" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+              Open Live Map
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -359,16 +356,12 @@ export default function HomePage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <Link href="/landlord/new">
-                  <Button size="md" variant="primary">
-                    List a Property Free
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
+                <Link href="/landlord/new" className={buttonClasses({ size: 'md', variant: 'primary' })}>
+                  List a Property Free
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/explore">
-                  <Button size="md" variant="secondary">
-                    Explore Indore Map
-                  </Button>
+                <Link href="/explore" className={buttonClasses({ size: 'md', variant: 'secondary' })}>
+                  Explore Indore Map
                 </Link>
               </div>
             </Card>
@@ -474,7 +467,7 @@ export default function HomePage() {
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eef2f0] text-slate-900">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <span className="font-mono text-xs font-bold text-slate-400 tabular-nums">
+                    <span className="font-mono text-xs font-bold text-slate-600 tabular-nums">
                       {item.step}
                     </span>
                   </div>
@@ -572,16 +565,19 @@ export default function HomePage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link href="/landlord/new">
-                <Button size="lg" variant="accent">
-                  Post Your Property Free
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+              <Link href="/landlord/new" className={buttonClasses({ size: 'lg', variant: 'accent' })}>
+                Post Your Property Free
+                <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/landlord">
-                <Button size="lg" variant="ghost" className="text-white hover:bg-white/10 hover:text-white">
-                  Owner Dashboard
-                </Button>
+              <Link
+                href="/landlord"
+                className={buttonClasses({
+                  size: 'lg',
+                  variant: 'ghost',
+                  className: 'text-white hover:bg-white/10 hover:text-white',
+                })}
+              >
+                Owner Dashboard
               </Link>
             </div>
           </div>

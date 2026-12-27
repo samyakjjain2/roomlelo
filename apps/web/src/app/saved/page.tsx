@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { BhkType, ListingSummary, SearchAlert } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 function SavedContent() {
@@ -261,10 +261,8 @@ function SavedContent() {
                 <p className="mt-1 text-xs text-slate-500">
                   Open any listing page and click Save to build your visit shortlist.
                 </p>
-                <Link href="/explore" className="mt-4 inline-block">
-                  <Button size="sm" variant="primary">
-                    Explore Rooms &amp; Flats
-                  </Button>
+                <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}>
+                  Explore Rooms &amp; Flats
                 </Link>
               </Card>
             ) : (
@@ -306,10 +304,8 @@ function SavedContent() {
                         >
                           {compareIds.includes(item.id) ? '✓ Compare' : '+ Compare'}
                         </Button>
-                        <Link href={`/listings/${item.slug}`}>
-                          <Button size="sm" variant="secondary">
-                            View
-                          </Button>
+                        <Link href={`/listings/${item.slug}`} className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
+                          View
                         </Link>
                         <Button
                           size="sm"
@@ -338,20 +334,22 @@ function SavedContent() {
               </div>
               <form onSubmit={handleCreateAlert} className="space-y-3 text-xs">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Alert Name</label>
+                  <label htmlFor="alert-name" className="mb-1 block font-semibold text-slate-700">Alert Name</label>
                   <input
+                    id="alert-name"
                     value={label}
                     onChange={(e) => {
                       setLabel(e.target.value);
                       setLabelDirty(e.target.value.trim().length > 0);
                     }}
                     placeholder={`e.g. New homes in ${locality}`}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Locality</label>
+                  <label htmlFor="alert-locality" className="mb-1 block font-semibold text-slate-700">Locality</label>
                   <select
+                    id="alert-locality"
                     value={locality}
                     onChange={(e) => setLocality(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -371,17 +369,18 @@ function SavedContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">
+                  <label htmlFor="alert-max-rent" className="mb-1 block font-semibold text-slate-700">
                     Max Rent: {formatInrFromPaise(maxRent * 100)}
                   </label>
                   <input
+                    id="alert-max-rent"
                     type="range"
                     min={8000}
                     max={60000}
                     step={2000}
                     value={maxRent}
                     onChange={(e) => setMaxRent(Number(e.target.value))}
-                    className="w-full accent-teal-600"
+                    className="w-full accent-teal-700"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
