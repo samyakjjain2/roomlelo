@@ -34,6 +34,10 @@ interface AuthContextValue {
     fullName?: string;
     consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
   }) => Promise<AuthSessionResponse>;
+  loginWithGoogle: (
+    credential: string,
+    consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>,
+  ) => Promise<AuthSessionResponse>;
   switchRole: (role: UserRole, enableIfMissing?: boolean) => Promise<AuthSessionResponse>;
   rotateRefreshToken: () => Promise<AuthSessionResponse>;
   logout: () => Promise<void>;
@@ -136,6 +140,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
     }): Promise<AuthSessionResponse> => {
       const res = await authPost('/api/v1/auth/email-otp/verify', input, true);
+      if (!res.ok) throw new Error(await parseError(res));
+      const data = (await res.json()) as AuthSessionResponse;
+      persist({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        storageMode: data.storageMode,
+        user: data.user,
+      });
+      return data;
+    },
+    [authPost, persist],
+  );
+
+  const loginWithGoogle = useCallback(
+    async (
+      credential: string,
+      consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>,
+    ): Promise<AuthSessionResponse> => {
+      const res = await authPost('/api/v1/auth/google', { credential, consents }, true);
       if (!res.ok) throw new Error(await parseError(res));
       const data = (await res.json()) as AuthSessionResponse;
       persist({
@@ -280,6 +303,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         verifyOtp,
         sendEmailOtp,
         verifyEmailOtp,
+        loginWithGoogle,
         switchRole,
         rotateRefreshToken,
         logout,

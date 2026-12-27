@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateConsentRequestSchema,
+  GoogleLoginRequestSchema,
   RefreshTokenRequestSchema,
   SendEmailOtpRequestSchema,
   SendOtpRequestSchema,
@@ -141,6 +142,23 @@ export class AuthController {
   ) {
     const dto = parseOrThrow(VerifyEmailOtpRequestSchema, body);
     const session = await this.authService.verifyEmailOtp(dto, {
+      ipAddress: req.ip,
+      userAgent: getHeader(req, 'user-agent'),
+    });
+    setRefreshCookie(res, session.refreshToken);
+    return session;
+  }
+
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Google Identity Services ID token, record DPDP consents, and issue JWT + rotating refresh token cookie' })
+  async googleLogin(
+    @Body() body: unknown,
+    @Req() req: RequestMeta,
+    @Res({ passthrough: true }) res: ResponseMeta,
+  ) {
+    const dto = parseOrThrow(GoogleLoginRequestSchema, body);
+    const session = await this.authService.verifyGoogleCredential(dto, {
       ipAddress: req.ip,
       userAgent: getHeader(req, 'user-agent'),
     });

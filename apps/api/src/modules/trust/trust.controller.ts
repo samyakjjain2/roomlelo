@@ -24,6 +24,7 @@ import {
   TrustService,
 } from './trust.service';
 import { isEmailOtpConfigured } from '../auth/email-otp.util';
+import { isGoogleAuthConfigured } from '../auth/google-auth.util';
 import { isLeegalityConfigured } from '../booking/leegality.util';
 import { isRazorpayConfigured } from '../booking/razorpay.util';
 import { isExotelConfigured } from '../comms/exotel.util';
@@ -127,6 +128,7 @@ export class TrustController {
     return {
       neonDb: Boolean(process.env.DATABASE_URL && !process.env.DATABASE_URL.includes('YOUR_NEON')),
       cloudflareR2: resolveR2Config() !== null,
+      googleAuth: isGoogleAuthConfigured(),
       emailOtp: isEmailOtpConfigured(),
       msg91Sms: Boolean(process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()),
       razorpay: isRazorpayConfigured(),

@@ -14,6 +14,7 @@ import type {
   AuthUser,
   ConsentPurpose,
   ConsentRecord,
+  GoogleLoginRequest,
   SendEmailOtpResponse,
   SendOtpResponse,
   UserRole,
@@ -22,6 +23,7 @@ import type {
 } from '@roomrenter/contracts';
 import { AuthStore } from './auth.store';
 import { dispatchEmailOtp, getConfiguredEmailProvider } from './email-otp.util';
+import { verifyGoogleIdToken } from './google-auth.util';
 import {
   generateOpaqueToken,
   resolveJwtAccessSecret,
@@ -315,6 +317,55 @@ export class AuthService {
       }
     }
 
+    return this.issueSession(user, user.activeRole, randomUUID());
+  }
+
+  async verifyGoogleCredential(
+    input: GoogleLoginRequest,
+    meta: { ipAddress?: string; userAgent?: string },
+  ): Promise<AuthSessionResponse> {
+    const clientId = (this.config.get<string>('GOOGLE_CLIENT_ID') ?? '').trim();
+    if (!clientId) {
+      throw new HttpException(
+        {
+          code: 'GOOGLE_AUTH_UNCONFIGURED',
+          message: 'Google Sign-In is not configured yet.',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    let identity;
+    try {
+      identity = await verifyGoogleIdToken(input.credential, clientId);
+    } catch (err) {
+      this.logger.warn(
+        `Google ID token verification failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw new UnauthorizedException({
+        code: 'GOOGLE_TOKEN_INVALID',
+        message: 'Could not verify your Google sign-in. Please try again.',
+      });
+    }
+
+    const user = await this.store.findOrCreateByEmail(identity.email, identity.fullName);
+
+    if (input.consents?.length) {
+      for (const c of input.consents) {
+        await this.store.recordConsent({
+          userId: user.id,
+          purpose: c.purpose,
+          policyVersion: c.policyVersion,
+          granted: c.granted,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+        });
+      }
+    }
+
+    this.logger.log(
+      `Google Sign-In succeeded for ${identity.email.replace(/(.).+(@.+)/, '$1***$2')}`,
+    );
     return this.issueSession(user, user.activeRole, randomUUID());
   }
 

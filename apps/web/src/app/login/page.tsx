@@ -1,15 +1,45 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
+
+interface GoogleIdentityApi {
+  accounts?: {
+    id?: {
+      initialize: (config: {
+        client_id: string;
+        callback: (response: { credential?: string }) => void;
+        auto_select?: boolean;
+      }) => void;
+      renderButton: (
+        parent: HTMLElement,
+        options: {
+          theme?: 'outline' | 'filled_blue' | 'filled_black';
+          size?: 'large' | 'medium' | 'small';
+          type?: 'standard' | 'icon';
+          shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+          text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+          width?: number;
+          logo_alignment?: 'left' | 'center';
+        },
+      ) => void;
+    };
+  };
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { user, sendOtp, verifyOtp, sendEmailOtp, verifyEmailOtp } = useAuth();
+  const { user, sendOtp, verifyOtp, sendEmailOtp, verifyEmailOtp, loginWithGoogle } = useAuth();
+
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const consentsRef = useRef({ core: true, marketing: false });
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const [method, setMethod] = useState<'email' | 'phone'>('email');
   const [step, setStep] = useState<'input' | 'otp'>('input');
@@ -33,6 +63,90 @@ export default function LoginPage() {
   useEffect(() => {
     if (user) router.replace(safeNext);
   }, [router, safeNext, user]);
+
+  useEffect(() => {
+    consentsRef.current = { core: coreConsent, marketing: marketingConsent };
+  }, [coreConsent, marketingConsent]);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || step !== 'input' || user) return;
+    let cancelled = false;
+
+    const renderGoogleButton = () => {
+      if (cancelled || !googleBtnRef.current) return;
+      const gsi = (window as unknown as { google?: GoogleIdentityApi }).google;
+      if (!gsi?.accounts?.id) return;
+
+      gsi.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          const credential = response?.credential;
+          if (!credential) {
+            setError('Google sign-in did not return a credential. Please try again.');
+            return;
+          }
+          if (!consentsRef.current.core) {
+            setError('Please accept the core service & privacy notice to continue.');
+            return;
+          }
+          setError(null);
+          setGoogleBusy(true);
+          void loginWithGoogle(credential, [
+            { purpose: 'core_service', policyVersion: 'v1.0', granted: consentsRef.current.core },
+            {
+              purpose: 'marketing_comms',
+              policyVersion: 'v1.0',
+              granted: consentsRef.current.marketing,
+            },
+          ])
+            .catch((err) => {
+              setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+            })
+            .finally(() => {
+              setGoogleBusy(false);
+            });
+        },
+      });
+
+      googleBtnRef.current.innerHTML = '';
+      gsi.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        width: Math.min(360, googleBtnRef.current.clientWidth || 320),
+        logo_alignment: 'left',
+      });
+    };
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    if ((window as unknown as { google?: GoogleIdentityApi }).google?.accounts?.id) {
+      renderGoogleButton();
+    } else if (existingScript) {
+      existingScript.addEventListener('load', renderGoogleButton);
+      return () => {
+        cancelled = true;
+        existingScript.removeEventListener('load', renderGoogleButton);
+      };
+    } else {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.addEventListener('load', renderGoogleButton);
+      document.head.appendChild(script);
+      return () => {
+        cancelled = true;
+        script.removeEventListener('load', renderGoogleButton);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loginWithGoogle, step, user]);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -174,6 +288,29 @@ export default function LoginPage() {
                 : `Code sent to ${method === 'email' ? normalizedEmail : phoneE164}`}
             </p>
           </div>
+
+          {step === 'input' && GOOGLE_CLIENT_ID && (
+            <div className="mb-5 space-y-4">
+              <div className="flex min-h-[44px] flex-col items-center justify-center">
+                <div
+                  ref={googleBtnRef}
+                  className={`flex w-full justify-center ${googleBusy ? 'pointer-events-none opacity-60' : ''}`}
+                />
+                {googleBusy && (
+                  <p className="mt-2 text-xs font-medium text-teal-700">
+                    Signing you in with Google...
+                  </p>
+                )}
+              </div>
+              <div className="relative flex items-center justify-center">
+                <div className="w-full border-t border-slate-200" />
+                <span className="bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  or continue with OTP
+                </span>
+                <div className="w-full border-t border-slate-200" />
+              </div>
+            </div>
+          )}
 
           {step === 'input' && (
             <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">

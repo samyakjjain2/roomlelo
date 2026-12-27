@@ -40,6 +40,7 @@ interface FunnelResponse {
 interface IntegrationsStatus {
   neonDb: boolean;
   cloudflareR2: boolean;
+  googleAuth?: boolean;
   emailOtp?: boolean;
   msg91Sms: boolean;
   razorpay: boolean;
@@ -482,6 +483,7 @@ export default function AdminConsolePage() {
                         {([
                           ['Neon PostgreSQL', integrations.neonDb],
                           ['Cloudflare R2', integrations.cloudflareR2],
+                          ['Google Sign-In', Boolean(integrations.googleAuth)],
                           ['Email OTP (Resend/Brevo)', Boolean(integrations.emailOtp)],
                           ['MSG91 SMS OTP', integrations.msg91Sms],
                           ['Razorpay Route', integrations.razorpay],

@@ -859,6 +859,20 @@ export const VerifyEmailOtpRequestSchema = z.object({
 });
 export type VerifyEmailOtpRequest = z.infer<typeof VerifyEmailOtpRequestSchema>;
 
+export const GoogleLoginRequestSchema = z.object({
+  credential: z.string().trim().min(20, 'Missing Google credential token'),
+  consents: z
+    .array(
+      z.object({
+        purpose: ConsentPurposeSchema,
+        policyVersion: z.string().default('v1.0'),
+        granted: z.boolean(),
+      }),
+    )
+    .optional(),
+});
+export type GoogleLoginRequest = z.infer<typeof GoogleLoginRequestSchema>;
+
 export const VerifyOtpRequestSchema = z.object({
   phoneE164: PhoneE164Schema,
   otp: z.string().trim().regex(/^[0-9]{6}$/, 'Enter 6-digit OTP'),
