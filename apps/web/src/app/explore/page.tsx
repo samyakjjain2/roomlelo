@@ -419,12 +419,7 @@ function ExploreContent() {
           <h1 className="sr-only">Explore Verified Rooms and Flats in Indore</h1>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="font-semibold text-slate-800 tabular-nums">
-              {searchData ? `${searchData.total} verified rooms & flats` : 'Searching...'}
-              {searchData && (
-                <span className="ml-2 rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-normal text-slate-700">
-                  {searchData.latencyMs}ms · {searchData.engine}
-                </span>
-              )}
+              {searchData ? `${searchData.total} rooms & flats` : 'Searching...'}
             </div>
             <select
               aria-label="Sort listings"
