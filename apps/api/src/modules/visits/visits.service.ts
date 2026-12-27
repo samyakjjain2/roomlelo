@@ -792,6 +792,48 @@ export class VisitsService implements OnModuleInit {
     return this.toPublic(visit, visit.seekerId);
   }
 
+  private async incrementEntryOtpAttempts(visitId: string): Promise<number> {
+    if (this.db.isConnected) {
+      try {
+        const res = await this.db.query<{ entry_otp_attempts: number }>(
+          `UPDATE visit_requests
+           SET entry_otp_attempts = entry_otp_attempts + 1
+           WHERE id = $1
+           RETURNING entry_otp_attempts`,
+          [visitId],
+        );
+        if (res.rows[0]) {
+          const count = Number(res.rows[0].entry_otp_attempts);
+          this.otpAttempts.set(visitId, count);
+          return count;
+        }
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '42703') {
+          this.logger.warn(`entry_otp_attempts update failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+    const next = (this.otpAttempts.get(visitId) ?? 0) + 1;
+    this.otpAttempts.set(visitId, next);
+    return next;
+  }
+
+  private async resetEntryOtpAttempts(visitId: string): Promise<void> {
+    this.otpAttempts.delete(visitId);
+    if (this.db.isConnected) {
+      try {
+        await this.db.query(
+          `UPDATE visit_requests SET entry_otp_attempts = 0 WHERE id = $1`,
+          [visitId],
+        );
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '42703') {
+          this.logger.warn(`entry_otp_attempts reset failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+  }
+
   async checkin(visitId: string, actorId: string, input: CheckinVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
     this.assertVisitParticipant(visit, actorId, isAdmin);
@@ -817,14 +859,13 @@ export class VisitsService implements OnModuleInit {
       });
     }
 
-    const attempts = (this.otpAttempts.get(visit.id) ?? 0) + 1;
+    const attempts = await this.incrementEntryOtpAttempts(visit.id);
     if (attempts > this.maxOtpAttempts) {
       throw new BadRequestException({
         code: 'OTP_MAX_ATTEMPTS',
         message: 'Too many invalid OTP attempts. Ask the seeker to regenerate the entry OTP.',
       });
     }
-    this.otpAttempts.set(visit.id, attempts);
 
     const candidateHash = hmacOtpHex(input.otp, `visit:${visit.id}`);
     if (!safeCompareHex(candidateHash, visit.entryOtpHash)) {
@@ -833,7 +874,7 @@ export class VisitsService implements OnModuleInit {
         message: `Invalid 4-digit Seeker entry OTP. ${Math.max(0, this.maxOtpAttempts - attempts)} attempts remaining.`,
       });
     }
-    this.otpAttempts.delete(visit.id);
+    await this.resetEntryOtpAttempts(visit.id);
 
     const nowIso = new Date().toISOString();
     if (this.db.isConnected) {
@@ -937,7 +978,7 @@ export class VisitsService implements OnModuleInit {
 
     const newOtpPlain = String(randomInt(1000, 10000));
     const newOtpHash = hmacOtpHex(newOtpPlain, `visit:${visit.id}`);
-    this.otpAttempts.delete(visit.id);
+    await this.resetEntryOtpAttempts(visit.id);
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {

@@ -669,6 +669,48 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return this.toPublic(offer, viewerId);
   }
 
+  private async incrementMoveInOtpAttempts(offerId: string): Promise<number> {
+    if (this.db.isConnected) {
+      try {
+        const res = await this.db.query<{ move_in_otp_attempts: number }>(
+          `UPDATE offers
+           SET move_in_otp_attempts = move_in_otp_attempts + 1
+           WHERE id = $1
+           RETURNING move_in_otp_attempts`,
+          [offerId],
+        );
+        if (res.rows[0]) {
+          const count = Number(res.rows[0].move_in_otp_attempts);
+          this.moveInOtpAttempts.set(offerId, count);
+          return count;
+        }
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '42703') {
+          this.logger.warn(`move_in_otp_attempts update failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+    const next = (this.moveInOtpAttempts.get(offerId) ?? 0) + 1;
+    this.moveInOtpAttempts.set(offerId, next);
+    return next;
+  }
+
+  private async resetMoveInOtpAttempts(offerId: string): Promise<void> {
+    this.moveInOtpAttempts.delete(offerId);
+    if (this.db.isConnected) {
+      try {
+        await this.db.query(
+          `UPDATE offers SET move_in_otp_attempts = 0 WHERE id = $1`,
+          [offerId],
+        );
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '42703') {
+          this.logger.warn(`move_in_otp_attempts reset failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+  }
+
   async confirmMoveInAndSettle(offerId: string, otp: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
     this.assertParty(offer, viewerId, isAdmin);
@@ -687,14 +729,13 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: 'Agreement must be signed by both seeker and landlord before releasing escrow.',
       });
     }
-    const attempts = (this.moveInOtpAttempts.get(offer.id) ?? 0) + 1;
+    const attempts = await this.incrementMoveInOtpAttempts(offer.id);
     if (attempts > this.maxMoveInOtpAttempts) {
       throw new BadRequestException({
         code: 'OTP_MAX_ATTEMPTS',
         message: 'Too many invalid OTP attempts. Ask the seeker to regenerate the move-in OTP.',
       });
     }
-    this.moveInOtpAttempts.set(offer.id, attempts);
 
     if (!safeCompareHex(hmacOtpHex(otp, `offer:${offer.id}`), offer.moveInOtpHash)) {
       throw new BadRequestException({
@@ -702,7 +743,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: `Invalid 4-digit Move-In OTP. ${Math.max(0, this.maxMoveInOtpAttempts - attempts)} attempts remaining.`,
       });
     }
-    this.moveInOtpAttempts.delete(offer.id);
+    await this.resetMoveInOtpAttempts(offer.id);
 
     const taxableFeePaise = Math.min(offer.platformFeePaise, Math.round(offer.tokenPaise * 0.3));
     const cgstPaise = Math.round(taxableFeePaise * 0.09);
@@ -912,7 +953,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
     const newOtpPlain = String(randomInt(1000, 10000));
     const newOtpHash = hmacOtpHex(newOtpPlain, `offer:${offer.id}`);
-    this.moveInOtpAttempts.delete(offer.id);
+    await this.resetMoveInOtpAttempts(offer.id);
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {

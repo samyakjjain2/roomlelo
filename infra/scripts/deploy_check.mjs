@@ -19,6 +19,8 @@ const REQUIRED_FILES = [
   'infra/scripts/migrate_v3_auth_and_media.mjs',
   'infra/scripts/migrate_v4_analytics.mjs',
   'infra/scripts/migrate_v5_email_otp.mjs',
+  'infra/scripts/migrate_v6_otp_and_integrity.mjs',
+  'infra/scripts/migrate_uploads_to_r2.mjs',
   'apps/api/dist/main.js',
   'apps/web/.next/BUILD_ID',
 ];
