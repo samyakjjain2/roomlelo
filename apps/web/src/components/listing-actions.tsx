@@ -30,6 +30,8 @@ export function ListingActions({
   const [modalOpen, setModalOpen] = useState(false);
   const [mode, setMode] = useState<VisitMode>(instantVisitReady ? 'instant_captain' : 'scheduled_owner');
   const [scheduledSlot, setScheduledSlot] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [startingChat, setStartingChat] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -41,29 +43,54 @@ export function ListingActions({
       setSaved(false);
       return;
     }
+    let active = true;
     void (async () => {
-      const res = await apiFetch('/api/v1/saved/ids');
-      if (res.ok) {
-        const body = (await res.json()) as { ids: string[] };
-        setSaved(body.ids.includes(listingId));
+      try {
+        const res = await apiFetch('/api/v1/saved/ids');
+        if (res.ok && active) {
+          const body = (await res.json()) as { ids: string[] };
+          if (active) setSaved(body.ids.includes(listingId));
+        }
+      } catch {
+        // ignore transient shortlist hydration error
       }
     })();
+    return () => {
+      active = false;
+    };
   }, [apiFetch, listingId, user]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen]);
 
   async function handleSave() {
     if (!user) {
       setMsg('Sign in to save homes to your shortlist.');
       return;
     }
-    const res = await apiFetch(`/api/v1/saved/${listingId}/toggle`, { method: 'POST' });
-    if (res.ok) {
-      const body = (await res.json()) as { saved: boolean };
-      setSaved(body.saved);
-      setMsg(body.saved ? 'Saved to your shortlist!' : 'Removed from shortlist.');
-      if (body.saved) trackEvent('shortlist_toggle', { userId: user.id, listingId, locality });
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setMsg(b.message ?? 'Could not update shortlist.');
+    if (saving) return;
+    setSaving(true);
+    try {
+      const res = await apiFetch(`/api/v1/saved/${listingId}/toggle`, { method: 'POST' });
+      if (res.ok) {
+        const body = (await res.json()) as { saved: boolean };
+        setSaved(body.saved);
+        setMsg(body.saved ? 'Saved to your shortlist!' : 'Removed from shortlist.');
+        if (body.saved) trackEvent('shortlist_toggle', { userId: user.id, listingId, locality });
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setMsg(b.message ?? 'Could not update shortlist.');
+      }
+    } catch {
+      setMsg('Network error updating shortlist.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -122,16 +149,24 @@ export function ListingActions({
       router.push('/login');
       return;
     }
-    const res = await apiFetch('/api/v1/chats', {
-      method: 'POST',
-      body: JSON.stringify({ listingId }),
-    });
-    if (res.ok) {
-      const thread = (await res.json()) as ChatThreadSummary;
-      router.push(`/inbox?thread=${thread.id}`);
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setMsg(b.message ?? 'Could not start chat.');
+    if (startingChat) return;
+    setStartingChat(true);
+    try {
+      const res = await apiFetch('/api/v1/chats', {
+        method: 'POST',
+        body: JSON.stringify({ listingId }),
+      });
+      if (res.ok) {
+        const thread = (await res.json()) as ChatThreadSummary;
+        router.push(`/inbox?thread=${thread.id}`);
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setMsg(b.message ?? 'Could not start chat.');
+      }
+    } catch {
+      setMsg('Network error starting chat.');
+    } finally {
+      setStartingChat(false);
     }
   }
 
@@ -162,19 +197,29 @@ export function ListingActions({
       router.push('/login');
       return;
     }
-    const res = await apiFetch('/api/v1/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        listingId,
-        reason: 'already_rented',
-        details: 'Flagged by seeker from listing page.',
-      }),
-    });
-    if (res.ok) {
-      setMsg('Reported to Trust & Safety team for review.');
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setMsg(b.message ?? 'Could not submit report.');
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Report this listing as already rented / stale for Trust & Safety review?')
+    ) {
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/v1/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          listingId,
+          reason: 'already_rented',
+          details: 'Flagged by seeker from listing page.',
+        }),
+      });
+      if (res.ok) {
+        setMsg('Reported to Trust & Safety team for review.');
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setMsg(b.message ?? 'Could not submit report.');
+      }
+    } catch {
+      setMsg('Network error submitting report.');
     }
   }
 
@@ -197,7 +242,7 @@ export function ListingActions({
       </Button>
 
       <div className="grid grid-cols-3 gap-2">
-        <Button size="md" variant="secondary" onClick={() => void handleSave()}>
+        <Button size="md" variant="secondary" disabled={saving} onClick={() => void handleSave()}>
           <Heart className={`h-4 w-4 ${saved ? 'fill-red-500 text-red-500' : 'text-slate-600'}`} />
           {saved ? 'Saved' : 'Save'}
         </Button>
@@ -223,9 +268,9 @@ export function ListingActions({
         </div>
       )}
 
-      <Button size="md" variant="secondary" className="w-full" onClick={() => void handleStartChat()}>
+      <Button size="md" variant="secondary" className="w-full" disabled={startingChat} onClick={() => void handleStartChat()}>
         <MessageSquare className="h-4 w-4 text-teal-600" />
-        Chat &amp; Safe Call (Masked)
+        {startingChat ? 'Opening Chat...' : 'Chat & Safe Call (Masked)'}
       </Button>
 
       {msg && (
@@ -259,6 +304,9 @@ export function ListingActions({
       {/* Visit Booking Modal */}
       {modalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Book Property Visit"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]"
           onClick={() => setModalOpen(false)}
         >
@@ -323,6 +371,7 @@ export function ListingActions({
                 <input
                   id="visit-preferred-slot"
                   type="datetime-local"
+                  min={new Date().toISOString().slice(0, 16)}
                   value={scheduledSlot}
                   onChange={(e) => setScheduledSlot(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]"

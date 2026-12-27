@@ -7,6 +7,7 @@ import {
   formatPinPrice,
   getDispatchRingCells,
   haversineMeters,
+  normalizeLocalityHubName,
 } from '../packages/geo-utils/dist/index.js';
 import { LedgerService } from '../apps/api/dist/modules/ledger/ledger.service.js';
 import { redactPreBookingPii } from '../apps/api/dist/modules/comms/pii-redactor.util.js';
@@ -18,6 +19,10 @@ import {
   verifyAccessJwt,
 } from '../apps/api/dist/modules/auth/token.util.js';
 import { signR2HeadUrl, signR2PutUrl } from '../apps/api/dist/modules/media/r2-sigv4.util.js';
+import { needsSsl, normalizePgUrl } from '../apps/api/dist/common/pg.util.js';
+import { createRazorpayOrder } from '../apps/api/dist/modules/booking/razorpay.util.js';
+import { createLeegalityAgreement } from '../apps/api/dist/modules/booking/leegality.util.js';
+import { initiateExotelBridge } from '../apps/api/dist/modules/comms/exotel.util.js';
 
 // --- Geo / H3 / INR Formatting ---
 test('computeH3Indices returns deterministic Res-8 and Res-9 hex & int64 indices', () => {
@@ -190,4 +195,126 @@ test('hmacOtpHex uses server secret and domain-separates identical OTPs', () => 
   assert.notEqual(h1, h2);
   assert.notEqual(h1, h3);
   assert.equal(h1, hmacOtpHex('1234', 'visit:aaa', 'secret_one_32_plus_chars_xxxxxxxx'));
+});
+
+test('redactPreBookingPii catches Devanagari, Hinglish, multipliers, new UPI & social links', () => {
+  assert.ok(redactPreBookingPii('कॉल करो ९८७६५४३२१०').reasons.includes('phone_number'));
+  assert.ok(redactPreBookingPii('09876543210').reasons.includes('phone_number'));
+  assert.ok(redactPreBookingPii('double nine eight seven six five four').reasons.includes('spelled_phone'));
+  assert.ok(redactPreBookingPii('nau aath saat chhe paanch chaar').reasons.includes('spelled_phone'));
+  assert.ok(redactPreBookingPii('pay me at shop@okbizaxis').reasons.includes('upi_handle'));
+  assert.ok(redactPreBookingPii('dm instagram.com/example').reasons.includes('external_link'));
+  assert.ok(redactPreBookingPii('ping wa . me/919876543210').reasons.includes('external_link'));
+});
+
+test('signR2PutUrl signs content-type when provided', () => {
+  const url = signR2PutUrl(
+    {
+      endpoint: 'https://abc123.r2.cloudflarestorage.com',
+      region: 'auto',
+      bucket: 'roomlelo-media',
+      accessKeyId: 'test_key',
+      secretAccessKey: 'test_secret',
+    },
+    'listings/u1/photo.jpg',
+    600,
+    new Date('2026-12-20T12:00:00.000Z'),
+    'image/jpeg',
+  );
+  assert.match(url, /X-Amz-SignedHeaders=content-type%3Bhost/);
+});
+
+test('normalizeLocalityHubName, haversineMeters antipodal & computeH3Indices bounds', () => {
+  assert.equal(normalizeLocalityHubName('old  palasia'), 'Palasia');
+  assert.equal(normalizeLocalityHubName('  vijay   nagar '), 'Vijay Nagar');
+  assert.ok(Number.isFinite(haversineMeters({ lat: 0, lng: 0 }, { lat: 0, lng: 180 })));
+  assert.throws(() => computeH3Indices(95, 75), /Invalid coordinates/);
+});
+
+test('normalizePgUrl upgrades prefer/verify-ca/require on Neon', () => {
+  assert.equal(needsSsl('postgres://u:p@host/db?sslmode=prefer'), true);
+  assert.equal(needsSsl('postgres://u:p@host/db?sslmode=verify-ca'), true);
+  assert.match(normalizePgUrl('postgres://u:p@ep.neon.tech/db?sslmode=prefer'), /sslmode=verify-full/);
+  assert.match(normalizePgUrl('postgres://u:p@ep.neon.tech/db?sslmode=verify-ca'), /sslmode=verify-full/);
+});
+
+test('Razorpay, Leegality & Exotel adapters reject invalid inputs', async () => {
+  await assert.rejects(
+    () =>
+      createRazorpayOrder({
+        offerId: 'o1',
+        amountPaise: -100,
+        listingId: 'l1',
+        seekerId: 's1',
+      }),
+    /positive integer/i,
+  );
+
+  const prevLeeTok = process.env.LEEGALITY_AUTH_TOKEN;
+  const prevLeeTpl = process.env.LEEGALITY_TEMPLATE_ID;
+  const prevLeeUrl = process.env.LEEGALITY_API_URL;
+  try {
+    process.env.LEEGALITY_AUTH_TOKEN = 'tok';
+    process.env.LEEGALITY_TEMPLATE_ID = 'tpl';
+    process.env.LEEGALITY_API_URL = 'http://insecure.example.com';
+    await assert.rejects(
+      () =>
+        createLeegalityAgreement(
+          {
+            offerId: 'o1',
+            title: 'Room',
+            seekerName: 'A',
+            landlordName: 'B',
+            monthlyRentInr: 7000,
+            depositInr: 14000,
+            moveInDate: '2026-12-28',
+            estampState: 'MP',
+          },
+          'abcdef1234567890',
+        ),
+      /https:\/\//i,
+    );
+  } finally {
+    if (prevLeeTok !== undefined) process.env.LEEGALITY_AUTH_TOKEN = prevLeeTok;
+    else delete process.env.LEEGALITY_AUTH_TOKEN;
+    if (prevLeeTpl !== undefined) process.env.LEEGALITY_TEMPLATE_ID = prevLeeTpl;
+    else delete process.env.LEEGALITY_TEMPLATE_ID;
+    if (prevLeeUrl !== undefined) process.env.LEEGALITY_API_URL = prevLeeUrl;
+    else delete process.env.LEEGALITY_API_URL;
+  }
+
+  const prevExo = {
+    sid: process.env.EXOTEL_SID,
+    key: process.env.EXOTEL_API_KEY,
+    tok: process.env.EXOTEL_API_TOKEN,
+    num: process.env.EXOTEL_VIRTUAL_NUMBER,
+    sub: process.env.EXOTEL_SUBDOMAIN,
+  };
+  try {
+    process.env.EXOTEL_SID = 'mysid123';
+    process.env.EXOTEL_API_KEY = 'k';
+    process.env.EXOTEL_API_TOKEN = 't';
+    process.env.EXOTEL_VIRTUAL_NUMBER = '+917314900100';
+    process.env.EXOTEL_SUBDOMAIN = 'evil.example.com';
+    await assert.rejects(
+      () =>
+        initiateExotelBridge({
+          fromPhoneE164: '+919876543210',
+          toPhoneE164: '+919876543211',
+          customField: 'c1',
+        }),
+      /exotel\.com/i,
+    );
+  } finally {
+    for (const [envKey, val] of [
+      ['EXOTEL_SID', prevExo.sid],
+      ['EXOTEL_API_KEY', prevExo.key],
+      ['EXOTEL_API_TOKEN', prevExo.tok],
+      ['EXOTEL_VIRTUAL_NUMBER', prevExo.num],
+      ['EXOTEL_SUBDOMAIN', prevExo.sub],
+    ]) {
+      if (val !== undefined) process.env[envKey] = val;
+      else delete process.env[envKey];
+    }
+  }
 });

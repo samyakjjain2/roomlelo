@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Calculator, MapPin, TrendingDown, TrendingUp } from 'lucide-react';
 import type { BhkType, Furnishing, SearchListingsResponse } from '@roomrenter/contracts';
-import { formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, INDORE_LOCALITIES, normalizeLocalityHubName } from '@roomrenter/geo-utils';
 import { Badge, buttonClasses, Card, Chip } from '@roomrenter/ui';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
@@ -25,24 +25,41 @@ export default function FairRentEstimatorPage() {
   const [furnishing, setFurnishing] = useState<Furnishing>('semi_furnished');
   const [quotedRent, setQuotedRent] = useState(12000);
   const [data, setData] = useState<SearchListingsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     void (async () => {
-      const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=50`);
-      if (res.ok) setData((await res.json()) as SearchListingsResponse);
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=50`, {
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = (await res.json()) as SearchListingsResponse;
+        if (active) setData(json);
+      } catch {
+        if (active) setError('Could not load live Indore market data right now. Please try again.');
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const estimate = useMemo(() => {
     const all = data?.items ?? [];
     if (all.length === 0) return null;
 
-    // Filter by BHK first, then locality if enough comps exist
+    // Filter by BHK first, then normalized locality hub if comps exist
     const bhkMatches = all.filter((x) => x.bhkType === bhk);
+    const targetHub = normalizeLocalityHubName(locality).toLowerCase();
     const localMatches =
       locality === 'All Indore'
         ? bhkMatches
-        : bhkMatches.filter((x) => x.locality.toLowerCase().includes(locality.toLowerCase()));
+        : bhkMatches.filter((x) => normalizeLocalityHubName(x.locality).toLowerCase() === targetHub);
 
     const pool = localMatches.length > 0 ? localMatches : bhkMatches;
     if (pool.length === 0) return null;
@@ -96,8 +113,10 @@ export default function FairRentEstimatorPage() {
         <div className="space-y-1">
           <Badge tone={estimate ? 'verified' : 'warning'}>
             {estimate
-              ? `Indore Pilot · ${estimate.sampleSize} Live Listing${estimate.sampleSize > 1 ? 's' : ''}`
-              : 'Indore Pilot · Building Live Data'}
+              ? `Indore Pilot · ${estimate.sampleSize} ${estimate.usedLocality ? locality : 'Citywide'} Listing${estimate.sampleSize > 1 ? 's' : ''}`
+              : loading
+                ? 'Loading Indore Market Data...'
+                : 'Indore Pilot · Building Live Data'}
           </Badge>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Am I overpaying rent?
@@ -153,7 +172,7 @@ export default function FairRentEstimatorPage() {
               <input
                 id="rent-quoted-slider"
                 type="range"
-                min={8000}
+                min={3000}
                 max={65000}
                 step={500}
                 value={quotedRent}
@@ -213,6 +232,14 @@ export default function FairRentEstimatorPage() {
                   Browse Verified Homes ≤ {formatInrFromPaise(estimate.high * 100)}
                 </Link>
               </>
+            ) : loading ? (
+              <div className="space-y-2 text-center text-sm text-slate-600">
+                <p>Loading live Indore rent benchmarks...</p>
+              </div>
+            ) : error ? (
+              <div className="space-y-2 text-center text-sm text-red-800">
+                <p>{error}</p>
+              </div>
             ) : (
               <div className="space-y-3 text-center text-sm text-slate-500">
                 <p>No live Indore listings posted yet for fair-rent calculation.</p>

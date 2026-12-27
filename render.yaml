@@ -24,6 +24,8 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      - key: OTP_HMAC_SECRET
+        generateValue: true
       - key: ADMIN_PHONES
         sync: false
       - key: ADMIN_EMAILS

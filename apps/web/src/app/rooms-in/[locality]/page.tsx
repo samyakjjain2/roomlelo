@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -11,7 +12,7 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ??
   'http://localhost:4000';
 
-async function fetchLocality(slug: string): Promise<LocalityPageResponse | null> {
+const fetchLocality = cache(async (slug: string): Promise<LocalityPageResponse | null> => {
   try {
     const res = await fetch(`${API_BASE}/api/v1/localities/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
@@ -21,7 +22,7 @@ async function fetchLocality(slug: string): Promise<LocalityPageResponse | null>
   } catch {
     return null;
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -75,7 +76,7 @@ export default async function LocalitySeoPage({
     'super-corridor': [['Safety', 4.3], ['Water', 3.9], ['Power', 4.3], ['Traffic', 4.4], ['Transit', 4.0]],
     'sudama-nagar': [['Safety', 4.3], ['Water', 4.0], ['Power', 4.2], ['Traffic', 3.7], ['Transit', 3.8]],
   };
-  const scorecard = scoresBySlug[data.slug] ?? [['Safety', 4.3], ['Water', 4.0], ['Power', 4.2], ['Traffic', 3.6], ['Transit', 4.0]];
+  const scorecard = scoresBySlug[data.slug] ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -159,20 +160,26 @@ export default async function LocalitySeoPage({
               verified tenant reviews.
             </p>
             <div className="space-y-2.5 text-xs">
-              {scorecard.map(([axis, val]) => (
-                <div key={axis} className="space-y-1">
-                  <div className="flex justify-between font-medium text-slate-700">
-                    <span>{axis}</span>
-                    <span className="font-bold text-[#064c44] tabular-nums">{val.toFixed(1)} / 5</span>
+              {!scorecard ? (
+                <p className="rounded-xl bg-slate-50 p-3 text-slate-600">
+                  Editorial livability scores for {data.name} are not published yet.
+                </p>
+              ) : (
+                scorecard.map(([axis, val]) => (
+                  <div key={axis} className="space-y-1">
+                    <div className="flex justify-between font-medium text-slate-700">
+                      <span>{axis}</span>
+                      <span className="font-bold text-[#064c44] tabular-nums">{val.toFixed(1)} / 5</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className={`h-full rounded-full ${val >= 4.0 ? 'bg-[#085f55]' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
+                        style={{ width: `${(val / 5) * 100}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className={`h-full rounded-full ${val >= 4.0 ? 'bg-[#085f55]' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
-                      style={{ width: `${(val / 5) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </Card>
 
@@ -224,9 +231,9 @@ export default async function LocalitySeoPage({
               <Card className="flex h-full flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <Badge tone="verified">
-                      <ShieldCheck className="h-3 w-3" />
-                      {item.bhkType.replace('_', ' ').toUpperCase()}
+                    <Badge tone={item.verificationTier === 'unverified' ? 'neutral' : 'verified'}>
+                      {item.verificationTier !== 'unverified' && <ShieldCheck className="h-3 w-3" />}
+                      {item.bhkType.replaceAll('_', ' ').toUpperCase()}
                     </Badge>
                     {item.instantVisitReady && (
                       <Badge tone="live">
@@ -249,7 +256,7 @@ export default async function LocalitySeoPage({
                       <span className="text-xs font-normal text-slate-500">/mo</span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Total {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}/mo
+                      {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}/mo {item.electricityBasis === 'included_in_rent' ? '(incl. electricity)' : '+ electricity'}
                     </div>
                   </div>
                   <span className="text-xs font-semibold text-teal-700">View →</span>

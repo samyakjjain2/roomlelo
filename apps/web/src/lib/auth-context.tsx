@@ -183,12 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fullName?: string;
       consents?: Array<{ purpose: ConsentPurpose; policyVersion: string; granted: boolean }>;
     }): Promise<AuthSessionResponse> => {
-      const res = await fetch(`${API_BASE}/api/v1/auth/otp/verify`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      });
+      const res = await authPost('/api/v1/auth/otp/verify', input, true);
       if (!res.ok) throw new Error(await parseError(res));
       const data = (await res.json()) as AuthSessionResponse;
       persist({
@@ -199,7 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return data;
     },
-    [persist],
+    [authPost, persist],
   );
 
   const rotateWithToken = useCallback(
@@ -216,7 +211,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ refreshToken: token }),
         });
         if (!res.ok) {
-          persist(null);
+          // Only sign out when the refresh token is actually rejected (401/403), not on transient 502/503
+          if (res.status === 401 || res.status === 403) {
+            persist(null);
+          }
           throw new Error(await parseError(res));
         }
         const data = (await res.json()) as AuthSessionResponse;
@@ -256,7 +254,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
-      if (res.status !== 401 || !current?.refreshToken) return res;
+      if (res.status !== 401 || !current?.refreshToken || path.startsWith('/api/v1/auth/')) {
+        return res;
+      }
 
       // Silent refresh rotation on 401
       const refreshed = await rotateWithToken(current.refreshToken);
@@ -286,16 +286,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    if (session?.refreshToken) {
-      await fetch(`${API_BASE}/api/v1/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: session.refreshToken }),
-      }).catch(() => undefined);
-    }
+    const rt = sessionRef.current?.refreshToken;
+    await fetch(`${API_BASE}/api/v1/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rt ? { refreshToken: rt } : {}),
+    }).catch(() => undefined);
     persist(null);
-  }, [persist, session?.refreshToken]);
+  }, [persist]);
 
   return (
     <AuthContext.Provider

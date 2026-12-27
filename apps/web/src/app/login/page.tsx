@@ -44,11 +44,14 @@ export default function LoginPage() {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const safeNext = (() => {
-    if (typeof window === 'undefined') return '/account';
+  const [safeNext, setSafeNext] = useState('/account');
+
+  useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get('next') ?? '';
-    return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/account';
-  })();
+    if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) {
+      setSafeNext(raw);
+    }
+  }, []);
 
   useEffect(() => {
     if (user) router.replace(safeNext);
@@ -126,6 +129,11 @@ export default function LoginPage() {
       script.async = true;
       script.defer = true;
       script.addEventListener('load', renderGoogleButton);
+      script.addEventListener('error', () => {
+        if (!cancelled) {
+          setError('Could not load Google Sign-In. Please disable ad blockers or check your connection.');
+        }
+      });
       document.head.appendChild(script);
       return () => {
         cancelled = true;

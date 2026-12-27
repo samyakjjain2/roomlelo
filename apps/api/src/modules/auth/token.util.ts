@@ -98,11 +98,29 @@ export function verifyAccessJwt(token: string, secret: string): AccessTokenPaylo
   if (!safeCompareHex(sigB64, expectedSig)) return null;
 
   try {
-    const parsed = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as AccessTokenPayload;
-    if (!parsed.sub || !parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+    const header = JSON.parse(base64UrlDecode(headerB64).toString('utf8')) as {
+      alg?: unknown;
+      typ?: unknown;
+    };
+    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) {
       return null;
     }
-    return parsed;
+    const parsed = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as Partial<AccessTokenPayload>;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (
+      typeof parsed.sub !== 'string' ||
+      !parsed.sub ||
+      typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.exp < nowSec ||
+      (parsed.iat !== undefined &&
+        (typeof parsed.iat !== 'number' || !Number.isFinite(parsed.iat) || parsed.iat > nowSec + 60)) ||
+      !Array.isArray(parsed.roles) ||
+      typeof parsed.activeRole !== 'string'
+    ) {
+      return null;
+    }
+    return parsed as AccessTokenPayload;
   } catch {
     return null;
   }

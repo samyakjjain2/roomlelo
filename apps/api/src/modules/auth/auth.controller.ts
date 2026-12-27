@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   Post,
   Req,
@@ -96,15 +97,51 @@ function parseOrThrow<T>(
   return result.data;
 }
 
+const OTP_IP_WINDOW_MS = 10 * 60 * 1000;
+const OTP_IP_MAX_REQUESTS = 15;
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  private readonly otpIpHits = new Map<string, { count: number; windowStart: number }>();
+
   constructor(private readonly authService: AuthService) {}
+
+  private enforceOtpIpLimit(req: RequestMeta) {
+    const key = req.ip?.trim() || 'unknown';
+    const now = Date.now();
+    const bucket = this.otpIpHits.get(key);
+    if (!bucket || now - bucket.windowStart >= OTP_IP_WINDOW_MS) {
+      if (this.otpIpHits.size >= 5000) {
+        for (const [k, v] of this.otpIpHits) {
+          if (now - v.windowStart >= OTP_IP_WINDOW_MS) this.otpIpHits.delete(k);
+        }
+        while (this.otpIpHits.size >= 5000) {
+          const oldest = this.otpIpHits.keys().next().value;
+          if (oldest === undefined) break;
+          this.otpIpHits.delete(oldest);
+        }
+      }
+      this.otpIpHits.set(key, { count: 1, windowStart: now });
+      return;
+    }
+    if (bucket.count >= OTP_IP_MAX_REQUESTS) {
+      throw new HttpException(
+        {
+          code: 'OTP_IP_RATE_LIMITED',
+          message: 'Too many OTP requests from this network. Please wait a few minutes.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    bucket.count += 1;
+  }
 
   @Post('otp/send')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send 6-digit login OTP (rate-limited; dev uses 123456)' })
-  sendOtp(@Body() body: unknown) {
+  sendOtp(@Body() body: unknown, @Req() req: RequestMeta) {
+    this.enforceOtpIpLimit(req);
     const dto = parseOrThrow(SendOtpRequestSchema, body);
     return this.authService.sendOtp(dto.phoneE164);
   }
@@ -129,7 +166,8 @@ export class AuthController {
   @Post('email-otp/send')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send 6-digit login OTP via Email (Resend/Brevo; dev uses 123456)' })
-  sendEmailOtp(@Body() body: unknown) {
+  sendEmailOtp(@Body() body: unknown, @Req() req: RequestMeta) {
+    this.enforceOtpIpLimit(req);
     const dto = parseOrThrow(SendEmailOtpRequestSchema, body);
     return this.authService.sendEmailOtp(dto.email);
   }

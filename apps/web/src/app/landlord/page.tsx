@@ -33,7 +33,9 @@ interface MineResponse {
 
 function relativeTime(iso: string | null): string {
   if (!iso) return 'Never confirmed';
-  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return 'Unknown';
+  const diffMin = Math.floor((Date.now() - ts) / 60000);
   if (diffMin < 1) return 'Just now';
   if (diffMin < 60) return `${diffMin}m ago`;
   const hrs = Math.floor(diffMin / 60);
@@ -77,6 +79,7 @@ export default function LandlordDashboardPage() {
       if (res.ok) setData((await res.json()) as MineResponse);
       else setToast(`Could not load your listings (${res.status}). Tap Refresh to retry.`);
       if (vRes.ok) setIncomingVisits((await vRes.json()) as VisitSummary[]);
+      else if (res.ok) setToast(`Could not load incoming visit requests (${vRes.status}).`);
     } catch {
       setToast('Could not reach RoomLelo API. Wait a moment and tap Refresh.');
     } finally {
@@ -102,6 +105,8 @@ export default function LandlordDashboardPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not update visit.');
       }
+    } catch {
+      setToast('Network error updating visit. Please try again.');
     } finally {
       setBusyId(null);
     }

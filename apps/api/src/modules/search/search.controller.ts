@@ -19,12 +19,17 @@ function parseBbox(val?: string) {
   if (!val) return undefined;
   const parts = val.split(',').map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return undefined;
-  return {
-    swLng: parts[0]!,
-    swLat: parts[1]!,
-    neLng: parts[2]!,
-    neLat: parts[3]!,
-  };
+  const [swLng, swLat, neLng, neLat] = parts as [number, number, number, number];
+  if (
+    swLng < -180 || swLng > 180 ||
+    neLng < -180 || neLng > 180 ||
+    swLat < -90 || swLat > 90 ||
+    neLat < -90 || neLat > 90 ||
+    swLng > neLng || swLat > neLat
+  ) {
+    return undefined;
+  }
+  return { swLng, swLat, neLng, neLat };
 }
 
 function toFilters(query: Record<string, string | undefined>): SearchFilterInput {
@@ -48,8 +53,8 @@ function toFilters(query: Record<string, string | undefined>): SearchFilterInput
     confirmedWithinHours: parseFiniteNum(query.confirmedWithinHours),
     bbox: parseBbox(query.bbox),
     sort: (query.sort as SearchSort) || 'recommended',
-    cursor: parseFiniteNum(query.cursor) ?? 0,
-    limit: parseFiniteNum(query.limit) ?? 20,
+    cursor: Math.max(0, Math.floor(parseFiniteNum(query.cursor) ?? 0)),
+    limit: Math.min(50, Math.max(1, Math.floor(parseFiniteNum(query.limit) ?? 20))),
   };
 }
 
@@ -67,7 +72,8 @@ export class SearchController {
   @Get('map-clusters')
   @ApiOperation({ summary: 'Return Uber H3 clusters (zoom < 13) or individual price pins (zoom >= 13)' })
   mapClusters(@Query() query: Record<string, string | undefined>) {
-    const zoom = parseFiniteNum(query.zoom) ?? 12;
+    const rawZoom = parseFiniteNum(query.zoom) ?? 12;
+    const zoom = Math.min(20, Math.max(1, Math.round(rawZoom)));
     return this.searchService.getMapClusters(toFilters(query), zoom);
   }
 

@@ -8,6 +8,7 @@ const rootDir = path.resolve(__dirname, '../..');
 const REQUIRED_FILES = [
   '.dockerignore',
   'Dockerfile.api',
+  'render.yaml',
   'fly.toml',
   'railway.json',
   'apps/web/vercel.json',
@@ -17,6 +18,7 @@ const REQUIRED_FILES = [
   'infra/scripts/migrate_v2_fields.mjs',
   'infra/scripts/migrate_v3_auth_and_media.mjs',
   'infra/scripts/migrate_v4_analytics.mjs',
+  'infra/scripts/migrate_v5_email_otp.mjs',
   'apps/api/dist/main.js',
   'apps/web/.next/BUILD_ID',
 ];
@@ -65,7 +67,7 @@ if (targetUrl) {
   console.log(`Probing ${healthUrl} ...`);
   try {
     const res = await fetch(healthUrl, { signal: AbortSignal.timeout(8000) });
-    const body = await res.json();
+    const body = await res.json().catch(() => ({}));
     console.log(`HTTP ${res.status} -> status=${body.status}, postgres=${body.dependencies?.postgres?.status}`);
     if (!res.ok || body.dependencies?.postgres?.status !== 'ok') {
       failed = true;

@@ -21,10 +21,21 @@ export default function MyVisitsPage() {
   const router = useRouter();
   const { user, ready, apiFetch } = useAuth();
   const [visits, setVisits] = useState<VisitSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await apiFetch('/api/v1/visits/mine');
-    if (res.ok) setVisits((await res.json()) as VisitSummary[]);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiFetch('/api/v1/visits/mine');
+      if (res.ok) setVisits((await res.json()) as VisitSummary[]);
+      else setError(`Could not load visits (${res.status}).`);
+    } catch {
+      setError('Could not reach the RoomLelo API. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }, [apiFetch]);
 
   useEffect(() => {
@@ -50,7 +61,11 @@ export default function MyVisitsPage() {
             <span className="text-slate-300">|</span>
             <span className="font-display text-sm font-bold text-slate-900">My Visits</span>
           </div>
-          <Link href="/" className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+          <Link
+            href="/"
+            aria-label="RoomLelo Home"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white"
+          >
             <Home className="h-4 w-4" />
           </Link>
         </div>
@@ -64,7 +79,17 @@ export default function MyVisitsPage() {
           </Link>
         </div>
 
-        {visits.length === 0 ? (
+        {error && (
+          <Card className="border-red-200 bg-red-50 p-4 text-xs font-medium text-red-900">
+            {error}
+          </Card>
+        )}
+
+        {loading ? (
+          <Card className="p-8 text-center text-sm text-slate-600">
+            Loading your scheduled visits...
+          </Card>
+        ) : visits.length === 0 ? (
           <Card className="p-8 text-center">
             <Calendar className="mx-auto mb-2 h-8 w-8 text-slate-300" />
             <p className="text-sm font-semibold text-slate-800">No visits booked yet</p>
@@ -82,7 +107,7 @@ export default function MyVisitsPage() {
                 <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={statusTone(v.status)}>{v.status.replace('_', ' ')}</Badge>
+                      <Badge tone={statusTone(v.status)}>{v.status.replaceAll('_', ' ')}</Badge>
                       {v.mode === 'instant_captain' && (
                         <Badge tone="live"><Zap className="h-3 w-3" />Instant Captain</Badge>
                       )}

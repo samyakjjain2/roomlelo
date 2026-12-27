@@ -62,14 +62,19 @@ export class TrustController {
       properties?: Record<string, unknown>;
     },
   ) {
-    const fwd = req.headers?.['x-forwarded-for'];
-    const ipKey = (Array.isArray(fwd) ? fwd[0] : fwd?.split(',')[0])?.trim() || req.ip || 'unknown';
+    const ipKey = req.ip?.trim() || 'unknown';
     const now = Date.now();
     const bucket = this.eventHits.get(ipKey);
     if (!bucket || now - bucket.windowStart >= EVENT_RATE_WINDOW_MS) {
-      if (this.eventHits.size > 5000) {
+      if (this.eventHits.size >= 5000) {
         for (const [k, v] of this.eventHits) {
           if (now - v.windowStart >= EVENT_RATE_WINDOW_MS) this.eventHits.delete(k);
+        }
+        // Hard-cap eviction prevents unbounded memory growth under spoofed IP bursts
+        while (this.eventHits.size >= 5000) {
+          const oldestKey = this.eventHits.keys().next().value;
+          if (oldestKey === undefined) break;
+          this.eventHits.delete(oldestKey);
         }
       }
       this.eventHits.set(ipKey, { count: 1, windowStart: now });
@@ -170,7 +175,13 @@ export class TrustController {
     @CurrentUser() user: AccessTokenPayload,
     @Body() body?: { action?: 'approve' | 'reject' },
   ) {
-    return this.service.verifyListing(id, user.sub, body?.action === 'reject' ? 'reject' : 'approve');
+    if (body?.action !== 'approve' && body?.action !== 'reject') {
+      throw new BadRequestException({
+        code: 'INVALID_MODERATION_ACTION',
+        message: 'action must be either "approve" or "reject".',
+      });
+    }
+    return this.service.verifyListing(id, user.sub, body.action);
   }
 
   @Post('admin/reports/:id/resolve')
@@ -184,7 +195,13 @@ export class TrustController {
     @CurrentUser() user: AccessTokenPayload,
     @Body() body?: { resolution?: 'valid_pause' | 'dismiss' },
   ) {
-    return this.service.resolveReport(id, user.sub, body?.resolution === 'dismiss' ? 'dismiss' : 'valid_pause');
+    if (body?.resolution !== 'valid_pause' && body?.resolution !== 'dismiss') {
+      throw new BadRequestException({
+        code: 'INVALID_RESOLUTION',
+        message: 'resolution must be either "valid_pause" or "dismiss".',
+      });
+    }
+    return this.service.resolveReport(id, user.sub, body.resolution);
   }
 
   @Post('admin/freshness-sweep')

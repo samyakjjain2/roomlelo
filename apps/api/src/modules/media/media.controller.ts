@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  PayloadTooLargeException,
   Post,
   Put,
   Query,
@@ -24,9 +25,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { AccessTokenPayload } from '../auth/token.util';
 import { MediaService } from './media.service';
 
+const MAX_RAW_UPLOAD_BYTES = 26 * 1024 * 1024;
+
 interface RawBodyRequest {
   body?: unknown;
   on: (event: string, listener: (chunk?: Buffer) => void) => void;
+  destroy?: () => void;
 }
 
 interface HttpResponse {
@@ -35,17 +39,47 @@ interface HttpResponse {
   status: (code: number) => HttpResponse;
   send: (body: unknown) => void;
   end: () => void;
+  on?: (event: string, listener: () => void) => void;
 }
 
 async function readBinaryBody(req: RawBodyRequest): Promise<Buffer> {
-  if (Buffer.isBuffer(req.body)) return req.body;
+  if (Buffer.isBuffer(req.body)) {
+    if (req.body.byteLength > MAX_RAW_UPLOAD_BYTES) {
+      throw new PayloadTooLargeException({
+        code: 'UPLOAD_TOO_LARGE',
+        message: 'Upload exceeds maximum allowed size (25 MB).',
+      });
+    }
+    return req.body;
+  }
   return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
+    let total = 0;
+    let aborted = false;
     req.on('data', (chunk?: Buffer) => {
-      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      if (aborted || !chunk) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.byteLength;
+      if (total > MAX_RAW_UPLOAD_BYTES) {
+        aborted = true;
+        chunks.length = 0;
+        req.destroy?.();
+        reject(
+          new PayloadTooLargeException({
+            code: 'UPLOAD_TOO_LARGE',
+            message: 'Upload exceeds maximum allowed size (25 MB).',
+          }),
+        );
+        return;
+      }
+      chunks.push(buf);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', (err?: Buffer) => reject(err));
+    req.on('end', () => {
+      if (!aborted) resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (err?: Buffer) => {
+      if (!aborted) reject(err);
+    });
   });
 }
 
@@ -106,8 +140,13 @@ export class MediaController {
   streamFile(@Param('assetId') assetId: string, @Res() res: HttpResponse & NodeJS.WritableStream) {
     const { filePath, mimeType } = this.mediaService.getFileForStream(assetId);
     res.setHeader('Content-Type', mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     const stream = fs.createReadStream(filePath);
+    res.on?.('close', () => {
+      if (!stream.destroyed) stream.destroy();
+    });
     stream.on('error', () => {
       if (!res.headersSent) {
         res.status(404).send({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });

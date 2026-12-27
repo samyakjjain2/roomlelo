@@ -23,16 +23,19 @@ async function main() {
     return;
   }
 
+  const normalizedUrl = databaseUrl.includes('neon.tech')
+    ? databaseUrl.replace(/sslmode=(?:require|prefer|verify-ca)\b/gi, 'sslmode=verify-full')
+    : databaseUrl;
   const useSsl =
-    databaseUrl.includes('neon.tech') ||
-    databaseUrl.includes('sslmode=require') ||
-    databaseUrl.includes('supabase.co');
+    normalizedUrl.includes('neon.tech') ||
+    normalizedUrl.includes('sslmode=') ||
+    normalizedUrl.includes('supabase.co');
 
   const sql = fs.readFileSync(schemaPath, 'utf8');
   const client = new pg.Client({
-    connectionString: databaseUrl,
+    connectionString: normalizedUrl,
     connectionTimeoutMillis: 10000,
-    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    ...(useSsl ? { ssl: { rejectUnauthorized: process.env.NODE_ENV === 'production' } } : {}),
   });
 
   console.log(`Connecting to Neon/PostgreSQL (${databaseUrl.replace(/:[^:@]+@/, ':***@')}) ...`);

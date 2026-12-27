@@ -37,13 +37,21 @@ export default function HraReceiptGeneratorPage() {
   const validPan = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(landlordPan.trim());
   const stampRequired = paymentMode === 'Cash' && safeRent > 5000;
 
+  const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth.trim());
+  const panProvided = landlordPan.trim().length > 0;
+
   const missingFields: string[] = [];
   if (tenantName.trim().length < 2) missingFields.push('Tenant Full Name');
-  if (safeRent <= 0) missingFields.push('Monthly Rent');
+  if (safeRent < 1000) missingFields.push('Monthly Rent (min ₹1,000)');
+  if (!validMonth) missingFields.push('valid Start Month');
   if (safeMonths < 1) missingFields.push('# of Months (1–12)');
   if (propertyAddress.trim().length < 5) missingFields.push('Rented Property Address');
   if (landlordName.trim().length < 2) missingFields.push('Landlord Full Name');
-  if (panRequired && !validPan) missingFields.push('valid Landlord PAN (required > ₹1L/yr)');
+  if (panRequired && !validPan) {
+    missingFields.push('valid Landlord PAN (required > ₹1L/yr)');
+  } else if (panProvided && !validPan) {
+    missingFields.push('valid 10-character Landlord PAN');
+  }
   const canPrint = missingFields.length === 0;
 
   const receipts = useMemo(
@@ -203,13 +211,13 @@ export default function HraReceiptGeneratorPage() {
                   <div className="text-right tabular-nums">
                     <div className="text-[11px] text-slate-500">Amount Received</div>
                     <div className="font-display text-xl font-bold text-slate-900">
-                      {formatInrFromPaise(monthlyRent * 100)}
+                      {formatInrFromPaise(safeRent * 100)}
                     </div>
                   </div>
                 </div>
 
                 <p className="mt-4 text-sm leading-relaxed text-slate-700">
-                  Received sum of <strong>{formatInrFromPaise(monthlyRent * 100)}</strong> via{' '}
+                  Received sum of <strong>{formatInrFromPaise(safeRent * 100)}</strong> via{' '}
                   <strong>{paymentMode}</strong> from <strong>{tenantName || '________________'}</strong>{' '}
                   towards house rent for the month of <strong>{month}</strong> for the property situated at:{' '}
                   <strong>{propertyAddress || '________________'}</strong>.

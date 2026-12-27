@@ -12,17 +12,29 @@ interface DependencyStatus {
 
 @Injectable()
 export class HealthService {
+  private cachedOptional: {
+    expiresAt: number;
+    redis: DependencyStatus;
+    typesense: DependencyStatus;
+  } | null = null;
+
   constructor(
     private readonly config: ConfigService,
     private readonly db: DatabaseService,
   ) {}
 
   async checkAll(): Promise<HealthResponse> {
+    const now = Date.now();
+    const useCache = this.cachedOptional && now < this.cachedOptional.expiresAt;
     const [postgres, redis, typesense] = await Promise.all([
       this.checkPostgres(),
-      this.checkRedis(),
-      this.checkTypesense(),
+      useCache ? Promise.resolve(this.cachedOptional!.redis) : this.checkRedis(),
+      useCache ? Promise.resolve(this.cachedOptional!.typesense) : this.checkTypesense(),
     ]);
+
+    if (!useCache) {
+      this.cachedOptional = { expiresAt: now + 10_000, redis, typesense };
+    }
 
     const leanMode = postgres.status === 'ok';
 
@@ -41,23 +53,26 @@ export class HealthService {
     if (!this.db.isConnected) {
       return {
         status: 'down',
-        detail: 'Database pool not connected (check DATABASE_URL in .env)',
+        detail: 'Database unavailable',
       };
     }
     const start = Date.now();
     try {
       await this.db.query('SELECT 1');
       return { status: 'ok', latencyMs: Date.now() - start };
-    } catch (err) {
+    } catch {
       return {
         status: 'down',
-        detail: err instanceof Error ? err.message : 'unreachable',
+        detail: 'unreachable',
       };
     }
   }
 
   private async checkRedis(): Promise<DependencyStatus> {
-    const url = this.config.get<string>('REDIS_URL') ?? 'redis://localhost:6379';
+    const url = this.config.get<string>('REDIS_URL')?.trim();
+    if (!url) {
+      return { status: 'down', detail: 'not configured' };
+    }
     const start = Date.now();
     const redis = new Redis(url, {
       connectTimeout: 1200,
@@ -73,10 +88,10 @@ export class HealthService {
         status: pong === 'PONG' ? 'ok' : 'degraded',
         latencyMs: Date.now() - start,
       };
-    } catch (err) {
+    } catch {
       return {
         status: 'down',
-        detail: err instanceof Error ? err.message : 'unreachable',
+        detail: 'unreachable',
       };
     } finally {
       redis.disconnect();
@@ -84,24 +99,30 @@ export class HealthService {
   }
 
   private async checkTypesense(): Promise<DependencyStatus> {
-    const host = this.config.get<string>('TYPESENSE_HOST') ?? 'localhost';
+    const host = this.config.get<string>('TYPESENSE_HOST')?.trim();
+    if (!host) {
+      return { status: 'down', detail: 'not configured' };
+    }
     const port = this.config.get<string>('TYPESENSE_PORT') ?? '8108';
-    const protocol = this.config.get<string>('TYPESENSE_PROTOCOL') ?? 'http';
+    const rawProto = (this.config.get<string>('TYPESENSE_PROTOCOL') ?? 'http').toLowerCase();
+    const protocol = rawProto === 'https' ? 'https' : 'http';
+    const apiKey = this.config.get<string>('TYPESENSE_API_KEY')?.trim();
     const start = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
     try {
       const res = await fetch(`${protocol}://${host}:${port}/health`, {
+        ...(apiKey ? { headers: { 'X-TYPESENSE-API-KEY': apiKey } } : {}),
         signal: controller.signal,
       });
       if (res.ok) {
         return { status: 'ok', latencyMs: Date.now() - start };
       }
       return { status: 'degraded', detail: `HTTP ${res.status}` };
-    } catch (err) {
+    } catch {
       return {
         status: 'down',
-        detail: err instanceof Error ? err.message : 'unreachable',
+        detail: 'unreachable',
       };
     } finally {
       clearTimeout(timer);

@@ -9,5 +9,5 @@ dotenv.config({ path: path.join(rootDir, '.env') });
 console.log(
   'Demo seed data has been removed for the clean Indore, Madhya Pradesh launch.\n' +
     'Onboard real properties via http://localhost:3000/landlord/new.\n' +
-    'Tip: Set ADMIN_PHONES=+91XXXXXXXXXX in .env to grant yourself Admin access on OTP login.',
+    'Tip: Set ADMIN_EMAILS=you@gmail.com (for Google/email login) or ADMIN_PHONES=+91XXXXXXXXXX in .env to grant yourself Admin access.',
 );

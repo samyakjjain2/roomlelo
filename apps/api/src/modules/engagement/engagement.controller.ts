@@ -73,6 +73,12 @@ export class AlertsController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a saved search alert' })
   remove(@CurrentUser() user: AccessTokenPayload, @Param('id') id: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      throw new BadRequestException({
+        code: 'INVALID_ALERT_ID',
+        message: 'Alert id must be a valid UUID.',
+      });
+    }
     return this.service.deleteAlert(user.sub, id);
   }
 }

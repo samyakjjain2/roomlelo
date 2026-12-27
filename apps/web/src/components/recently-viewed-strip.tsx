@@ -46,8 +46,8 @@ export function RecentlyViewedStrip() {
             href={`/listings/${encodeURIComponent(item.slug)}`}
             className="w-56 shrink-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-teal-400 hover:shadow-sm"
           >
-            <div className="text-[10px] font-semibold uppercase text-teal-700">
-              {item.bhkType.replace('_', ' ')} · {item.locality.split(' ')[0]}
+            <div className="truncate text-[10px] font-semibold uppercase text-teal-700">
+              {item.bhkType.replaceAll('_', ' ')} · {item.locality}
             </div>
             <div className="mt-0.5 truncate text-xs font-bold text-slate-900">
               {item.title}

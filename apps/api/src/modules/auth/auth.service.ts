@@ -70,17 +70,17 @@ export class AuthService {
 
   private async dispatchMsg91Otp(phoneE164: string, otp: string): Promise<void> {
     const mobile = phoneE164.replace(/\D/g, '');
-    const url = new URL('https://control.msg91.com/api/v5/otp');
-    url.searchParams.set('template_id', this.msg91TemplateId);
-    url.searchParams.set('mobile', mobile);
-    url.searchParams.set('otp', otp);
-
-    const res = await fetch(url.toString(), {
+    const res = await fetch('https://control.msg91.com/api/v5/otp', {
       method: 'POST',
       headers: {
         authkey: this.msg91AuthKey,
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify({
+        template_id: this.msg91TemplateId,
+        mobile,
+        otp,
+      }),
       signal: AbortSignal.timeout(8000),
     });
 
@@ -141,7 +141,11 @@ export class AuthService {
         throw err;
       }
     } else {
-      this.logger.log(`[DEV/BETA OTP] ${phoneE164} -> ${otp}`);
+      if (!this.isProd) {
+        this.logger.log(`[DEV OTP] ${phoneE164} -> ${otp}`);
+      } else {
+        this.logger.log(`[BETA DEV OTP] Issued OTP for ${phoneE164.slice(0, 5)}*****`);
+      }
     }
 
     return {
@@ -257,7 +261,11 @@ export class AuthService {
         );
       }
     } else {
-      this.logger.log(`[DEV/BETA EMAIL OTP] ${email} -> ${otp}`);
+      if (!this.isProd) {
+        this.logger.log(`[DEV EMAIL OTP] ${email} -> ${otp}`);
+      } else {
+        this.logger.log(`[BETA DEV EMAIL OTP] Issued OTP for ${email.replace(/(.).+(@.+)/, '$1***$2')}`);
+      }
     }
 
     return {

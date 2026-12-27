@@ -87,9 +87,15 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
 
   const loadConsents = useCallback(async () => {
-    const res = await apiFetch('/api/v1/consents');
-    if (res.ok) {
-      setConsents((await res.json()) as ConsentRecord[]);
+    try {
+      const res = await apiFetch('/api/v1/consents');
+      if (res.ok) {
+        setConsents((await res.json()) as ConsentRecord[]);
+      } else {
+        setStatusMsg('Could not load your privacy preferences right now.');
+      }
+    } catch {
+      setStatusMsg('Network error loading privacy preferences.');
     }
   }, [apiFetch]);
 

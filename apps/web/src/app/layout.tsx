@@ -6,7 +6,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'RoomLelo — Verified Rooms & Flats, On Demand',
   description:
-    'Find field-verified private rooms and flats with instant visit dispatch, true monthly cost transparency, and escrow-protected booking.',
+    'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
 };
 
 export default function RootLayout({

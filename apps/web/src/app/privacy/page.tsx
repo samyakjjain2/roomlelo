@@ -24,9 +24,15 @@ export default function PrivacyPage() {
         <h2 className="text-lg font-bold text-slate-900">1. What We Collect</h2>
         <p>
           We collect only the information needed to connect seekers, property owners, and verified
-          Visit Captains for private rooms and whole flats: phone number (OTP login), full name,
-          optional email, listing photos/location coordinates submitted by owners, visit timestamps,
-          and DPDP consent records.
+          Visit Captains for private rooms and whole flats: email address (via Google Sign-In or
+          email login), full name, optional phone number, listing photos/location coordinates
+          submitted by owners, visit timestamps, basic usage analytics, and DPDP consent records.
+        </p>
+        <p>
+          Sign-in uses Google Identity Services when enabled, and optional product telemetry may be
+          sent to our database and PostHog (opt out anytime via <code>localStorage</code> key{' '}
+          <code>rl_analytics_opt_out=1</code>). Session tokens are stored in browser{' '}
+          <code>localStorage</code> and an <code>HttpOnly</code> rotating refresh cookie.
         </p>
       </section>
 
@@ -45,8 +51,9 @@ export default function PrivacyPage() {
           Core account, listing, consent, and audit records are stored in encrypted PostgreSQL
           infrastructure with TLS in transit. Login, visit check-in, and move-in OTP codes are
           hashed with domain-separated <strong>HMAC-SHA256</strong> using a server-side secret
-          (never stored in plaintext) and protected by expiry and attempt limits. Refresh tokens
-          are hashed with SHA-256 and rotated on every refresh.
+          (<code>OTP_HMAC_SECRET</code>, falling back to <code>JWT_ACCESS_SECRET</code> if unset)
+          and protected by expiry and attempt limits. Refresh tokens are hashed with SHA-256 and
+          rotated on every refresh.
         </p>
         <p>
           Uploaded listing photos are currently checked for <strong>exact duplicates</strong> via

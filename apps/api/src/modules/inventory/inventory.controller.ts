@@ -113,7 +113,8 @@ export class InventoryController {
       listing.status === 'reserved';
     if (isPublic) return listing;
 
-    const rawToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const bearerMatch = authHeader?.match(/^\s*Bearer\s+(\S+)\s*$/i);
+    const rawToken = bearerMatch?.[1] ?? '';
     const viewer = rawToken
       ? verifyAccessJwt(rawToken, resolveJwtAccessSecret(this.config.get<string>('JWT_ACCESS_SECRET')))
       : null;
@@ -165,6 +166,15 @@ export class InventoryController {
         code: 'APPROVAL_REQUIRES_ADMIN',
         message: 'Only Trust & Safety admins can approve listings in production.',
       });
+    }
+    if (!isAdminUser(user)) {
+      const listing = this.store.findByIdOrSlug(id);
+      if (listing.ownerId !== user.sub) {
+        throw new BadRequestException({
+          code: 'APPROVAL_FORBIDDEN',
+          message: 'You can only approve your own listing in development mode.',
+        });
+      }
     }
     return this.store.approve(id);
   }

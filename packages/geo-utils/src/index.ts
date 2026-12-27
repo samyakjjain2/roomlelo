@@ -17,6 +17,12 @@ export interface H3Indices {
  * for any property or captain coordinate.
  */
 export function computeH3Indices(lat: number, lng: number): H3Indices {
+  if (
+    !Number.isFinite(lat) || !Number.isFinite(lng) ||
+    lat < -90 || lat > 90 || lng < -180 || lng > 180
+  ) {
+    throw new RangeError(`Invalid coordinates for H3 indexing: lat=${lat}, lng=${lng}`);
+  }
   const res8Hex = latLngToCell(lat, lng, 8);
   const res9Hex = latLngToCell(lat, lng, 9);
   return {
@@ -48,7 +54,8 @@ export function haversineMeters(a: LatLng, b: LatLng): number {
   const h =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+  const clamped = Math.min(1, Math.max(0, Math.sqrt(Math.max(0, h))));
+  return Math.round(2 * R * Math.asin(clamped));
 }
 
 /**
@@ -114,7 +121,14 @@ export const INDORE_LOCALITY_NAMES: Record<string, string> = Object.fromEntries(
 export const INDORE_LOCALITY_SLUGS: string[] = INDORE_LOCALITIES.map((l) => l.slug);
 
 export function normalizeLocalityHubName(locality: string): string {
-  const lower = locality.trim().toLowerCase();
+  const cleaned = locality.trim().replace(/\s+/g, ' ');
+  const lower = cleaned.toLowerCase();
+  if (!lower) return '';
   if (lower.includes('palasia')) return 'Palasia';
-  return locality.trim();
+  const known = INDORE_LOCALITIES.find((l) => l.name.toLowerCase() === lower);
+  if (known) return known.name;
+  return cleaned
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
 }

@@ -4,13 +4,23 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  if (
-    process.env.NODE_ENV === 'production' &&
-    !(process.env.JWT_ACCESS_SECRET ?? '').trim()
-  ) {
-    throw new Error(
-      'FATAL: JWT_ACCESS_SECRET must be set in production before starting roomlelo-api.',
-    );
+  if (process.env.NODE_ENV === 'production') {
+    const jwtSecret = (process.env.JWT_ACCESS_SECRET ?? '').trim();
+    if (!jwtSecret) {
+      throw new Error(
+        'FATAL: JWT_ACCESS_SECRET must be set in production before starting roomlelo-api.',
+      );
+    }
+    if (jwtSecret.length < 32) {
+      console.warn(
+        'WARNING: JWT_ACCESS_SECRET is shorter than 32 characters; rotate to a strong random secret.',
+      );
+    }
+    if (!(process.env.OTP_HMAC_SECRET ?? '').trim()) {
+      console.warn(
+        'WARNING: OTP_HMAC_SECRET is unset; sharing JWT_ACCESS_SECRET for OTP HMAC hashing.',
+      );
+    }
   }
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
@@ -34,6 +44,9 @@ async function bootstrap() {
     next();
   });
 
+  const swaggerEnabled =
+    process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
+
   // Friendly root landing response so visiting the API URL directly returns 200 OK
   instance.get?.('/', (_req, res) => {
     res.json({
@@ -42,7 +55,7 @@ async function bootstrap() {
       city: 'Indore',
       scope: 'rooms_and_flats_v1',
       health: '/api/v1/health',
-      docs: '/api/docs',
+      ...(swaggerEnabled ? { docs: '/api/docs' } : {}),
     });
   });
 
@@ -77,8 +90,6 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
-  const swaggerEnabled =
-    process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('RoomLelo API')

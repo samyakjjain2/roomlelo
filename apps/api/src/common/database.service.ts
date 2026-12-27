@@ -43,6 +43,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     }
 
     const pool = createPgPool(url, 5000);
+    // Prevent idle Neon/Postgres backend disconnects from crashing the Node process
+    pool.on('error', (err) => {
+      this.logger.warn(
+        `Unexpected idle PostgreSQL pool error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
     try {
       await pool.query('SELECT 1');
       this.poolInstance = pool;

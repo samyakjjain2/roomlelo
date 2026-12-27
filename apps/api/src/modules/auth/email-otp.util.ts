@@ -50,10 +50,13 @@ function parseFromHeader(raw?: string, provider: 'brevo' | 'resend' = 'resend'):
     throw new Error('EMAIL_FROM must be set to your verified Brevo sender address.');
   }
   const match = /^([^<]+)<([^>]+)>$/.exec(value);
-  if (match) {
-    return { name: match[1]!.trim(), email: match[2]!.trim() };
+  const parsed = match
+    ? { name: match[1]!.trim(), email: match[2]!.trim() }
+    : { name: 'RoomLelo', email: value };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.email)) {
+    throw new Error(`EMAIL_FROM contains an invalid sender email address: "${parsed.email}"`);
   }
-  return { name: 'RoomLelo', email: value };
+  return parsed;
 }
 
 /**
@@ -89,13 +92,14 @@ export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEm
       const body = await res.text().catch(() => '');
       throw new Error(`Brevo API failed (${res.status}): ${body.slice(0, 200)}`);
     }
-    const data = (await res.json()) as { messageId?: string };
+    const data = (await res.json().catch(() => ({}))) as { messageId?: string };
     return { provider: 'brevo', messageId: data.messageId ?? null };
   }
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (resendKey) {
-    const from = process.env.EMAIL_FROM?.trim() || 'RoomLelo <onboarding@resend.dev>';
+    const sender = parseFromHeader(process.env.EMAIL_FROM, 'resend');
+    const from = `${sender.name} <${sender.email}>`;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -115,7 +119,7 @@ export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEm
       const body = await res.text().catch(() => '');
       throw new Error(`Resend API failed (${res.status}): ${body.slice(0, 200)}`);
     }
-    const data = (await res.json()) as { id?: string };
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
     return { provider: 'resend', messageId: data.id ?? null };
   }
 

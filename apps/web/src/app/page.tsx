@@ -105,6 +105,7 @@ export default function HomePage() {
   >({});
 
   useEffect(() => {
+    let active = true;
     void (async () => {
       try {
         const [searchRes, locRes] = await Promise.all([
@@ -115,8 +116,10 @@ export default function HomePage() {
             signal: AbortSignal.timeout(6000),
           }),
         ]);
-        if (searchRes.ok) setFeatured((await searchRes.json()) as SearchListingsResponse);
-        if (locRes.ok) {
+        if (active && searchRes.ok) {
+          setFeatured((await searchRes.json()) as SearchListingsResponse);
+        }
+        if (active && locRes.ok) {
           const rows = (await locRes.json()) as Array<{
             slug: string;
             count: number;
@@ -130,6 +133,9 @@ export default function HomePage() {
         // Keep hero fully usable when API is cold
       }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   function handleSearch(e?: React.FormEvent) {
@@ -180,7 +186,7 @@ export default function HomePage() {
             {user ? (
               <Link href="/account" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
                 <UserCircle2 className="h-4 w-4" />
-                {user.fullName.split(' ')[0]}
+                {user.fullName.trim().split(/\s+/)[0] || 'Account'}
               </Link>
             ) : (
               <Link href="/login" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
@@ -447,7 +453,7 @@ export default function HomePage() {
                               {formatInrFromPaise(item.rentMonthlyPaise)}
                             </span>
                             <span className="text-[11px] font-medium text-slate-500">
-                              /mo · Total {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}
+                              /mo · {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)} {item.electricityBasis === 'included_in_rent' ? '(incl. elec.)' : '+ elec.'}
                             </span>
                           </div>
                           <span className="text-xs font-bold text-[#0b6e63]">View →</span>
