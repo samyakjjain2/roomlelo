@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { Button, buttonClasses, Card } from '@roomrenter/ui';
+import { reportClientError } from '../lib/sentry-client';
 
 export default function AppError({
   error,
@@ -14,6 +15,7 @@ export default function AppError({
 }) {
   useEffect(() => {
     console.error('RoomLelo UI error:', error);
+    reportClientError(error, { boundary: 'app_error' });
   }, [error]);
 
   return (

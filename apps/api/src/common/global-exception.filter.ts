@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { reportApiError } from './sentry.util';
 
 interface HttpRequestLike {
   method?: string;
@@ -100,6 +101,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       this.logger.error(
         `[${requestId}] ${req.method ?? 'HTTP'} ${req.url ?? ''} -> ${mapped.status}: ${stack}`,
       );
+      void reportApiError(exception, {
+        requestId,
+        method: req.method,
+        url: req.url,
+      });
     }
 
     if (res.headersSent) return;

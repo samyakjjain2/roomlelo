@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
+import { reportApiError } from './common/sentry.util';
 
 async function bootstrap() {
   if (process.env.NODE_ENV === 'production') {
@@ -30,10 +31,13 @@ async function bootstrap() {
 
   process.on('unhandledRejection', (reason) => {
     console.error('Unhandled Promise rejection:', reason);
+    void reportApiError(reason, { tags: { source: 'unhandledRejection' } });
   });
   process.on('uncaughtException', (err) => {
     console.error('Uncaught exception:', err);
-    void app.close().finally(() => process.exit(1));
+    void reportApiError(err, { tags: { source: 'uncaughtException' } }).finally(() =>
+      void app.close().finally(() => process.exit(1)),
+    );
   });
 
   // Baseline security headers & remove server fingerprint

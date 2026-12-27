@@ -24,6 +24,7 @@ import { createRazorpayOrder } from '../apps/api/dist/modules/booking/razorpay.u
 import { createLeegalityAgreement } from '../apps/api/dist/modules/booking/leegality.util.js';
 import { initiateExotelBridge } from '../apps/api/dist/modules/comms/exotel.util.js';
 import { mapExceptionToResponse } from '../apps/api/dist/common/global-exception.filter.js';
+import { buildSentryEventPayload, parseSentryDsn } from '../apps/api/dist/common/sentry.util.js';
 
 // --- Geo / H3 / INR Formatting ---
 test('computeH3Indices returns deterministic Res-8 and Res-9 hex & int64 indices', () => {
@@ -338,4 +339,22 @@ test('mapExceptionToResponse maps Postgres errors safely and hides internals', (
   assert.equal(unknown.status, 500);
   assert.equal(unknown.code, 'INTERNAL_SERVER_ERROR');
   assert.ok(!unknown.message.includes('password'));
+});
+
+test('Sentry DSN parser & event builder handle valid and invalid DSNs safely', () => {
+  assert.equal(parseSentryDsn(''), null);
+  assert.equal(parseSentryDsn('not-a-dsn'), null);
+  const parsed = parseSentryDsn('https://abc123@o42.ingest.sentry.io/987654');
+  assert.deepEqual(parsed, {
+    envelopeUrl: 'https://o42.ingest.sentry.io/api/987654/envelope/',
+    publicKey: 'abc123',
+  });
+  const ev = buildSentryEventPayload(new Error('Boom'), {
+    requestId: 'req-12345678',
+    method: 'GET',
+    url: '/api/v1/health',
+  });
+  assert.equal(ev.level, 'error');
+  assert.equal(ev.tags.requestId, 'req-12345678');
+  assert.equal(ev.exception.values[0].value, 'Boom');
 });
