@@ -136,7 +136,12 @@ export default function LandlordDashboardPage() {
         method: 'POST',
       });
       if (res.ok) {
-        setToast('Availability confirmed! Freshness reset to 100% and listing is Active.');
+        const updated = (await res.json()) as ListingSummary;
+        setToast(
+          updated.status === 'active_verified'
+            ? 'Listing is now Active & live to seekers (freshness reset to 100%).'
+            : `Freshness updated to 100%. Current status: "${updated.status.replace('_', ' ')}".`,
+        );
         await loadMine();
       } else {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
@@ -164,7 +169,10 @@ export default function LandlordDashboardPage() {
     }
   }
 
-  async function handleStatus(id: string, status: 'auto_paused' | 'occupied' | 'active_verified') {
+  async function handleStatus(
+    id: string,
+    status: 'auto_paused' | 'occupied' | 'active_verified' | 'pending_verification',
+  ) {
     setBusyId(id);
     setToast(null);
     try {
@@ -457,25 +465,49 @@ export default function LandlordDashboardPage() {
 
                         {/* Actions */}
                         <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant={item.status === 'stale_warning' ? 'accent' : 'primary'}
-                            disabled={busyId === item.id}
-                            onClick={() => void handleConfirm(item.id)}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Still Available
-                          </Button>
-                          {item.status === 'pending_verification' && (
+                          {item.status === 'draft' && (
                             <Button
                               size="sm"
-                              variant="secondary"
+                              variant="primary"
                               disabled={busyId === item.id}
-                              onClick={() => void handleApprove(item.id)}
+                              onClick={() => void handleStatus(item.id, 'pending_verification')}
                             >
-                              Approve (Dev)
+                              Submit for Review
                             </Button>
                           )}
+                          {(item.status === 'occupied' || item.status === 'auto_paused') && (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              disabled={busyId === item.id}
+                              onClick={() => void handleConfirm(item.id)}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Mark Available Again
+                            </Button>
+                          )}
+                          {(item.status === 'active_verified' || item.status === 'stale_warning') && (
+                            <Button
+                              size="sm"
+                              variant={item.status === 'stale_warning' ? 'accent' : 'primary'}
+                              disabled={busyId === item.id}
+                              onClick={() => void handleConfirm(item.id)}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Still Available
+                            </Button>
+                          )}
+                          {item.status === 'pending_verification' &&
+                            (user?.roles.includes('admin') || user?.roles.includes('trust_safety')) && (
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                disabled={busyId === item.id}
+                                onClick={() => void handleApprove(item.id)}
+                              >
+                                Approve &amp; Publish
+                              </Button>
+                            )}
                           {item.status === 'active_verified' && (
                             <Button
                               size="sm"
@@ -487,7 +519,7 @@ export default function LandlordDashboardPage() {
                               Pause
                             </Button>
                           )}
-                          {item.status !== 'occupied' && (
+                          {(item.status === 'active_verified' || item.status === 'stale_warning') && (
                             <Button
                               size="sm"
                               variant="ghost"

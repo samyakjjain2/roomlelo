@@ -465,12 +465,16 @@ export class InventoryStore implements OnModuleInit {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
     const nextStatus: ListingSummary['status'] =
-      listing.status === 'stale_warning' || listing.status === 'auto_paused'
+      listing.status === 'stale_warning' ||
+      listing.status === 'auto_paused' ||
+      listing.status === 'occupied'
         ? 'active_verified'
         : listing.status;
     if (this.pool) {
       await this.pool.query(
-        `UPDATE listings SET freshness_score = 100, last_confirmed_at = NOW(), status = $2 WHERE id = $1`,
+        `UPDATE listings SET freshness_score = 100, last_confirmed_at = NOW(), status = $2${
+          nextStatus === 'active_verified' ? ', reserved_until = NULL' : ''
+        } WHERE id = $1`,
         [listing.id, nextStatus],
       );
     }
