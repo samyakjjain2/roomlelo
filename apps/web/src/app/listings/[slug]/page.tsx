@@ -138,6 +138,19 @@ export default async function ListingDetailPage({
     },
   };
 
+  const isSafePublicImage = (url?: string) =>
+    Boolean(url) &&
+    !(
+      process.env.NODE_ENV === 'production' &&
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url!)
+    );
+  const heroPhotoUrl = isSafePublicImage(item.media[0]?.url) ? item.media[0]!.url : null;
+  const electricityLabel =
+    item.electricityBasis === 'included_in_rent'
+      ? 'electricity included'
+      : '+ electricity';
+  const verificationBadgeLabel =
+    item.status === 'active_verified' ? 'Owner Listing Approved' : 'Pending Review';
   const applianceEntries = Object.entries(item.appliances ?? {}).filter(([, v]) => v);
   const tenantPrefList = Array.isArray(item.tenantPref)
     ? item.tenantPref
@@ -199,27 +212,27 @@ export default async function ListingDetailPage({
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
         {/* Hero Media */}
         <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-900">
-          {item.media[0]?.url ? (
+          {heroPhotoUrl ? (
             <img
-              src={item.media[0].url}
+              src={heroPhotoUrl}
               alt={item.title}
               className="h-72 w-full object-cover sm:h-96"
             />
           ) : (
-            <div className="flex h-64 flex-col items-center justify-center gap-2 text-white/80 sm:h-80">
+            <div className="flex h-64 flex-col items-center justify-center gap-2 px-4 text-center text-white/85 sm:h-80">
               <Home className="h-12 w-12 text-teal-300" />
               <span className="text-sm font-semibold uppercase tracking-widest">
                 {item.bhkType.replace('_', ' ')} · {item.furnishing.replace('_', ' ')}
               </span>
-              <span className="text-xs text-slate-300">
-                Field-verified photos uploaded via RoomLelo live capture
+              <span className="text-xs text-slate-200">
+                Photos pending cloud upload for this listing
               </span>
             </div>
           )}
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
             <Badge tone="verified">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {item.verificationTier.replace('_', ' ')}
+              {verificationBadgeLabel}
             </Badge>
             {item.instantVisitReady && (
               <Badge tone="live">
@@ -227,9 +240,6 @@ export default async function ListingDetailPage({
                 Instant Visit Ready
               </Badge>
             )}
-          </div>
-          <div className="absolute bottom-4 right-4 rounded-full bg-black/55 px-3 py-1 font-mono text-[11px] text-white backdrop-blur">
-            H3-9: {item.h3Res9}
           </div>
         </div>
 
@@ -369,11 +379,13 @@ export default async function ListingDetailPage({
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   True Monthly Cost
                 </div>
-                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                <div className="mt-1 flex flex-wrap items-baseline gap-1.5 tabular-nums">
                   <span className="font-display text-3xl font-bold text-slate-900">
                     {formatInrFromPaise(trueMonthlyPaise)}
                   </span>
-                  <span className="text-xs text-slate-500">/ month total</span>
+                  <span className="text-xs font-medium text-slate-700">
+                    / month {electricityLabel}
+                  </span>
                 </div>
               </div>
 
@@ -412,9 +424,9 @@ export default async function ListingDetailPage({
                 title={item.title}
               />
 
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-                <strong>Scam Shield:</strong> Zero advance UPI required to visit. Never transfer
-                token money directly to anyone outside RoomLelo Escrow.
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-950">
+                <strong>Safety Note:</strong> Never transfer advance token money or visiting fees
+                before physically inspecting the property. Online escrow booking is coming soon in beta.
               </div>
             </Card>
           </div>

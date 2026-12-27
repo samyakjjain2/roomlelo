@@ -278,17 +278,21 @@ export default function HomePage() {
           </form>
 
           {/* Subtle Calm Proof Line */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-700">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
-              Exact meter &amp; deposit shown
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              Free to browse &amp; visit
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              One-time fee on booking: 35% (Room) / 50% (Flat)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
               Duplicate photo checks on upload
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
               DPDP Act 2023 compliant
             </span>
           </div>
@@ -384,7 +388,8 @@ export default function HomePage() {
                   <Link key={item.id} href={`/listings/${item.slug}`}>
                     <Card className="group flex h-full flex-col overflow-hidden hover:-translate-y-1 hover:border-[#0b6e63]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
                       <div className="relative flex h-44 items-end justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-[#0b6e63] p-4 text-white">
-                        {item.media[0]?.url && (
+                        {item.media[0]?.url &&
+                          !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(item.media[0].url) && (
                           <img
                             src={item.media[0].url}
                             alt={item.title}

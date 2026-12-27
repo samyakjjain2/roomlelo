@@ -382,7 +382,7 @@ export default function LandlordDashboardPage() {
                   <Card key={item.id} className="overflow-hidden">
                     <div className="flex flex-col sm:flex-row">
                       <div className="relative h-36 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 sm:h-auto sm:w-40">
-                        {thumb ? (
+                        {thumb && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(thumb) ? (
                           <img
                             src={thumb}
                             alt={item.title}

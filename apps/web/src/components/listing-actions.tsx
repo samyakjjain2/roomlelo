@@ -9,6 +9,8 @@ import { Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../lib/auth-context';
 import { trackEvent } from '../lib/analytics';
 
+const ESCROW_LIVE = process.env.NEXT_PUBLIC_ESCROW_ENABLED === 'true';
+
 export function ListingActions({
   listingId,
   instantVisitReady,
@@ -209,10 +211,17 @@ export function ListingActions({
         </Button>
       </div>
 
-      <Button size="md" variant="accent" className="w-full" disabled={submitting} onClick={() => void handleReserveEscrow()}>
-        <Lock className="h-4 w-4" />
-        Reserve with ₹5,000 Escrow Token
-      </Button>
+      {ESCROW_LIVE ? (
+        <Button size="md" variant="accent" className="w-full" disabled={submitting} onClick={() => void handleReserveEscrow()}>
+          <Lock className="h-4 w-4" />
+          Reserve with ₹5,000 Escrow Token
+        </Button>
+      ) : (
+        <div className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-700">
+          <Lock className="h-3.5 w-3.5 text-slate-600" />
+          Online Escrow Booking — Coming Soon
+        </div>
+      )}
 
       <Button size="md" variant="secondary" className="w-full" onClick={() => void handleStartChat()}>
         <MessageSquare className="h-4 w-4 text-teal-600" />

@@ -144,8 +144,11 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private get apiBase(): string {
+    const configured =
+      process.env.API_PUBLIC_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || '';
+    if (configured) return configured.replace(/\/+$/, '');
     const port = process.env.PORT ?? '4000';
-    return process.env.API_PUBLIC_URL ?? `http://localhost:${port}`;
+    return `http://localhost:${port}`;
   }
 
   presign(ownerId: string, req: PresignMediaRequest): PresignMediaResponse {

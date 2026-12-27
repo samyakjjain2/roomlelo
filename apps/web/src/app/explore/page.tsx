@@ -497,7 +497,7 @@ function ExploreContent() {
                   >
                     <div className="flex flex-col sm:flex-row">
                       <div className="relative h-32 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 sm:h-auto sm:w-40">
-                        {thumb ? (
+                        {thumb && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(thumb) ? (
                           <img src={thumb} alt={item.title} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full flex-col items-center justify-center p-2 text-white/85">
