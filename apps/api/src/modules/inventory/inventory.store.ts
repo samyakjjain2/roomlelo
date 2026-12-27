@@ -88,7 +88,7 @@ export class InventoryStore implements OnModuleInit {
       has_lift: boolean;
       is_gated: boolean;
       appliances: Record<string, boolean>;
-      tenant_pref: ListingSummary['tenantPref'];
+      tenant_pref: ListingSummary['tenantPref'] | string | null;
       pets_allowed: boolean;
       non_veg_allowed: boolean;
       rent_monthly_paise: string;
@@ -114,7 +114,7 @@ export class InventoryStore implements OnModuleInit {
         l.title, l.description, u.bhk_type, l.is_private_room, u.furnishing,
         u.carpet_area_sqft, u.bathrooms_count, r.bathroom_type, r.kitchen_type,
         u.parking_2w, u.parking_4w, p.has_lift, p.is_gated, u.appliances,
-        l.tenant_pref, l.pets_allowed, l.non_veg_allowed,
+        l.tenant_pref::text[] AS tenant_pref, l.pets_allowed, l.non_veg_allowed,
         l.rent_monthly_paise::text, l.deposit_paise::text, l.maintenance_paise::text,
         l.electricity_basis, l.lock_in_months, l.notice_days, l.available_from,
         l.status, p.verification_tier, l.instant_visit_ready,
@@ -162,7 +162,21 @@ export class InventoryStore implements OnModuleInit {
         hasLift: row.has_lift,
         isGated: row.is_gated,
         appliances: row.appliances ?? {},
-        tenantPref: row.tenant_pref ?? ['any'],
+        tenantPref: (() => {
+          const raw = row.tenant_pref;
+          if (Array.isArray(raw)) {
+            return raw.length > 0 ? raw : ['any'];
+          }
+          if (typeof raw === 'string') {
+            const parsed = raw
+              .replace(/^\{|\}$/g, '')
+              .split(',')
+              .map((s) => s.replace(/^"|"$/g, '').trim())
+              .filter(Boolean) as ListingSummary['tenantPref'];
+            return parsed.length > 0 ? parsed : ['any'];
+          }
+          return ['any'];
+        })(),
         petsAllowed: row.pets_allowed,
         nonVegAllowed: row.non_veg_allowed,
         rentMonthlyPaise: Number(row.rent_monthly_paise),

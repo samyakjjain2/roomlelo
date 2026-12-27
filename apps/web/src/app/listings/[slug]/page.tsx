@@ -138,7 +138,16 @@ export default async function ListingDetailPage({
     },
   };
 
-  const applianceEntries = Object.entries(item.appliances).filter(([, v]) => v);
+  const applianceEntries = Object.entries(item.appliances ?? {}).filter(([, v]) => v);
+  const tenantPrefList = Array.isArray(item.tenantPref)
+    ? item.tenantPref
+    : typeof item.tenantPref === 'string'
+      ? (item.tenantPref as string)
+          .replace(/^\{|\}$/g, '')
+          .split(',')
+          .map((s) => s.replace(/^"|"$/g, '').trim())
+          .filter(Boolean)
+      : ['any'];
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -309,7 +318,9 @@ export default async function ListingDetailPage({
                 <div>
                   <span className="text-slate-500">Preferred Tenants: </span>
                   <span className="font-semibold capitalize text-slate-900">
-                    {item.tenantPref.map((t) => t.replace('_', ' ')).join(', ')}
+                    {(tenantPrefList.length > 0 ? tenantPrefList : ['any'])
+                      .map((t) => String(t).replace('_', ' '))
+                      .join(', ')}
                   </span>
                 </div>
                 <div>
