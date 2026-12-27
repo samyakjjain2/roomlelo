@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LocateFixed, Minus, Plus, Zap } from 'lucide-react';
 import type { MapClusterItem, MapPinItem } from '@roomrenter/contracts';
 import { formatPinPrice } from '@roomrenter/geo-utils';
+import { GoogleExploreMap } from './google-explore-map';
+
+const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? '';
 
 export interface MapViewport {
   centerLat: number;
@@ -73,7 +76,23 @@ const LAKES = [
   { name: 'Sirpur Lake', lat: 22.7104, lng: 75.8060, rx: 0.007, ry: 0.005 },
 ];
 
-export function InteractiveMap({
+export function InteractiveMap(props: InteractiveMapProps) {
+  const [gmapsFailed, setGmapsFailed] = useState(false);
+
+  if (GOOGLE_MAPS_API_KEY && !gmapsFailed) {
+    return (
+      <GoogleExploreMap
+        apiKey={GOOGLE_MAPS_API_KEY}
+        {...props}
+        onFallback={() => setGmapsFailed(true)}
+      />
+    );
+  }
+
+  return <CartoRasterFallbackMap {...props} />;
+}
+
+function CartoRasterFallbackMap({
   mode,
   clusters,
   pins,
