@@ -23,6 +23,7 @@ import { needsSsl, normalizePgUrl } from '../apps/api/dist/common/pg.util.js';
 import { createRazorpayOrder } from '../apps/api/dist/modules/booking/razorpay.util.js';
 import { createLeegalityAgreement } from '../apps/api/dist/modules/booking/leegality.util.js';
 import { initiateExotelBridge } from '../apps/api/dist/modules/comms/exotel.util.js';
+import { mapExceptionToResponse } from '../apps/api/dist/common/global-exception.filter.js';
 
 // --- Geo / H3 / INR Formatting ---
 test('computeH3Indices returns deterministic Res-8 and Res-9 hex & int64 indices', () => {
@@ -317,4 +318,24 @@ test('Razorpay, Leegality & Exotel adapters reject invalid inputs', async () => 
       else delete process.env[envKey];
     }
   }
+});
+
+test('mapExceptionToResponse maps Postgres errors safely and hides internals', () => {
+  const invalidId = mapExceptionToResponse({ code: '22P02', message: 'invalid input syntax for uuid' });
+  assert.equal(invalidId.status, 400);
+  assert.equal(invalidId.code, 'INVALID_INPUT_FORMAT');
+
+  const dup = mapExceptionToResponse({ code: '23505', detail: 'secret key value' });
+  assert.equal(dup.status, 409);
+  assert.equal(dup.code, 'DUPLICATE_RECORD');
+  assert.ok(!dup.message.includes('secret'));
+
+  const fk = mapExceptionToResponse({ code: '23503' });
+  assert.equal(fk.status, 400);
+  assert.equal(fk.code, 'INVALID_REFERENCE');
+
+  const unknown = mapExceptionToResponse(new Error('DB password leaked'));
+  assert.equal(unknown.status, 500);
+  assert.equal(unknown.code, 'INTERNAL_SERVER_ERROR');
+  assert.ok(!unknown.message.includes('password'));
 });

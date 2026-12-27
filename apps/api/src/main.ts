@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { GlobalExceptionFilter } from './common/global-exception.filter';
 
 async function bootstrap() {
   if (process.env.NODE_ENV === 'production') {
@@ -24,6 +25,16 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
+  app.useGlobalFilters(new GlobalExceptionFilter());
+  app.enableShutdownHooks();
+
+  process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled Promise rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception:', err);
+    void app.close().finally(() => process.exit(1));
+  });
 
   // Baseline security headers & remove server fingerprint
   const httpAdapter = app.getHttpAdapter();
