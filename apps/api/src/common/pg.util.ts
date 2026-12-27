@@ -10,17 +10,19 @@ export function needsSsl(connectionString: string): boolean {
   return (
     connectionString.includes('neon.tech') ||
     connectionString.includes('sslmode=require') ||
+    connectionString.includes('sslmode=prefer') ||
+    connectionString.includes('sslmode=verify-ca') ||
     connectionString.includes('sslmode=verify-full') ||
     connectionString.includes('supabase.co')
   );
 }
 
 export function normalizePgUrl(connectionString: string): string {
-  if (
-    connectionString.includes('neon.tech') &&
-    connectionString.includes('sslmode=require')
-  ) {
-    return connectionString.replace('sslmode=require', 'sslmode=verify-full');
+  if (connectionString.includes('neon.tech')) {
+    return connectionString.replace(
+      /sslmode=(?:require|prefer|verify-ca)\b/gi,
+      'sslmode=verify-full',
+    );
   }
   return connectionString;
 }

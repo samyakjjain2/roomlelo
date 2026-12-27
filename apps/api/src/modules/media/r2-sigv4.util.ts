@@ -30,6 +30,7 @@ function signR2MethodUrl(
   objectKey: string,
   expiresInSec = 600,
   now = new Date(),
+  contentType?: string,
 ): string {
   const endpointUrl = new URL(cfg.endpoint);
   const host = endpointUrl.host;
@@ -44,12 +45,22 @@ function signR2MethodUrl(
   const dateStamp = iso.slice(0, 8);
   const scope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
 
+  const signedHeaderPairs: Array<[string, string]> = [['host', host]];
+  if (method === 'PUT' && contentType?.trim()) {
+    signedHeaderPairs.push(['content-type', contentType.trim()]);
+  }
+  signedHeaderPairs.sort(([a], [b]) => a.localeCompare(b));
+  const signedHeaders = signedHeaderPairs.map(([k]) => k).join(';');
+  const canonicalHeaders = signedHeaderPairs
+    .map(([k, v]) => `${k}:${v}\n`)
+    .join('');
+
   const queryParams: Record<string, string> = {
     'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
     'X-Amz-Credential': `${cfg.accessKeyId}/${scope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': String(expiresInSec),
-    'X-Amz-SignedHeaders': 'host',
+    'X-Amz-SignedHeaders': signedHeaders,
   };
 
   const canonicalQuery = Object.keys(queryParams)
@@ -57,13 +68,12 @@ function signR2MethodUrl(
     .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(queryParams[k]!)}`)
     .join('&');
 
-  const canonicalHeaders = `host:${host}\n`;
   const canonicalRequest = [
     method,
     canonicalUri,
     canonicalQuery,
     canonicalHeaders,
-    'host',
+    signedHeaders,
     'UNSIGNED-PAYLOAD',
   ].join('\n');
 
@@ -92,8 +102,9 @@ export function signR2PutUrl(
   objectKey: string,
   expiresInSec = 600,
   now = new Date(),
+  contentType?: string,
 ): string {
-  return signR2MethodUrl('PUT', cfg, objectKey, expiresInSec, now);
+  return signR2MethodUrl('PUT', cfg, objectKey, expiresInSec, now, contentType);
 }
 
 /**

@@ -95,12 +95,17 @@ function InboxContent() {
     es.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data) as ChatMessage;
+        if (!msg || typeof msg.id !== 'string') return;
         setMessages((prev) =>
           prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
         );
       } catch {
-        // ignore
+        // ignore keepalive pings or malformed payloads
       }
+    };
+    es.onerror = () => {
+      // Browser EventSource retries automatically; refresh on reconnect
+      void loadMessages(activeThreadId);
     };
     return () => es.close();
   }, [accessToken, activeThreadId, loadMessages, user]);
@@ -339,7 +344,7 @@ function InboxContent() {
                   </div>
                   <Button size="sm" variant="accent" onClick={() => void handleHangUp()}>
                     <PhoneOff className="h-3.5 w-3.5" />
-                    End (Simulate 48s)
+                    End Call
                   </Button>
                 </div>
               )}

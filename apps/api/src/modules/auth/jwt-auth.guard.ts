@@ -22,14 +22,15 @@ export class JwtAuthGuard implements CanActivate {
     }>();
 
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    const match = authHeader?.match(/^\s*Bearer\s+(\S+)\s*$/i);
+    if (!match) {
       throw new UnauthorizedException({
         code: 'AUTH_TOKEN_MISSING',
         message: 'Missing Bearer access token',
       });
     }
 
-    const token = authHeader.slice(7).trim();
+    const token = match[1]!;
     const secret = resolveJwtAccessSecret(
       this.config.get<string>('JWT_ACCESS_SECRET'),
     );

@@ -548,8 +548,8 @@ export class InventoryStore implements OnModuleInit {
           [listing.id],
         );
         await client.query(
-          `UPDATE properties p SET verification_tier = 'field_verified', verified_at = NOW()
-           FROM listings l WHERE l.id = $1 AND l.property_id = p.id`,
+          `UPDATE properties p SET verification_tier = 'doc_verified', verified_at = NOW()
+           FROM listings l WHERE l.id = $1 AND l.property_id = p.id AND p.verification_tier = 'unverified'`,
           [listing.id],
         );
         await client.query('COMMIT');
@@ -561,7 +561,9 @@ export class InventoryStore implements OnModuleInit {
       }
     }
     listing.status = 'active_verified';
-    listing.verificationTier = 'field_verified';
+    if (listing.verificationTier === 'unverified') {
+      listing.verificationTier = 'doc_verified';
+    }
     listing.freshnessScore = 100;
     listing.lastConfirmedAt = new Date().toISOString();
     return listing;

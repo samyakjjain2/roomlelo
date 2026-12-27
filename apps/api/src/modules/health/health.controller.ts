@@ -1,6 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { HealthResponse } from '@roomrenter/contracts';
+import { Roles } from '../auth/auth.decorators';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
 import { HealthService } from './health.service';
 
 @ApiTags('health')
@@ -15,7 +18,10 @@ export class HealthController {
   }
 
   @Get('metrics')
-  @ApiOperation({ summary: 'Basic runtime & memory metrics for uptime monitoring' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'trust_safety')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Admin-only runtime & memory metrics for uptime monitoring' })
   getMetrics() {
     const mem = process.memoryUsage();
     return {

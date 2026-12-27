@@ -47,6 +47,11 @@ export function trackEvent(
   },
 ): void {
   if (typeof window === 'undefined') return;
+  try {
+    if (window.localStorage.getItem('rl_analytics_opt_out') === '1') return;
+  } catch {
+    // ignore storage errors
+  }
   const sessionId = getSessionId();
 
   // 1. Always persist to RoomLelo Neon PostgreSQL analytics_events

@@ -265,6 +265,10 @@ export function InteractiveMap({
                   setFailedTileKeys((prev) => {
                     if (prev.has(tile.key)) return prev;
                     const next = new Set(prev);
+                    if (next.size >= 200) {
+                      const oldest = next.values().next().value;
+                      if (oldest !== undefined) next.delete(oldest);
+                    }
                     next.add(tile.key);
                     return next;
                   })

@@ -458,6 +458,8 @@ export class VisitsService implements OnModuleInit {
     for (const cap of this.captains.values()) {
       if (!cap.isOnline || !cap.bgCheckVerified || visit.triedCaptainIds.has(cap.userId)) continue;
       const dist = haversineMeters({ lat: cap.lat, lng: cap.lng }, { lat: visit.propertyLat, lng: visit.propertyLng });
+      // Filter to captains within the same metro service radius (40 km)
+      if (dist > 40000) continue;
       const eta = this.estimateEtaMinutes(dist);
       const inRingBonus = ringCells.has(cap.h3Res9) ? 0.15 : 0;
       const score =
@@ -500,6 +502,12 @@ export class VisitsService implements OnModuleInit {
     const expiresAt = new Date(Date.now() + 30000).toISOString();
 
     if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE dispatch_assignments
+         SET status = 'expired'
+         WHERE visit_request_id = $1 AND status = 'offered' AND expires_at < NOW()`,
+        [visit.id],
+      );
       await this.db.query(
         `INSERT INTO dispatch_assignments (
           id, visit_request_id, captain_id, status, offered_fee_paise, close_bonus_paise,
@@ -787,6 +795,16 @@ export class VisitsService implements OnModuleInit {
   async checkin(visitId: string, actorId: string, input: CheckinVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
     this.assertVisitParticipant(visit, actorId, isAdmin);
+    if (
+      visit.status !== 'en_route' &&
+      visit.status !== 'captain_dispatched' &&
+      visit.status !== 'owner_confirmed'
+    ) {
+      throw new BadRequestException({
+        code: 'INVALID_CHECKIN_STATE',
+        message: `Check-in is not allowed while visit status is "${visit.status}".`,
+      });
+    }
     const dist = haversineMeters(
       { lat: input.lat, lng: input.lng },
       { lat: visit.propertyLat, lng: visit.propertyLng },

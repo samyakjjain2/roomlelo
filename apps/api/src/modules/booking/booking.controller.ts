@@ -75,6 +75,12 @@ export class BookingController {
     @Req() req: { rawBody?: Buffer },
     @Headers('x-razorpay-signature') sig?: string,
   ) {
+    if (!req.rawBody && process.env.NODE_ENV === 'production') {
+      throw new BadRequestException({
+        code: 'RAW_BODY_MISSING',
+        message: 'Raw request body is required for webhook HMAC verification.',
+      });
+    }
     const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(body);
     return this.service.handlePaymentWebhook(raw, sig ?? '');
   }

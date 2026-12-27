@@ -350,11 +350,16 @@ export default async function ListingDetailPage({
 
             {/* Commute Hubs (Live Haversine Calculation) */}
             <Card className="space-y-3 p-6">
-              <div className="flex items-center gap-2">
-                <Train className="h-4 w-4 text-teal-600" />
-                <h2 className="font-display text-base font-bold text-slate-900">
-                  Nearby Tech Parks &amp; Transit
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Train className="h-4 w-4 text-teal-600" />
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    Nearby Tech Parks &amp; Transit
+                  </h2>
+                </div>
+                <span className="text-[11px] text-slate-500">
+                  Straight-line distance est. (excludes traffic)
+                </span>
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {nearbyHubs.map((hub) => (

@@ -102,9 +102,8 @@ export class VisitsController {
     @Query('token') queryToken?: string,
     @Headers('authorization') authHeader?: string,
   ): Observable<MessageEvent> {
-    const rawToken =
-      queryToken?.trim() ||
-      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
+    const bearerMatch = authHeader?.match(/^\s*Bearer\s+(\S+)\s*$/i);
+    const rawToken = queryToken?.trim() || bearerMatch?.[1] || '';
     const secret = resolveJwtAccessSecret(
       this.config.get<string>('JWT_ACCESS_SECRET'),
     );
@@ -122,7 +121,15 @@ export class VisitsController {
       const unsubscribe = this.service.subscribeVisit(id, (summary) => {
         subscriber.next({ data: summary });
       });
-      return () => unsubscribe();
+      // Keepalive heartbeat prevents reverse proxies (Render) from closing idle SSE streams
+      const heartbeat = setInterval(() => {
+        subscriber.next({ type: 'ping', data: { ts: Date.now() } });
+      }, 25000);
+      heartbeat.unref?.();
+      return () => {
+        clearInterval(heartbeat);
+        unsubscribe();
+      };
     });
   }
 

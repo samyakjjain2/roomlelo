@@ -41,8 +41,16 @@ export async function initiateExotelBridge(
     CustomField: input.customField,
   });
 
-  const subdomain = process.env.EXOTEL_SUBDOMAIN?.trim() || 'api.exotel.com';
-  const res = await fetch(`https://${subdomain}/v1/Accounts/${sid}/Calls/connect.json`, {
+  const subdomain = (process.env.EXOTEL_SUBDOMAIN?.trim() || 'api.exotel.com').toLowerCase();
+  if (!/^[a-z0-9.-]+\.exotel\.com$/i.test(subdomain)) {
+    throw new Error('EXOTEL_SUBDOMAIN must be a valid *.exotel.com hostname.');
+  }
+  if (!/^[A-Za-z0-9_-]{3,80}$/.test(sid)) {
+    throw new Error('EXOTEL_SID contains invalid characters.');
+  }
+  const res = await fetch(
+    `https://${subdomain}/v1/Accounts/${encodeURIComponent(sid)}/Calls/connect.json`,
+    {
     method: 'POST',
     headers: {
       Authorization: `Basic ${auth}`,

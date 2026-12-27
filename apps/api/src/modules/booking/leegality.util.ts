@@ -42,7 +42,17 @@ export async function createLeegalityAgreement(
     };
   }
 
-  const baseUrl = (process.env.LEEGALITY_API_URL ?? 'https://app1.leegality.com').replace(/\/+$/, '');
+  const rawBaseUrl = (process.env.LEEGALITY_API_URL ?? 'https://app1.leegality.com').trim().replace(/\/+$/, '');
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL(rawBaseUrl);
+  } catch {
+    throw new Error('LEEGALITY_API_URL must be a valid URL.');
+  }
+  if (parsedBase.protocol !== 'https:') {
+    throw new Error('LEEGALITY_API_URL must use https://.');
+  }
+  const baseUrl = `${parsedBase.origin}${parsedBase.pathname.replace(/\/+$/, '')}`;
   const res = await fetch(`${baseUrl}/api/v3.0/sign/request`, {
     method: 'POST',
     headers: {
@@ -72,10 +82,25 @@ export async function createLeegalityAgreement(
     throw new Error(`Leegality API failed (${res.status}): ${text.slice(0, 200)}`);
   }
 
-  const body = (await res.json()) as { data?: { documentId?: string } };
+  const body = (await res.json()) as {
+    status?: number;
+    messages?: Array<{ code?: string; message?: string }>;
+    data?: { documentId?: unknown };
+  };
+  if (body.status === 0) {
+    const reason = body.messages?.[0]?.message || 'Leegality returned application error status 0.';
+    throw new Error(`Leegality API rejected request: ${reason}`);
+  }
+  const documentId =
+    typeof body.data?.documentId === 'string' && body.data.documentId.trim().length > 0
+      ? body.data.documentId.trim()
+      : null;
+  if (!documentId) {
+    throw new Error('Leegality API response missing data.documentId.');
+  }
   return {
     provider: 'leegality_live',
-    providerDocId: body.data?.documentId ?? null,
+    providerDocId: documentId,
     estampRef: fallbackRef,
   };
 }

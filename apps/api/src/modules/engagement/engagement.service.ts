@@ -74,6 +74,10 @@ export class EngagementService implements OnModuleInit {
     listingId: string,
   ): Promise<{ saved: boolean; listingId: string; totalSaved: number }> {
     const listing = this.inventory.findByIdOrSlug(listingId);
+    const isSaveable =
+      listing.status === 'active_verified' ||
+      listing.status === 'stale_warning' ||
+      listing.status === 'reserved';
 
     if (this.db.isConnected) {
       return this.db.withTransaction(async (client) => {
@@ -89,6 +93,12 @@ export class EngagementService implements OnModuleInit {
           );
           saved = false;
         } else {
+          if (!isSaveable) {
+            throw new NotFoundException({
+              code: 'LISTING_UNAVAILABLE',
+              message: 'Only active listings can be shortlisted.',
+            });
+          }
           await client.query(
             `INSERT INTO saved_listings (user_id, listing_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
             [userId, listing.id],
@@ -109,6 +119,12 @@ export class EngagementService implements OnModuleInit {
       set.delete(listing.id);
       saved = false;
     } else {
+      if (!isSaveable) {
+        throw new NotFoundException({
+          code: 'LISTING_UNAVAILABLE',
+          message: 'Only active listings can be shortlisted.',
+        });
+      }
       set.add(listing.id);
       saved = true;
     }

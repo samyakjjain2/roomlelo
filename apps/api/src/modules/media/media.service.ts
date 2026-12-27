@@ -185,7 +185,13 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
     if (r2Cfg) {
       const objectKey = `listings/${ownerId}/${assetId}${ext}`;
-      const uploadUrl = signR2PutUrl(r2Cfg, objectKey, expiresInSec);
+      const uploadUrl = signR2PutUrl(
+        r2Cfg,
+        objectKey,
+        expiresInSec,
+        new Date(),
+        req.mimeType,
+      );
       const cdnBase = (r2Cfg.publicCdnUrl ?? `${r2Cfg.endpoint}/${r2Cfg.bucket}`).replace(/\/+$/, '');
       const fileUrl = `${cdnBase}/${objectKey}`;
 

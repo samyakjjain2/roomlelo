@@ -42,6 +42,7 @@ export class CommsService implements OnModuleInit {
   private readonly threads = new Map<string, InternalThread>();
   private readonly messages = new Map<string, ChatMessage[]>();
   private readonly callLogs: MaskedCallLog[] = [];
+  private readonly providerCallIds = new Map<string, string>();
 
   constructor(
     private readonly inventory: InventoryStore,
@@ -152,6 +153,7 @@ export class CommsService implements OnModuleInit {
       caller_id: string;
       callee_id: string;
       callee_name: string;
+      provider_call_id: string | null;
       virtual_number: string | null;
       provider: MaskedCallLog['provider'];
       duration_sec: number;
@@ -161,14 +163,16 @@ export class CommsService implements OnModuleInit {
       SELECT
         c.id, c.listing_id, l.title AS listing_title,
         c.caller_id, c.callee_id, u.full_name AS callee_name,
-        c.virtual_number, c.provider, c.duration_sec, c.status, c.created_at
+        c.provider_call_id, c.virtual_number, c.provider, c.duration_sec, c.status, c.created_at
       FROM masked_call_logs c
       LEFT JOIN listings l ON l.id = c.listing_id
       JOIN users u ON u.id = c.callee_id
       ORDER BY c.created_at DESC
     `);
     this.callLogs.length = 0;
+    this.providerCallIds.clear();
     for (const c of cRes.rows) {
+      if (c.provider_call_id) this.providerCallIds.set(c.id, c.provider_call_id);
       this.callLogs.push({
         id: c.id,
         listingId: c.listing_id ?? '',
@@ -273,13 +277,19 @@ export class CommsService implements OnModuleInit {
       .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
   }
 
-  getMessages(threadId: string, userId: string, isAdmin: boolean) {
+  getMessages(threadId: string, userId: string, isAdmin: boolean, limit?: number) {
     const t = this.threads.get(threadId);
     if (!t) throw new NotFoundException({ code: 'THREAD_NOT_FOUND', message: 'Chat thread not found' });
     if (!isAdmin) this.assertParticipant(t, userId);
+    const all = this.messages.get(threadId) ?? [];
+    const safeLimit =
+      limit !== undefined && Number.isFinite(limit)
+        ? Math.min(500, Math.max(1, Math.round(limit)))
+        : 200;
+    const sliced = all.length > safeLimit ? all.slice(-safeLimit) : all;
     return {
       thread: this.toSummary(t),
-      messages: this.messages.get(threadId) ?? [],
+      messages: sliced,
     };
   }
 
@@ -333,7 +343,11 @@ export class CommsService implements OnModuleInit {
     return msg;
   }
 
-  async initiateMaskedCall(callerId: string, listingId: string): Promise<MaskedCallLog> {
+  async initiateMaskedCall(
+    callerId: string,
+    listingId: string,
+    threadId?: string,
+  ): Promise<MaskedCallLog> {
     const listing = this.inventory.findByIdOrSlug(listingId);
     if (
       listing.status !== 'active_verified' &&
@@ -348,16 +362,22 @@ export class CommsService implements OnModuleInit {
     const isOwnerCalling = callerId === listing.ownerId;
     let calleeId = listing.ownerId;
     if (isOwnerCalling) {
-      const existingThread = Array.from(this.threads.values()).find(
-        (t) => t.listingId === listing.id && t.landlordId === callerId,
-      );
-      if (!existingThread) {
+      const targetThread = threadId
+        ? this.threads.get(threadId)
+        : Array.from(this.threads.values()).find(
+            (t) => t.listingId === listing.id && t.landlordId === callerId,
+          );
+      if (
+        !targetThread ||
+        targetThread.listingId !== listing.id ||
+        targetThread.landlordId !== callerId
+      ) {
         throw new BadRequestException({
           code: 'NO_CALL_RECIPIENT',
           message: 'No active seeker conversation found for this listing to call.',
         });
       }
-      calleeId = existingThread.seekerId;
+      calleeId = targetThread.seekerId;
     }
     const caller = await this.authStore.findById(callerId);
     const counterparty = await this.authStore.findById(calleeId);
@@ -406,6 +426,7 @@ export class CommsService implements OnModuleInit {
       createdAt,
     };
     this.callLogs.unshift(log);
+    if (exotel.providerCallId) this.providerCallIds.set(callId, exotel.providerCallId);
     return log;
   }
 
@@ -413,9 +434,17 @@ export class CommsService implements OnModuleInit {
     callId: string,
     durationSec: number,
     status: MaskedCallLog['status'],
+    providerCallId?: string,
   ): Promise<MaskedCallLog> {
     const found = this.callLogs.find((c) => c.id === callId);
     if (!found) throw new NotFoundException({ code: 'CALL_NOT_FOUND', message: 'Call log not found' });
+    const expectedProviderId = this.providerCallIds.get(callId);
+    if (expectedProviderId && providerCallId && providerCallId !== expectedProviderId) {
+      throw new ForbiddenException({
+        code: 'PROVIDER_CALL_ID_MISMATCH',
+        message: 'Provider call ID does not match this call record.',
+      });
+    }
     if (
       found.status === 'completed' ||
       found.status === 'failed' ||

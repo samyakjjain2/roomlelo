@@ -362,7 +362,32 @@ export default function NewListingWizardPage() {
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {(['private_room', '1rk', '1bhk', '2bhk', '3bhk', '4bhk_plus'] as const).map((t) => (
-                      <Chip key={t} active={bhkType === t} onClick={() => setBhkType(t)}>
+                      <Chip
+                        key={t}
+                        active={bhkType === t}
+                        onClick={() => {
+                          setBhkType(t);
+                          const isDefaultPricing =
+                            (rentRupees === 18000 && depositRupees === 40000) ||
+                            (rentRupees === 6500 && depositRupees === 13000) ||
+                            (rentRupees === 8500 && depositRupees === 17000);
+                          if (isDefaultPricing) {
+                            if (t === 'private_room') {
+                              setRentRupees(6500);
+                              setDepositRupees(13000);
+                              setMaintRupees(500);
+                            } else if (t === '1rk') {
+                              setRentRupees(8500);
+                              setDepositRupees(17000);
+                              setMaintRupees(800);
+                            } else {
+                              setRentRupees(18000);
+                              setDepositRupees(40000);
+                              setMaintRupees(1200);
+                            }
+                          }
+                        }}
+                      >
                         {t === 'private_room' ? 'Private Room' : t.toUpperCase()}
                       </Chip>
                     ))}

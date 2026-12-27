@@ -221,6 +221,18 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
   async createReport(reporterId: string, input: CreateReportRequest): Promise<ReportFlag> {
     const listing = this.inventory.findByIdOrSlug(input.listingId);
+    const duplicate = Array.from(this.reports.values()).find(
+      (r) =>
+        r.listingId === listing.id &&
+        r.reporterId === reporterId &&
+        r.status === 'open',
+    );
+    if (duplicate) {
+      throw new ConflictException({
+        code: 'REPORT_ALREADY_OPEN',
+        message: 'You already have an open report for this listing.',
+      });
+    }
     const id = randomUUID();
     let createdAt = new Date().toISOString();
 
@@ -322,7 +334,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
         'listing.verified',
         'listing',
         listing.id,
-        `Approved "${listing.title}" as field_verified`,
+        `Approved "${listing.title}" (owner listing review complete)`,
       );
       return updated;
     }
@@ -352,32 +364,91 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
       const ageDays = (Date.now() - last) / (86400 * 1000);
 
       if (ageDays >= 9) {
+        const nextScore = Math.min(item.freshnessScore, 20);
         await this.inventory.updateStatus(item.id, 'auto_paused', actorId, true);
-        item.freshnessScore = Math.min(item.freshnessScore, 20);
         if (this.db.isConnected) {
-          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, item.freshnessScore]);
+          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, nextScore]);
         }
+        item.freshnessScore = nextScore;
         autoPaused += 1;
         await this.logAudit(actorId, 'listing.auto_paused', 'listing', item.id, `Auto-paused stale listing (${Math.floor(ageDays)}d old): ${item.title}`);
       } else if (ageDays >= 7) {
+        const nextScore = Math.min(item.freshnessScore, 45);
         if (item.status !== 'stale_warning') {
           await this.inventory.updateStatus(item.id, 'stale_warning', actorId, true);
           warned += 1;
           await this.logAudit(actorId, 'listing.stale_warning', 'listing', item.id, `Flagged stale (${Math.floor(ageDays)}d old): ${item.title}`);
         }
-        item.freshnessScore = Math.min(item.freshnessScore, 45);
         if (this.db.isConnected) {
-          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, item.freshnessScore]);
+          await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, nextScore]);
         }
+        item.freshnessScore = nextScore;
       } else if (ageDays >= 3) {
         const nextScore = Math.max(55, Math.round(100 - (ageDays - 2) * 9));
         if (nextScore < item.freshnessScore) {
-          item.freshnessScore = nextScore;
           if (this.db.isConnected) {
             await this.db.query(`UPDATE listings SET freshness_score = $2 WHERE id = $1`, [item.id, nextScore]);
           }
+          item.freshnessScore = nextScore;
           decayed += 1;
         }
+      }
+    }
+
+    // Run price-anomaly flagging during the scheduled/admin sweep (not inside GET /admin/overview)
+    const locBhkRents = new Map<string, number[]>();
+    const cityBhkRents = new Map<string, number[]>();
+    for (const l of all) {
+      if (l.status === 'active_verified' || l.status === 'pending_verification') {
+        const cArr = cityBhkRents.get(l.bhkType) ?? [];
+        cArr.push(l.rentMonthlyPaise);
+        cityBhkRents.set(l.bhkType, cArr);
+
+        const lbKey = `${this.normalizeHub(l.locality).toLowerCase()}::${l.bhkType}`;
+        const lArr = locBhkRents.get(lbKey) ?? [];
+        lArr.push(l.rentMonthlyPaise);
+        locBhkRents.set(lbKey, lArr);
+      }
+    }
+    for (const l of all) {
+      if (l.status !== 'active_verified' && l.status !== 'pending_verification') continue;
+      const lbKey = `${this.normalizeHub(l.locality).toLowerCase()}::${l.bhkType}`;
+      const localArr = locBhkRents.get(lbKey) ?? [];
+      const pool = localArr.length >= 3 ? localArr : cityBhkRents.get(l.bhkType) ?? [];
+      if (pool.length < 3) continue;
+      const sorted = [...pool].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)] ?? l.rentMonthlyPaise;
+      const diffPct = Math.round(((l.rentMonthlyPaise - median) / Math.max(1, median)) * 100);
+      const alreadyFlagged = Array.from(this.reports.values()).some(
+        (r) => r.listingId === l.id && r.reason === 'scam_attempt' && r.status === 'open',
+      );
+      if (diffPct <= -40 && !alreadyFlagged) {
+        const id = randomUUID();
+        const details = `Auto-flagged: priced ${Math.abs(diffPct)}% below ${l.bhkType.toUpperCase()} median (bait-and-switch risk).`;
+        let createdAt = new Date().toISOString();
+        if (this.db.isConnected) {
+          const res = await this.db.query<{ created_at: Date }>(
+            `INSERT INTO reports_flags (id, reporter_id, entity_type, entity_id, reason, details, status)
+             VALUES ($1, NULL, 'listing', $2, 'scam_attempt', $3, 'open')
+             RETURNING created_at`,
+            [id, l.id, details],
+          );
+          createdAt = res.rows[0]!.created_at.toISOString();
+        }
+        this.reports.set(id, {
+          id,
+          reporterId: 'system:price_anomaly',
+          listingId: l.id,
+          listingTitle: l.title,
+          locality: l.locality,
+          reason: 'scam_attempt',
+          details,
+          status: 'open',
+          resolvedBy: null,
+          resolvedAt: null,
+          createdAt,
+        });
+        await this.logAudit('system:anomaly', 'listing.price_anomaly', 'listing', l.id, `Flagged ${l.title} (${diffPct}% vs median)`);
       }
     }
 
@@ -410,13 +481,29 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
     return refunded;
   }
 
+  private normalizeHub(locality: string): string {
+    const trimmed = locality.trim();
+    const lower = trimmed.toLowerCase();
+    if (lower.includes('palasia')) return 'Palasia';
+    if (!lower) return 'Indore';
+    return trimmed
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+
   private buildHeatmap(allListings: ListingSummary[]): GeoHeatmapCell[] {
     const map = new Map<string, ListingSummary[]>();
     for (const item of allListings) {
-      const lower = item.locality.toLowerCase();
-      const hub = lower.includes('palasia')
-        ? 'Palasia'
-        : item.locality.trim() || 'Indore';
+      if (
+        item.status === 'draft' ||
+        item.status === 'rejected' ||
+        item.status === 'occupied' ||
+        item.status === 'delisted'
+      ) {
+        continue;
+      }
+      const hub = this.normalizeHub(item.locality);
       const arr = map.get(hub) ?? [];
       arr.push(item);
       map.set(hub, arr);
@@ -562,53 +649,6 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
   async getAdminOverview(adminId: string): Promise<AdminOverviewResponse> {
     const allListings = this.inventory.listByOwner(adminId, true);
-
-    const rentsByBhk = new Map<string, number[]>();
-    for (const l of allListings) {
-      if (l.status === 'active_verified' || l.status === 'pending_verification') {
-        const arr = rentsByBhk.get(l.bhkType) ?? [];
-        arr.push(l.rentMonthlyPaise);
-        rentsByBhk.set(l.bhkType, arr);
-      }
-    }
-    for (const l of allListings) {
-      if (l.status !== 'active_verified' && l.status !== 'pending_verification') continue;
-      const arr = [...(rentsByBhk.get(l.bhkType) ?? [])].sort((a, b) => a - b);
-      if (arr.length < 3) continue;
-      const median = arr[Math.floor(arr.length / 2)] ?? l.rentMonthlyPaise;
-      const diffPct = Math.round(((l.rentMonthlyPaise - median) / Math.max(1, median)) * 100);
-      const alreadyFlagged = Array.from(this.reports.values()).some(
-        (r) => r.listingId === l.id && r.reason === 'scam_attempt' && r.status === 'open',
-      );
-      if (diffPct <= -40 && !alreadyFlagged) {
-        const id = randomUUID();
-        const details = `Auto-flagged: priced ${Math.abs(diffPct)}% below ${l.bhkType.toUpperCase()} median (bait-and-switch risk).`;
-        let createdAt = new Date().toISOString();
-        if (this.db.isConnected) {
-          const res = await this.db.query<{ created_at: Date }>(
-            `INSERT INTO reports_flags (id, reporter_id, entity_type, entity_id, reason, details, status)
-             VALUES ($1, NULL, 'listing', $2, 'scam_attempt', $3, 'open')
-             RETURNING created_at`,
-            [id, l.id, details],
-          );
-          createdAt = res.rows[0]!.created_at.toISOString();
-        }
-        this.reports.set(id, {
-          id,
-          reporterId: 'system:price_anomaly',
-          listingId: l.id,
-          listingTitle: l.title,
-          locality: l.locality,
-          reason: 'scam_attempt',
-          details,
-          status: 'open',
-          resolvedBy: null,
-          resolvedAt: null,
-          createdAt,
-        });
-        await this.logAudit('system:anomaly', 'listing.price_anomaly', 'listing', l.id, `Flagged ${l.title} (${diffPct}% vs median)`);
-      }
-    }
 
     const pendingListings = allListings.filter((l) => l.status === 'pending_verification');
     const openReports = Array.from(this.reports.values())

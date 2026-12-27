@@ -25,6 +25,10 @@ export function isRazorpayConfigured(): boolean {
 export async function createRazorpayOrder(
   input: CreateRazorpayOrderInput,
 ): Promise<CreateRazorpayOrderResult> {
+  if (!Number.isInteger(input.amountPaise) || input.amountPaise <= 0) {
+    throw new Error('Razorpay order amountPaise must be a positive integer.');
+  }
+
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
@@ -61,6 +65,9 @@ export async function createRazorpayOrder(
     throw new Error(`Razorpay order failed (${res.status}): ${text.slice(0, 200)}`);
   }
 
-  const data = (await res.json()) as { id: string };
-  return { orderId: data.id, mode: 'live' };
+  const data = (await res.json()) as { id?: unknown };
+  if (typeof data.id !== 'string' || data.id.trim().length === 0) {
+    throw new Error('Razorpay order response missing valid order id.');
+  }
+  return { orderId: data.id.trim(), mode: 'live' };
 }

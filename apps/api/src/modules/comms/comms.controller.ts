@@ -68,8 +68,13 @@ export class CommsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get messages in a thread' })
-  getMessages(@CurrentUser() user: AccessTokenPayload, @Param('threadId') threadId: string) {
-    return this.service.getMessages(threadId, user.sub, isAdmin(user));
+  getMessages(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('threadId') threadId: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedLimit = limit ? Number(limit) : undefined;
+    return this.service.getMessages(threadId, user.sub, isAdmin(user), parsedLimit);
   }
 
   @Post('chats/:threadId/messages')
@@ -95,9 +100,8 @@ export class CommsController {
     @Query('token') queryToken?: string,
     @Headers('authorization') authHeader?: string,
   ): Observable<MessageEvent> {
-    const rawToken =
-      queryToken?.trim() ||
-      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
+    const bearerMatch = authHeader?.match(/^\s*Bearer\s+(\S+)\s*$/i);
+    const rawToken = queryToken?.trim() || bearerMatch?.[1] || '';
     const secret = resolveJwtAccessSecret(
       this.config.get<string>('JWT_ACCESS_SECRET'),
     );
@@ -115,7 +119,15 @@ export class CommsController {
       const unsub = this.service.subscribeThread(threadId, (msg) => {
         subscriber.next({ data: msg });
       });
-      return () => unsub();
+      // Keepalive heartbeat prevents reverse proxies (Render) from closing idle SSE streams
+      const heartbeat = setInterval(() => {
+        subscriber.next({ type: 'ping', data: { ts: Date.now() } });
+      }, 25000);
+      heartbeat.unref?.();
+      return () => {
+        clearInterval(heartbeat);
+        unsub();
+      };
     });
   }
 
@@ -129,7 +141,11 @@ export class CommsController {
     if (!parsed.success) {
       throw new BadRequestException({ code: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message ?? 'Invalid listingId' });
     }
-    return this.service.initiateMaskedCall(user.sub, parsed.data.listingId);
+    return this.service.initiateMaskedCall(
+      user.sub,
+      parsed.data.listingId,
+      parsed.data.threadId,
+    );
   }
 
   @Post('calls/:id/end')
@@ -155,7 +171,12 @@ export class CommsController {
   callWebhook(
     @Param('id') id: string,
     @Headers('x-exotel-token') exotelToken: string | undefined,
-    @Body() body?: { durationSec?: number; status?: 'completed' | 'no_answer' | 'busy' | 'failed' },
+    @Body()
+    body?: {
+      durationSec?: number;
+      status?: 'completed' | 'no_answer' | 'busy' | 'failed';
+      providerCallId?: string;
+    },
   ) {
     const expected = this.config.get<string>('EXOTEL_WEBHOOK_SECRET')?.trim();
     if (expected) {
@@ -186,7 +207,7 @@ export class CommsController {
         message: 'durationSec must be a non-negative number.',
       });
     }
-    return this.service.completeCallWebhook(id, rawDuration, status);
+    return this.service.completeCallWebhook(id, rawDuration, status, body?.providerCallId);
   }
 
   @Get('calls/logs')

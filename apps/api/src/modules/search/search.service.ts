@@ -208,16 +208,37 @@ export class SearchService {
     const page = filtered.slice(offset, offset + limit);
     const nextCursor = offset + limit < filtered.length ? String(offset + limit) : null;
 
-    // Compute per-listing Price Fairness vs locality+BHK median (fallback to BHK median across city)
+    // Compute per-listing Price Fairness vs locality+BHK median (fallback to city BHK median when sample >= 3)
     const bhkRents = new Map<string, number[]>();
+    const locBhkRents = new Map<string, number[]>();
     for (const item of base) {
-      const arr = bhkRents.get(item.bhkType) ?? [];
-      arr.push(item.rentMonthlyPaise);
-      bhkRents.set(item.bhkType, arr);
+      const bArr = bhkRents.get(item.bhkType) ?? [];
+      bArr.push(item.rentMonthlyPaise);
+      bhkRents.set(item.bhkType, bArr);
+
+      const lbKey = `${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
+      const lbArr = locBhkRents.get(lbKey) ?? [];
+      lbArr.push(item.rentMonthlyPaise);
+      locBhkRents.set(lbKey, lbArr);
     }
     const priceFairnessById: NonNullable<SearchListingsResponse['priceFairnessById']> = {};
     for (const item of page) {
-      const sorted = [...(bhkRents.get(item.bhkType) ?? [item.rentMonthlyPaise])].sort((a, b) => a - b);
+      const lbKey = `${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
+      const localSamples = locBhkRents.get(lbKey) ?? [];
+      const citySamples = bhkRents.get(item.bhkType) ?? [];
+      const pool = localSamples.length >= 3 ? localSamples : citySamples;
+
+      if (pool.length < 3) {
+        priceFairnessById[item.id] = {
+          medianRentPaise: item.rentMonthlyPaise,
+          diffPct: 0,
+          label: 'Insufficient market data',
+          anomalySuspect: false,
+        };
+        continue;
+      }
+
+      const sorted = [...pool].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)] ?? item.rentMonthlyPaise;
       const diffPct = Math.round(((item.rentMonthlyPaise - median) / Math.max(1, median)) * 100);
       const anomalySuspect = diffPct <= -40;

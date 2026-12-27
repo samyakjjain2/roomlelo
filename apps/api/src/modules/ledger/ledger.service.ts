@@ -85,8 +85,23 @@ export class LedgerService implements OnModuleInit {
           message: 'Ledger amounts must be positive integer paise.',
         });
       }
-      if (line.direction === 'debit') debits += line.amountPaise;
-      else credits += line.amountPaise;
+      if (line.direction === 'debit') {
+        if (debits > Number.MAX_SAFE_INTEGER - line.amountPaise) {
+          throw new InternalServerErrorException({
+            code: 'LEDGER_OVERFLOW',
+            message: 'Ledger debit sum exceeds safe integer precision.',
+          });
+        }
+        debits += line.amountPaise;
+      } else {
+        if (credits > Number.MAX_SAFE_INTEGER - line.amountPaise) {
+          throw new InternalServerErrorException({
+            code: 'LEDGER_OVERFLOW',
+            message: 'Ledger credit sum exceeds safe integer precision.',
+          });
+        }
+        credits += line.amountPaise;
+      }
     }
 
     if (debits !== credits) {
@@ -145,11 +160,12 @@ export class LedgerService implements OnModuleInit {
     const execute = async (client: PoolClient): Promise<LedgerEntry[]> => {
       // Idempotency guard against Postgres UNIQUE(idempotency_key)
       const firstKey = `${baseIdempotencyKey}:0`;
-      const existing = await client.query<{ txn_group_id: string }>(
-        `SELECT txn_group_id FROM ledger_entries WHERE idempotency_key = $1 LIMIT 1`,
-        [firstKey],
-      );
-      if (existing.rows[0]) {
+      const readExisting = async (): Promise<LedgerEntry[] | null> => {
+        const existing = await client.query<{ txn_group_id: string }>(
+          `SELECT txn_group_id FROM ledger_entries WHERE idempotency_key = $1 LIMIT 1`,
+          [firstKey],
+        );
+        if (!existing.rows[0]) return null;
         const rows = await client.query<LedgerRow>(
           `SELECT id, txn_group_id, offer_id, account_code, direction, amount_paise::text, currency,
                   pg_reference_id, description, idempotency_key, created_at
@@ -157,34 +173,46 @@ export class LedgerService implements OnModuleInit {
           [existing.rows[0].txn_group_id],
         );
         return rows.rows.map((r) => this.mapRow(r));
-      }
+      };
+
+      const alreadyPosted = await readExisting();
+      if (alreadyPosted) return alreadyPosted;
 
       const txnGroupId = randomUUID();
       const inserted: LedgerEntry[] = [];
-      for (let idx = 0; idx < lines.length; idx++) {
-        const line = lines[idx]!;
-        const idempotencyKey = `${baseIdempotencyKey}:${idx}`;
-        const res = await client.query<LedgerRow>(
-          `INSERT INTO ledger_entries (
-            txn_group_id, offer_id, account_code, direction, amount_paise, currency,
-            pg_reference_id, description, idempotency_key
-          ) VALUES ($1, $2, $3, $4, $5, 'INR', $6, $7, $8)
-          RETURNING id, txn_group_id, offer_id, account_code, direction, amount_paise::text, currency,
-                    pg_reference_id, description, idempotency_key, created_at`,
-          [
-            txnGroupId,
-            offerId,
-            line.accountCode,
-            line.direction,
-            line.amountPaise,
-            line.pgReferenceId ?? null,
-            line.description,
-            idempotencyKey,
-          ],
-        );
-        inserted.push(this.mapRow(res.rows[0]!));
+      try {
+        for (let idx = 0; idx < lines.length; idx++) {
+          const line = lines[idx]!;
+          const idempotencyKey = `${baseIdempotencyKey}:${idx}`;
+          const res = await client.query<LedgerRow>(
+            `INSERT INTO ledger_entries (
+              txn_group_id, offer_id, account_code, direction, amount_paise, currency,
+              pg_reference_id, description, idempotency_key
+            ) VALUES ($1, $2, $3, $4, $5, 'INR', $6, $7, $8)
+            RETURNING id, txn_group_id, offer_id, account_code, direction, amount_paise::text, currency,
+                      pg_reference_id, description, idempotency_key, created_at`,
+            [
+              txnGroupId,
+              offerId,
+              line.accountCode,
+              line.direction,
+              line.amountPaise,
+              line.pgReferenceId ?? null,
+              line.description,
+              idempotencyKey,
+            ],
+          );
+          inserted.push(this.mapRow(res.rows[0]!));
+        }
+        return inserted;
+      } catch (err) {
+        const pgCode = (err as { code?: string })?.code;
+        if (pgCode === '23505') {
+          const raced = await readExisting();
+          if (raced) return raced;
+        }
+        throw err;
       }
-      return inserted;
     };
 
     if (txClient) {
