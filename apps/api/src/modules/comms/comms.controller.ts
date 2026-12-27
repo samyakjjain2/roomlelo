@@ -42,7 +42,7 @@ export class CommsController {
   constructor(
     private readonly service: CommsService,
     private readonly config: ConfigService,
-  ) {}
+  ) { }
 
   @Post('chats')
   @UseGuards(JwtAuthGuard)
@@ -143,7 +143,9 @@ export class CommsController {
     @Body() body?: { durationSec?: number },
   ) {
     const rawDuration = Number(body?.durationSec ?? 0);
-    const durationSec = Number.isFinite(rawDuration) ? Math.max(0, Math.round(rawDuration)) : 0;
+    const durationSec = Number.isFinite(rawDuration)
+      ? Math.min(14400, Math.max(0, Math.round(rawDuration)))
+      : 0;
     return this.service.endCallByParticipant(id, user.sub, isAdmin(user), durationSec);
   }
 

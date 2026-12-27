@@ -44,8 +44,11 @@ function buildEmailHtml(otp: string, expiresInMin: number): string {
 </html>`;
 }
 
-function parseFromHeader(raw?: string): { name: string; email: string } {
-  const value = raw?.trim() || 'RoomLelo <onboarding@resend.dev>';
+function parseFromHeader(raw?: string, provider: 'brevo' | 'resend' = 'resend'): { name: string; email: string } {
+  const value = raw?.trim() || (provider === 'resend' ? 'RoomLelo <onboarding@resend.dev>' : '');
+  if (!value) {
+    throw new Error('EMAIL_FROM must be set to your verified Brevo sender address.');
+  }
   const match = /^([^<]+)<([^>]+)>$/.exec(value);
   if (match) {
     return { name: match[1]!.trim(), email: match[2]!.trim() };
@@ -66,7 +69,7 @@ export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEm
 
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {
-    const sender = parseFromHeader(process.env.EMAIL_FROM);
+    const sender = parseFromHeader(process.env.EMAIL_FROM, 'brevo');
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {

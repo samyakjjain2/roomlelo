@@ -161,7 +161,8 @@ export class VisitsController {
   }
 
   @Post(':id/simulate-step')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('captain', 'admin')
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Dev helper: move assigned Captain closer along route (or arrive inside 100m geofence)' })

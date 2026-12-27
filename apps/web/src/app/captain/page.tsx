@@ -32,20 +32,28 @@ export default function CaptainAppPage() {
   const { user, ready, apiFetch } = useAuth();
   const [dash, setDash] = useState<CaptainDash | null>(null);
   const [roleDenied, setRoleDenied] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpByVisit, setOtpByVisit] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadDash = useCallback(async () => {
-    const res = await apiFetch('/api/v1/captains/me');
-    if (res.status === 403) {
-      setRoleDenied(true);
-      return;
-    }
-    if (res.ok) {
-      setRoleDenied(false);
-      setDash((await res.json()) as CaptainDash);
+    try {
+      const res = await apiFetch('/api/v1/captains/me');
+      if (res.status === 403) {
+        setRoleDenied(true);
+        return;
+      }
+      if (res.ok) {
+        setRoleDenied(false);
+        setLoadError(null);
+        setDash((await res.json()) as CaptainDash);
+      } else {
+        setLoadError(`Could not load Captain dashboard (${res.status}).`);
+      }
+    } catch {
+      setLoadError('Network error loading Captain dashboard.');
     }
   }, [apiFetch]);
 
@@ -62,6 +70,7 @@ export default function CaptainAppPage() {
       })
       .catch(() => undefined);
     void loadDash();
+    if (roleDenied) return;
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || !document.hidden) {
         void loadDash();
@@ -75,7 +84,7 @@ export default function CaptainAppPage() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [loadDash, ready, router, user]);
+  }, [loadDash, ready, roleDenied, router, user]);
 
   async function toggleDuty() {
     if (!dash) return;
@@ -124,7 +133,7 @@ export default function CaptainAppPage() {
         method: 'POST',
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      const json = (await res.json()) as { message?: string };
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(json.message ?? 'Action failed');
       setToast(okMsg);
       await loadDash();
@@ -146,6 +155,15 @@ export default function CaptainAppPage() {
         <Link href="/explore" className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300">
           Back to Explore
         </Link>
+      </div>
+    );
+  }
+
+  if (loadError && !dash) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-950 px-6 text-center text-slate-200">
+        <p className="text-sm text-amber-300">{loadError}</p>
+        <Button size="sm" variant="accent" onClick={() => void loadDash()}>Retry</Button>
       </div>
     );
   }

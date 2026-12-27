@@ -24,7 +24,11 @@ function getSessionId(): string {
   try {
     let existing = window.sessionStorage.getItem(SESSION_KEY);
     if (!existing) {
-      existing = `s_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+      const rand =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID().slice(0, 12)
+          : Math.random().toString(36).slice(2, 10);
+      existing = `s_${rand}_${Date.now().toString(36)}`;
       window.sessionStorage.setItem(SESSION_KEY, existing);
     }
     return existing;

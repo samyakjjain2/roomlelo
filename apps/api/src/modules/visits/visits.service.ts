@@ -605,9 +605,9 @@ export class VisitsService implements OnModuleInit {
             user_id, is_online, vehicle_type, service_city, current_geom, current_h3_res9,
             rating, acceptance_rate_pct, completed_visits, bg_check_verified, last_ping_at
           ) VALUES (
-            $1, TRUE, 'two_wheeler', 'Indore',
+            $1, FALSE, 'two_wheeler', 'Indore',
             ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, $4::bigint,
-            5.00, 100, 0, TRUE, NOW()
+            5.00, 100, 0, FALSE, NOW()
           ) ON CONFLICT (user_id) DO NOTHING`,
           [captainId, 22.7196, 75.8577, h3.res9Int64],
         );
@@ -615,7 +615,7 @@ export class VisitsService implements OnModuleInit {
       profile = {
         userId: captainId,
         fullName: user?.fullName ?? 'Visit Captain',
-        isOnline: true,
+        isOnline: false,
         serviceCity: 'Indore',
         lat: 22.7196,
         lng: 75.8577,
@@ -624,7 +624,7 @@ export class VisitsService implements OnModuleInit {
         acceptanceRatePct: 100,
         completedVisits: 0,
         earningsTodayPaise: 0,
-        bgCheckVerified: true,
+        bgCheckVerified: false,
       };
       this.captains.set(captainId, profile);
     }

@@ -36,7 +36,7 @@ export class EngagementService implements OnModuleInit {
   constructor(
     private readonly inventory: InventoryStore,
     private readonly db: DatabaseService,
-  ) {}
+  ) { }
 
   async onModuleInit() {
     await this.db.ensureConnected();
@@ -260,9 +260,10 @@ export class EngagementService implements OnModuleInit {
       });
     }
 
-    const liveCounts = new Map(this.listLocalities().map((l) => [l.slug, l.count]));
+    const listedLocalities = this.listLocalities();
+    const liveCounts = new Map(listedLocalities.map((l) => [l.slug, l.count]));
     const allHubs = new Map<string, string>(Object.entries(INDORE_LOCALITY_HUBS));
-    for (const loc of this.listLocalities()) {
+    for (const loc of listedLocalities) {
       allHubs.set(loc.slug, loc.name);
     }
     const siblings = Array.from(allHubs.entries())

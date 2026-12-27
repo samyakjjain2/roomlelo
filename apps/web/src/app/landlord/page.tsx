@@ -75,7 +75,10 @@ export default function LandlordDashboardPage() {
         apiFetch('/api/v1/visits/landlord'),
       ]);
       if (res.ok) setData((await res.json()) as MineResponse);
+      else setToast(`Could not load your listings (${res.status}). Tap Refresh to retry.`);
       if (vRes.ok) setIncomingVisits((await vRes.json()) as VisitSummary[]);
+    } catch {
+      setToast('Could not reach RoomLelo API. Wait a moment and tap Refresh.');
     } finally {
       setLoading(false);
     }

@@ -43,9 +43,13 @@ const BHK_CHIPS: Array<{ key: BhkType | 'all'; label: string }> = [
   { key: '3bhk', label: '3BHK' },
 ];
 
+const VALID_BHK = new Set<string>(['private_room', '1rk', '1bhk', '2bhk', '3bhk', '4bhk_plus']);
+
 function relativeConfirmed(iso: string | null): string {
   if (!iso) return 'Recently';
-  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return 'Recently';
+  const min = Math.floor((Date.now() - ts) / 60000);
   if (min < 60) return `${Math.max(1, min)}m ago`;
   const hrs = Math.floor(min / 60);
   if (hrs < 24) return `${hrs}h ago`;
@@ -60,7 +64,10 @@ function ExploreContent() {
   const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const [bhk, setBhk] = useState<BhkType | 'all'>((sp.get('bhk') as BhkType) || 'all');
+  const [bhk, setBhk] = useState<BhkType | 'all'>(() => {
+    const raw = sp.get('bhk') ?? '';
+    return VALID_BHK.has(raw) ? (raw as BhkType) : 'all';
+  });
   const [furnishing, setFurnishing] = useState<Furnishing[]>([]);
   const [maxRent, setMaxRent] = useState<number>(() => {
     const raw = sp.get('maxRent');
@@ -110,10 +117,14 @@ function ExploreContent() {
       return;
     }
     void (async () => {
-      const res = await apiFetch('/api/v1/saved/ids');
-      if (res.ok) {
-        const body = (await res.json()) as { ids: string[] };
-        setSavedIds(body.ids);
+      try {
+        const res = await apiFetch('/api/v1/saved/ids');
+        if (res.ok) {
+          const body = (await res.json()) as { ids: string[] };
+          setSavedIds(Array.isArray(body.ids) ? body.ids : []);
+        }
+      } catch {
+        // Ignore transient shortlist fetch failures
       }
     })();
   }, [apiFetch, user]);
@@ -261,9 +272,12 @@ function ExploreContent() {
 
   async function toggleLocalHeart(e: React.MouseEvent, id: string) {
     e.stopPropagation();
+    if (!user) {
+      window.location.href = '/login?next=/explore';
+      return;
+    }
     const prev = savedIds;
     setSavedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-    if (!user) return;
     try {
       const res = await apiFetch(`/api/v1/saved/${id}/toggle`, { method: 'POST' });
       if (res.ok) {

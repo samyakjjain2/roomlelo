@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { BhkType, ListingSummary, SearchAlert } from '@roomrenter/contracts';
-import { formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, INDORE_LOCALITIES, normalizeLocalityHubName } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
@@ -33,7 +33,12 @@ function SavedContent() {
     searchParams.get('label') ?? '',
   );
   const [labelDirty, setLabelDirty] = useState(Boolean(searchParams.get('label')));
-  const [locality, setLocality] = useState(searchParams.get('alertLocality') ?? 'Vijay Nagar');
+  const [locality, setLocality] = useState(() => {
+    const raw = searchParams.get('alertLocality');
+    if (!raw) return 'Vijay Nagar';
+    const norm = normalizeLocalityHubName(raw);
+    return INDORE_LOCALITIES.some((l) => l.name === norm) ? norm : 'Vijay Nagar';
+  });
   const [maxRent, setMaxRent] = useState(25000);
   const [selectedBhk, setSelectedBhk] = useState<BhkType[]>(['1bhk', 'private_room']);
   const [instantOnly, setInstantOnly] = useState(false);
@@ -90,6 +95,10 @@ function SavedContent() {
 
   async function handleCreateAlert(e: React.FormEvent) {
     e.preventDefault();
+    if (selectedBhk.length === 0) {
+      setToast('Select at least one home type for your alert.');
+      return;
+    }
     const effectiveLabel =
       (labelDirty ? label.trim() : '') ||
       `New ${selectedBhk.map((b) => (b === 'private_room' ? 'Room' : b.toUpperCase())).join('/')} in ${locality}`;
@@ -151,7 +160,7 @@ function SavedContent() {
               Saved &amp; Alerts
             </span>
           </div>
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/" aria-label="RoomLelo Home" className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
               <Home className="h-4 w-4" />
             </div>

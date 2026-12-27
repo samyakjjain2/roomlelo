@@ -37,6 +37,24 @@ interface PendingUpload {
   sha256: string | null;
 }
 
+const MAX_PENDING_UPLOADS = 500;
+
+function hasValidMagicBytes(buf: Buffer, mimeType: string): boolean {
+  if (buf.length < 12) return false;
+  if (mimeType === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (mimeType === 'image/png') {
+    return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  }
+  if (mimeType === 'image/webp') {
+    return buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  }
+  if (mimeType === 'video/mp4') return buf.subarray(4, 8).toString('ascii') === 'ftyp';
+  if (mimeType === 'video/webm') {
+    return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  }
+  return false;
+}
+
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -153,6 +171,12 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
   presign(ownerId: string, req: PresignMediaRequest): PresignMediaResponse {
     this.pruneExpiredPending();
+    if (this.pending.size >= MAX_PENDING_UPLOADS) {
+      throw new BadRequestException({
+        code: 'UPLOAD_QUEUE_FULL',
+        message: 'Too many pending uploads. Please try again in a minute.',
+      });
+    }
     const assetId = randomUUID();
     const token = randomBytes(20).toString('hex');
     const expiresInSec = 600;
@@ -222,7 +246,11 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  receiveBinaryUpload(assetId: string, token: string, buffer: Buffer): { ok: true; sizeBytes: number; sha256: string } {
+  async receiveBinaryUpload(
+    assetId: string,
+    token: string,
+    buffer: Buffer,
+  ): Promise<{ ok: true; sizeBytes: number; sha256: string }> {
     const slot = this.pending.get(assetId);
     if (!slot || slot.expiresAt < Date.now()) {
       throw new NotFoundException({
@@ -242,10 +270,16 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (buffer.length > 25 * 1024 * 1024) {
       throw new BadRequestException({ code: 'FILE_TOO_LARGE', message: 'File exceeds 25 MB limit' });
     }
+    if (!hasValidMagicBytes(buffer, slot.mimeType)) {
+      throw new BadRequestException({
+        code: 'INVALID_FILE_SIGNATURE',
+        message: `Uploaded file content does not match declared type (${slot.mimeType}).`,
+      });
+    }
 
     const ext = MIME_TO_EXT[slot.mimeType] ?? '.bin';
     const filePath = path.join(this.uploadDir, `${assetId}${ext}`);
-    fs.writeFileSync(filePath, buffer);
+    await fs.promises.writeFile(filePath, buffer);
 
     const sha256 = createHash('sha256').update(buffer).digest('hex');
     slot.uploadedPath = filePath;
@@ -298,11 +332,8 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       }
       verifiedSizeBytes = contentLen;
       const checksumHeader = headRes.headers.get('x-amz-checksum-sha256')?.trim();
-      const rawEtag = headRes.headers.get('etag')?.replaceAll('"', '').trim();
       if (checksumHeader) {
         sha256 = checksumHeader;
-      } else if (rawEtag) {
-        sha256 = `etag:${rawEtag}`;
       }
     }
 

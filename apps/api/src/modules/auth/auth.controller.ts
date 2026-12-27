@@ -59,18 +59,20 @@ function readCookie(req: RequestMeta, name: string): string | undefined {
 }
 
 function setRefreshCookie(res: ResponseMeta, token: string) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  const isProd = process.env.NODE_ENV === 'production';
+  const attrs = isProd ? '; SameSite=None; Secure' : '; SameSite=Lax';
   res.setHeader(
     'Set-Cookie',
-    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Max-Age=${REFRESH_COOKIE_MAX_AGE_SEC}${secure}`,
+    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/api/v1/auth; HttpOnly; Max-Age=${REFRESH_COOKIE_MAX_AGE_SEC}${attrs}`,
   );
 }
 
 function clearRefreshCookie(res: ResponseMeta) {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  const isProd = process.env.NODE_ENV === 'production';
+  const attrs = isProd ? '; SameSite=None; Secure' : '; SameSite=Lax';
   res.setHeader(
     'Set-Cookie',
-    `${REFRESH_COOKIE_NAME}=; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
+    `${REFRESH_COOKIE_NAME}=; Path=/api/v1/auth; HttpOnly; Max-Age=0${attrs}`,
   );
 }
 

@@ -407,8 +407,16 @@ export class AuthService {
       });
     }
 
-    // Rotate: revoke old token and issue new pair in the same family
-    await this.store.revokeRefreshToken(tokenHash);
+    // Atomic rotate: only one concurrent refresh wins; loser triggers family revocation
+    const revokedNow = await this.store.revokeRefreshToken(tokenHash);
+    if (!revokedNow) {
+      await this.store.revokeRefreshFamily(existing.familyId);
+      this.logger.warn(`Concurrent refresh token replay detected for family ${existing.familyId}; family revoked.`);
+      throw new UnauthorizedException({
+        code: 'REFRESH_REUSE_DETECTED',
+        message: 'Session invalidated for security. Please sign in again.',
+      });
+    }
     const nextActiveRole = user.roles.includes(existing.activeRole)
       ? existing.activeRole
       : (user.roles[0] ?? 'seeker');

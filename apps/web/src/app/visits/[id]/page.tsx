@@ -44,6 +44,7 @@ export default function LiveVisitTrackerPage({
   const { user, accessToken, ready, apiFetch } = useAuth();
 
   const [visit, setVisit] = useState<VisitSummary | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
   const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [rating, setRating] = useState(5);
@@ -52,8 +53,17 @@ export default function LiveVisitTrackerPage({
   const [busy, setBusy] = useState(false);
 
   const fetchVisit = useCallback(async () => {
-    const res = await apiFetch(`/api/v1/visits/${id}`);
-    if (res.ok) setVisit((await res.json()) as VisitSummary);
+    try {
+      const res = await apiFetch(`/api/v1/visits/${id}`);
+      if (res.ok) {
+        setLoadError(null);
+        setVisit((await res.json()) as VisitSummary);
+      } else {
+        setLoadError(res.status === 403 ? 'You do not have access to this visit.' : 'Visit not found.');
+      }
+    } catch {
+      setLoadError('Network error loading live visit tracker.');
+    }
   }, [apiFetch, id]);
 
   useEffect(() => {
@@ -99,7 +109,7 @@ export default function LiveVisitTrackerPage({
         method: 'POST',
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      const json = (await res.json()) as VisitSummary & { message?: string };
+      const json = (await res.json().catch(() => ({}))) as VisitSummary & { message?: string };
       if (!res.ok) throw new Error(json.message ?? 'Action failed');
       setVisit((prev) => ({ ...json, entryOtp: json.entryOtp ?? prev?.entryOtp ?? null }));
       if (note) setToast(note);
@@ -108,6 +118,17 @@ export default function LiveVisitTrackerPage({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (loadError && !visit) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-6 text-center">
+        <p className="text-sm font-semibold text-slate-900">{loadError}</p>
+        <Link href="/visits" className="text-xs font-semibold text-[#064c44] hover:underline">
+          ← Back to My Visits
+        </Link>
+      </div>
+    );
   }
 
   if (!ready || !visit) {
@@ -234,9 +255,8 @@ export default function LiveVisitTrackerPage({
               {TIMELINE_STEPS.map((s, idx) => (
                 <div key={s.key} className="text-center">
                   <div
-                    className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${
-                      idx <= currentIdx ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'
-                    }`}
+                    className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${idx <= currentIdx ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'
+                      }`}
                   >
                     {idx < currentIdx ? '✓' : idx + 1}
                   </div>
@@ -426,11 +446,10 @@ export default function LiveVisitTrackerPage({
                       key={n}
                       type="button"
                       onClick={() => setRating(n)}
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-bold ${
-                        n <= rating
-                          ? 'border-amber-400 bg-amber-100 text-amber-900'
-                          : 'border-slate-200 bg-white text-slate-400'
-                      }`}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-bold ${n <= rating
+                        ? 'border-amber-400 bg-amber-100 text-amber-900'
+                        : 'border-slate-200 bg-white text-slate-400'
+                        }`}
                     >
                       {n}
                     </button>

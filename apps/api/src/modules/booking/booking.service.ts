@@ -675,8 +675,17 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (offer.status === 'disputed' || offer.status === 'refunded') {
       throw new BadRequestException({ code: 'OFFER_FROZEN', message: `Offer is "${offer.status}" — payout frozen.` });
     }
-    if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
-      throw new BadRequestException({ code: 'INVALID_STATE', message: 'Escrow token must be captured first.' });
+    if (offer.status !== 'kyc_and_esign') {
+      throw new BadRequestException({
+        code: 'AGREEMENT_REQUIRED',
+        message: 'Both parties must initialize and complete the e-Agreement before move-in settlement.',
+      });
+    }
+    if (offer.agreement?.status !== 'completed') {
+      throw new BadRequestException({
+        code: 'AGREEMENT_NOT_SIGNED',
+        message: 'Agreement must be signed by both seeker and landlord before releasing escrow.',
+      });
     }
     const attempts = (this.moveInOtpAttempts.get(offer.id) ?? 0) + 1;
     if (attempts > this.maxMoveInOtpAttempts) {
@@ -701,6 +710,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const captainBonusPaise = offer.closingCaptainId ? Math.round(taxableFeePaise * 0.35) : 0;
     const netPlatformRevPaise = taxableFeePaise - captainBonusPaise;
     const landlordRemainderPaise = offer.tokenPaise - netPlatformRevPaise - captainBonusPaise - cgstPaise - sgstPaise;
+    if (landlordRemainderPaise <= 0) {
+      throw new BadRequestException({
+        code: 'TOKEN_TOO_SMALL_FOR_SPLIT',
+        message: 'Escrow token amount is too small to cover platform fee, GST, and landlord settlement.',
+      });
+    }
 
     const lines = [
       {
@@ -805,7 +820,13 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   async raiseDispute(offerId: string, reason: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
     const offer = this.getInternal(offerId);
     this.assertParty(offer, viewerId, isAdmin);
-    if (offer.status === 'settled' || offer.status === 'refunded') {
+    if (offer.status === 'accepted_awaiting_token') {
+      throw new BadRequestException({
+        code: 'OFFER_UNPAID',
+        message: 'No escrow payment has been captured for this offer yet.',
+      });
+    }
+    if (offer.status === 'settled' || offer.status === 'refunded' || offer.status === 'cancelled') {
       throw new BadRequestException({ code: 'CANNOT_DISPUTE', message: `Offer already ${offer.status}` });
     }
     if (this.db.isConnected) {
@@ -827,6 +848,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException({
         code: 'DISPUTE_ADMIN_REQUIRED',
         message: 'Disputed escrows must be resolved by Trust & Safety before refund.',
+      });
+    }
+    if (offer.agreement?.status === 'completed' && !isAdmin) {
+      throw new ForbiddenException({
+        code: 'AGREEMENT_SIGNED_ADMIN_REQUIRED',
+        message: 'Signed agreements require Trust & Safety review before refunding escrow.',
       });
     }
     if (offer.status !== 'disputed' && offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {

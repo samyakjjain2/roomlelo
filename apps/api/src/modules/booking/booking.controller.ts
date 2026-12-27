@@ -110,8 +110,13 @@ export class BookingController {
     @Param('id') id: string,
     @Body() body?: { party?: 'seeker' | 'landlord' },
   ) {
-    const party = body?.party === 'landlord' ? 'landlord' : 'seeker';
-    return this.service.signAgreement(id, party, user.sub, isAdmin(user));
+    if (body?.party !== 'seeker' && body?.party !== 'landlord') {
+      throw new BadRequestException({
+        code: 'INVALID_SIGN_PARTY',
+        message: 'party must be either "seeker" or "landlord".',
+      });
+    }
+    return this.service.signAgreement(id, body.party, user.sub, isAdmin(user));
   }
 
   @Post('offers/:id/move-in-confirm')

@@ -127,6 +127,15 @@ export function resolveR2Config(): R2PresignConfig | null {
     return null;
   }
 
+  try {
+    const parsed = new URL(endpoint);
+    if (parsed.protocol !== 'https:' && process.env.S3_FORCE_ENABLE !== 'true') {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
   return {
     endpoint,
     region: process.env.S3_REGION?.trim() || 'auto',

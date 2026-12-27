@@ -236,10 +236,12 @@ export class SearchService {
       };
     }
 
-    // Smart empty/low-result recovery: suggest nearby localities with inventory
+    // Smart empty/low-result recovery: suggest nearby localities with inventory (exclude current query)
     let nearbyAlternatives: SearchListingsResponse['nearbyAlternatives'] = undefined;
     if (filtered.length < 3) {
+      const qNorm = normalize(filters.q ?? '');
       nearbyAlternatives = this.getLocalities('')
+        .filter((loc) => !qNorm || !normalize(loc.name).includes(qNorm))
         .slice(0, 4)
         .map((loc) => ({
           name: loc.name,
@@ -294,7 +296,7 @@ export class SearchService {
     for (const item of filtered) {
       // Cluster by H3 Res-8 (tight neighborhood cluster)
       const cell = item.h3Res8 || computeH3Indices(item.lat, item.lng).res8Hex;
-      const groupKey = zoom <= 11 ? item.locality.split(' ')[0] ?? cell : cell;
+      const groupKey = zoom <= 11 ? hubName(item.locality) : cell;
       const arr = buckets.get(groupKey) ?? [];
       arr.push(item);
       buckets.set(groupKey, arr);

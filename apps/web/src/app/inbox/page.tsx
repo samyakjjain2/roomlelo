@@ -40,23 +40,26 @@ function InboxContent() {
 
   const [callLogs, setCallLogs] = useState<MaskedCallLog[]>([]);
   const [activeCall, setActiveCall] = useState<MaskedCallLog | null>(null);
+  const callStartedAtRef = useRef<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const loadThreads = useCallback(async () => {
-    const [tRes, cRes] = await Promise.all([
-      apiFetch('/api/v1/chats'),
-      apiFetch('/api/v1/calls/logs'),
-    ]);
-    if (tRes.ok) {
-      const list = (await tRes.json()) as ChatThreadSummary[];
-      setThreads(list);
-      if (!activeThreadId && list[0]) {
-        setActiveThreadId(list[0].id);
+    try {
+      const [tRes, cRes] = await Promise.all([
+        apiFetch('/api/v1/chats'),
+        apiFetch('/api/v1/calls/logs'),
+      ]);
+      if (tRes.ok) {
+        const list = (await tRes.json()) as ChatThreadSummary[];
+        setThreads(list);
+        setActiveThreadId((prev) => prev ?? list[0]?.id ?? null);
       }
+      if (cRes.ok) setCallLogs((await cRes.json()) as MaskedCallLog[]);
+    } catch {
+      setToast('Could not load inbox right now. Please try again.');
     }
-    if (cRes.ok) setCallLogs((await cRes.json()) as MaskedCallLog[]);
-  }, [activeThreadId, apiFetch]);
+  }, [apiFetch]);
 
   const loadMessages = useCallback(
     async (threadId: string) => {
@@ -144,6 +147,7 @@ function InboxContent() {
     });
     if (res.ok) {
       const call = (await res.json()) as MaskedCallLog;
+      callStartedAtRef.current = Date.now();
       setActiveCall(call);
       setCallLogs((prev) => [call, ...prev]);
     } else {
@@ -154,9 +158,13 @@ function InboxContent() {
 
   async function handleHangUp() {
     if (!activeCall) return;
+    const elapsedSec = callStartedAtRef.current
+      ? Math.max(1, Math.round((Date.now() - callStartedAtRef.current) / 1000))
+      : 0;
+    callStartedAtRef.current = null;
     const res = await apiFetch(`/api/v1/calls/${activeCall.id}/end`, {
       method: 'POST',
-      body: JSON.stringify({ durationSec: 48 }),
+      body: JSON.stringify({ durationSec: elapsedSec }),
     });
     setActiveCall(null);
     if (res.ok) {
@@ -213,9 +221,8 @@ function InboxContent() {
             <button
               type="button"
               onClick={() => setTab('chats')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${
-                tab === 'chats' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
-              }`}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'chats' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+                }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
               Chats ({threads.length})
@@ -223,9 +230,8 @@ function InboxContent() {
             <button
               type="button"
               onClick={() => setTab('calls')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${
-                tab === 'calls' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
-              }`}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'calls' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+                }`}
             >
               <PhoneCall className="h-3.5 w-3.5" />
               Calls ({callLogs.length})
@@ -247,9 +253,8 @@ function InboxContent() {
                     key={t.id}
                     type="button"
                     onClick={() => setActiveThreadId(t.id)}
-                    className={`w-full space-y-1 p-3.5 text-left transition ${
-                      active ? 'bg-teal-50' : 'hover:bg-white'
-                    }`}
+                    className={`w-full space-y-1 p-3.5 text-left transition ${active ? 'bg-teal-50' : 'hover:bg-white'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-900">{otherName}</span>
@@ -371,20 +376,18 @@ function InboxContent() {
                         {mine ? 'You' : m.senderName}
                       </span>
                       <div
-                        className={`max-w-md rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
-                          mine
-                            ? 'rounded-tr-sm bg-teal-600 text-white'
-                            : 'rounded-tl-sm border border-slate-200 bg-white text-slate-900'
-                        }`}
+                        className={`max-w-md rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${mine
+                          ? 'rounded-tr-sm bg-teal-600 text-white'
+                          : 'rounded-tl-sm border border-slate-200 bg-white text-slate-900'
+                          }`}
                       >
                         <p>{m.body}</p>
                         {m.wasRedacted && (
                           <div
-                            className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              mine
-                                ? 'bg-amber-400 text-slate-950'
-                                : 'bg-amber-100 text-amber-900'
-                            }`}
+                            className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${mine
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-amber-100 text-amber-900'
+                              }`}
                           >
                             <ShieldAlert className="h-3 w-3" />
                             Auto-redacted: {m.redactionReasons.join(', ')}

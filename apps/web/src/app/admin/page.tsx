@@ -49,9 +49,10 @@ interface IntegrationsStatus {
   posthog: boolean;
 }
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://roomlelo-pearl.vercel.app').replace(/\/+$/, '');
 const WHATSAPP_BETA_BLURB = `Finding a clean room or flat in Indore without random broker spam?
-Check RoomLelo (Indore Beta) — verified rooms & flats in Vijay Nagar, Palasia & Bhawarkua with real rent/deposit breakdown:
-https://roomlelo.in/explore`;
+Check RoomLelo (Indore Beta) — rooms & flats in Vijay Nagar, Palasia & Bhawarkua with transparent rent/deposit breakdown:
+${SITE_URL}/explore`;
 
 export default function AdminConsolePage() {
   const router = useRouter();
@@ -72,7 +73,7 @@ export default function AdminConsolePage() {
     setError(null);
     const res = await apiFetch('/api/v1/admin/overview');
     if (res.status === 403) {
-      setError('Admin or Trust & Safety role required. Add your mobile number to ADMIN_PHONES in .env and sign in again.');
+      setError('Admin or Trust & Safety role required. Add your email to ADMIN_EMAILS (or phone to ADMIN_PHONES) on Render and sign in again.');
       return;
     }
     if (res.ok) {
@@ -95,7 +96,7 @@ export default function AdminConsolePage() {
       return;
     }
     if (isAdmin) void load();
-    else setError('Admin or Trust & Safety role required. Add your mobile number to ADMIN_PHONES in .env and sign in on /login.');
+    else setError('Admin or Trust & Safety role required. Add your email to ADMIN_EMAILS (or phone to ADMIN_PHONES) on Render and sign in on /login.');
   }, [isAdmin, load, ready, router, user]);
 
   async function runAction(path: string, body?: object, note?: string) {

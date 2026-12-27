@@ -218,7 +218,11 @@ export class InventoryStore implements OnModuleInit {
       WHERE listing_id IS NOT NULL
       ORDER BY sort_order ASC, created_at ASC
     `);
-    const apiBase = process.env.API_PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? '4000'}`;
+    const apiBase = (
+      process.env.API_PUBLIC_URL?.trim() ||
+      process.env.RENDER_EXTERNAL_URL?.trim() ||
+      `http://localhost:${process.env.PORT ?? '4000'}`
+    ).replace(/\/+$/, '');
     const seenSha = new Map<string, string>();
     for (const m of mediaRes.rows) {
       const target = this.listings.get(m.listing_id);
@@ -464,6 +468,18 @@ export class InventoryStore implements OnModuleInit {
   async confirmAvailability(id: string, userId: string, isAdmin: boolean): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
+    if (listing.status === 'rejected' && !isAdmin) {
+      throw new ForbiddenException({
+        code: 'LISTING_REJECTED',
+        message: 'Rejected listings must be reviewed by an admin before reactivation.',
+      });
+    }
+    if (listing.status === 'reserved') {
+      throw new ForbiddenException({
+        code: 'LISTING_RESERVED',
+        message: 'Cannot confirm availability while a booking hold is active on this listing.',
+      });
+    }
     const nextStatus: ListingSummary['status'] =
       listing.status === 'stale_warning' ||
       listing.status === 'auto_paused' ||
@@ -492,6 +508,18 @@ export class InventoryStore implements OnModuleInit {
   ): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
+    if (
+      !isAdmin &&
+      nextStatus === 'active_verified' &&
+      (listing.status === 'draft' ||
+        listing.status === 'pending_verification' ||
+        listing.status === 'rejected')
+    ) {
+      throw new ForbiddenException({
+        code: 'MODERATION_REQUIRED',
+        message: 'Submit your listing for admin review before publishing it live.',
+      });
+    }
     const nextFreshness = nextStatus === 'active_verified' ? 100 : listing.freshnessScore;
     if (this.pool) {
       await this.pool.query(

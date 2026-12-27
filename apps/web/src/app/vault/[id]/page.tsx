@@ -32,6 +32,7 @@ export default function OfferVaultDetailPage({
 
   const [offer, setOffer] = useState<OfferSummary | null>(null);
   const [ledger, setLedger] = useState<OfferLedgerResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpInput, setOtpInput] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
@@ -39,12 +40,21 @@ export default function OfferVaultDetailPage({
   const [busy, setBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [oRes, lRes] = await Promise.all([
-      apiFetch(`/api/v1/offers/${id}`),
-      apiFetch(`/api/v1/offers/${id}/ledger`),
-    ]);
-    if (oRes.ok) setOffer((await oRes.json()) as OfferSummary);
-    if (lRes.ok) setLedger((await lRes.json()) as OfferLedgerResponse);
+    try {
+      const [oRes, lRes] = await Promise.all([
+        apiFetch(`/api/v1/offers/${id}`),
+        apiFetch(`/api/v1/offers/${id}/ledger`),
+      ]);
+      if (oRes.ok) {
+        setLoadError(null);
+        setOffer((await oRes.json()) as OfferSummary);
+      } else {
+        setLoadError(oRes.status === 403 ? 'You do not have access to this offer.' : 'Offer not found.');
+      }
+      if (lRes.ok) setLedger((await lRes.json()) as OfferLedgerResponse);
+    } catch {
+      setLoadError('Network error loading escrow vault.');
+    }
   }, [apiFetch, id]);
 
   useEffect(() => {
@@ -79,6 +89,17 @@ export default function OfferVaultDetailPage({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (loadError && !offer) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-6 text-center">
+        <p className="text-sm font-semibold text-slate-900">{loadError}</p>
+        <Link href="/vault" className="text-xs font-semibold text-[#064c44] hover:underline">
+          ← Back to Escrow Vault
+        </Link>
+      </div>
+    );
   }
 
   if (!ready || !offer) {

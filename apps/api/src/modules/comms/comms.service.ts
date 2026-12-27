@@ -230,6 +230,7 @@ export class CommsService implements OnModuleInit {
     const landlord = await this.authStore.findById(listing.ownerId);
     let threadId: string = randomUUID();
     let createdAt = new Date().toISOString();
+    let contactUnlocked = false;
 
     if (this.db.isConnected) {
       const res = await this.db.query<{ id: string; contact_unlocked: boolean; created_at: Date }>(
@@ -240,6 +241,7 @@ export class CommsService implements OnModuleInit {
         [threadId, listing.id, seekerId, listing.ownerId],
       );
       threadId = res.rows[0]!.id;
+      contactUnlocked = Boolean(res.rows[0]!.contact_unlocked);
       createdAt = res.rows[0]!.created_at.toISOString();
     }
 
@@ -256,7 +258,7 @@ export class CommsService implements OnModuleInit {
       seekerName: seeker?.fullName ?? 'Seeker',
       landlordId: listing.ownerId,
       landlordName: landlord?.fullName ?? 'Property Owner',
-      contactUnlocked: false,
+      contactUnlocked,
       createdAt,
     };
     this.threads.set(thread.id, thread);
@@ -333,6 +335,16 @@ export class CommsService implements OnModuleInit {
 
   async initiateMaskedCall(callerId: string, listingId: string): Promise<MaskedCallLog> {
     const listing = this.inventory.findByIdOrSlug(listingId);
+    if (
+      listing.status !== 'active_verified' &&
+      listing.status !== 'stale_warning' &&
+      listing.status !== 'reserved'
+    ) {
+      throw new BadRequestException({
+        code: 'LISTING_NOT_CALLABLE',
+        message: `Calls are unavailable while listing is "${listing.status}".`,
+      });
+    }
     const isOwnerCalling = callerId === listing.ownerId;
     let calleeId = listing.ownerId;
     if (isOwnerCalling) {
@@ -349,6 +361,15 @@ export class CommsService implements OnModuleInit {
     }
     const caller = await this.authStore.findById(callerId);
     const counterparty = await this.authStore.findById(calleeId);
+    if (
+      process.env.EXOTEL_API_KEY?.trim() &&
+      (!caller?.phoneE164 || !counterparty?.phoneE164)
+    ) {
+      throw new BadRequestException({
+        code: 'PHONE_REQUIRED_FOR_CALL',
+        message: 'Both parties must have a verified phone number linked to place a masked call.',
+      });
+    }
     const virtualNumber = process.env.EXOTEL_VIRTUAL_NUMBER || VIRTUAL_NUMBER;
     let callId: string = randomUUID();
     const exotel = await initiateExotelBridge({
@@ -395,7 +416,15 @@ export class CommsService implements OnModuleInit {
   ): Promise<MaskedCallLog> {
     const found = this.callLogs.find((c) => c.id === callId);
     if (!found) throw new NotFoundException({ code: 'CALL_NOT_FOUND', message: 'Call log not found' });
-    const rounded = Number.isFinite(durationSec) ? Math.max(0, Math.round(durationSec)) : 0;
+    if (
+      found.status === 'completed' ||
+      found.status === 'failed' ||
+      found.status === 'busy' ||
+      found.status === 'no_answer'
+    ) {
+      return found;
+    }
+    const rounded = Number.isFinite(durationSec) ? Math.min(14400, Math.max(0, Math.round(durationSec))) : 0;
     if (this.db.isConnected) {
       await this.db.query(
         `UPDATE masked_call_logs SET duration_sec = $2, status = $3 WHERE id = $1`,

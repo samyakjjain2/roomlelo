@@ -98,6 +98,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     const client = await this.poolInstance.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '15000'");
       const result = await fn(client);
       await client.query('COMMIT');
       return result;

@@ -19,10 +19,13 @@ async function bootstrap() {
   const httpAdapter = app.getHttpAdapter();
   const instance = httpAdapter.getInstance() as {
     disable?: (name: string) => void;
+    set?: (name: string, val: unknown) => void;
     use?: (fn: (req: unknown, res: { setHeader: (k: string, v: string) => void }, next: () => void) => void) => void;
     get?: (path: string, handler: (req: unknown, res: { json: (body: unknown) => void }) => void) => void;
   };
   instance.disable?.('x-powered-by');
+  // Trust Render's reverse proxy hop so req.ip & IP rate limits see the real client IP
+  instance.set?.('trust proxy', 1);
   instance.use?.((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -74,19 +77,25 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('RoomLelo API')
-    .setDescription('Verified Rooms & Flats Marketplace API (v1.1 Scope)')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  const swaggerEnabled =
+    process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('RoomLelo API')
+      .setDescription('Verified Rooms & Flats Marketplace API (v1.1 Scope)')
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
   console.log(`RoomLelo API running on http://0.0.0.0:${port}/api/v1`);
-  console.log(`Swagger docs available at http://0.0.0.0:${port}/api/docs`);
+  if (swaggerEnabled) {
+    console.log(`Swagger docs available at http://0.0.0.0:${port}/api/docs`);
+  }
 }
 
 bootstrap();

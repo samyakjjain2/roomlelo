@@ -147,7 +147,21 @@ export class AuthStore implements OnModuleInit {
         [userRow.id],
       );
       const roles: UserRole[] = rolesRes.rows.map((r) => r.role);
-      await this.pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userRow.id]);
+      const emailPrefix = email.split('@')[0]?.slice(0, 40) ?? '';
+      const shouldUpdateName =
+        Boolean(fullName?.trim()) &&
+        fullName!.trim().length >= 2 &&
+        (userRow.full_name === emailPrefix || userRow.full_name === 'RoomLelo User');
+      if (shouldUpdateName) {
+        const nextName = fullName!.trim();
+        await this.pool.query(
+          `UPDATE users SET full_name = $2, last_login_at = NOW() WHERE id = $1`,
+          [userRow.id, nextName],
+        );
+        userRow.full_name = nextName;
+      } else {
+        await this.pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userRow.id]);
+      }
 
       const activeRole: UserRole =
         isConfiguredAdmin && roles.includes('admin') ? 'admin' : (roles[0] ?? 'seeker');
@@ -249,7 +263,20 @@ export class AuthStore implements OnModuleInit {
         [userRow.id],
       );
       const roles: UserRole[] = rolesRes.rows.map((r) => r.role);
-      await this.pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userRow.id]);
+      const shouldUpdateName =
+        Boolean(fullName?.trim()) &&
+        fullName!.trim().length >= 2 &&
+        userRow.full_name === `User ${phoneE164.slice(-4)}`;
+      if (shouldUpdateName) {
+        const nextName = fullName!.trim();
+        await this.pool.query(
+          `UPDATE users SET full_name = $2, last_login_at = NOW() WHERE id = $1`,
+          [userRow.id, nextName],
+        );
+        userRow.full_name = nextName;
+      } else {
+        await this.pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userRow.id]);
+      }
 
       const activeRole: UserRole = isConfiguredAdmin && roles.includes('admin')
         ? 'admin'
@@ -338,6 +365,9 @@ export class AuthStore implements OnModuleInit {
 
   async grantRole(userId: string, role: UserRole): Promise<StoredUser | null> {
     if (this.mode === 'postgres' && this.pool) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+        return null;
+      }
       await this.pool.query(
         `INSERT INTO user_roles (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
         [userId, role],
@@ -361,6 +391,8 @@ export class AuthStore implements OnModuleInit {
     userAgent?: string;
   }): Promise<ConsentRecord> {
     if (this.mode === 'postgres' && this.pool) {
+      const firstIp = input.ipAddress?.split(',')[0]?.trim() ?? '';
+      const validIp = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]+)$/.test(firstIp) ? firstIp : null;
       const res = await this.pool.query<{
         id: string;
         user_id: string;
@@ -378,7 +410,7 @@ export class AuthStore implements OnModuleInit {
           input.purpose,
           input.policyVersion,
           input.granted,
-          input.ipAddress ?? null,
+          validIp,
           input.userAgent ?? null,
         ],
       );
@@ -599,16 +631,18 @@ export class AuthStore implements OnModuleInit {
     return this.refreshTokens.get(tokenHash);
   }
 
-  async revokeRefreshToken(tokenHash: string): Promise<void> {
+  async revokeRefreshToken(tokenHash: string): Promise<boolean> {
     if (this.mode === 'postgres' && this.pool) {
-      await this.pool.query(
+      const res = await this.pool.query(
         `UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`,
         [tokenHash],
       );
-      return;
+      return Boolean(res.rowCount && res.rowCount > 0);
     }
     const rec = this.refreshTokens.get(tokenHash);
-    if (rec) rec.revokedAt = Date.now();
+    if (!rec || rec.revokedAt !== null) return false;
+    rec.revokedAt = Date.now();
+    return true;
   }
 
   async revokeRefreshFamily(familyId: string): Promise<void> {

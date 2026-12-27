@@ -18,10 +18,21 @@ export function recordRecentlyViewed(item: Omit<RecentlyViewedItem, 'viewedAt'>)
   try {
     const raw = window.localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    const list = Array.isArray(parsed) ? (parsed as RecentlyViewedItem[]) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const valid = list.filter(
+      (x): x is RecentlyViewedItem =>
+        Boolean(x) &&
+        typeof x === 'object' &&
+        typeof (x as RecentlyViewedItem).id === 'string' &&
+        typeof (x as RecentlyViewedItem).slug === 'string' &&
+        typeof (x as RecentlyViewedItem).title === 'string' &&
+        typeof (x as RecentlyViewedItem).locality === 'string' &&
+        typeof (x as RecentlyViewedItem).bhkType === 'string' &&
+        Number.isFinite((x as RecentlyViewedItem).rentMonthlyPaise),
+    );
     const next = [
       { ...item, viewedAt: Date.now() },
-      ...list.filter((x) => x && x.id !== item.id),
+      ...valid.filter((x) => x.id !== item.id),
     ].slice(0, MAX_ITEMS);
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
@@ -34,7 +45,18 @@ export function getRecentlyViewed(): RecentlyViewedItem[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? (parsed as RecentlyViewedItem[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (x): x is RecentlyViewedItem =>
+        Boolean(x) &&
+        typeof x === 'object' &&
+        typeof (x as RecentlyViewedItem).id === 'string' &&
+        typeof (x as RecentlyViewedItem).slug === 'string' &&
+        typeof (x as RecentlyViewedItem).title === 'string' &&
+        typeof (x as RecentlyViewedItem).locality === 'string' &&
+        typeof (x as RecentlyViewedItem).bhkType === 'string' &&
+        Number.isFinite((x as RecentlyViewedItem).rentMonthlyPaise),
+    );
   } catch {
     return [];
   }
