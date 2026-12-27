@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Home, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
-import { Badge, Button, Card } from '@roomrenter/ui';
+import { ArrowLeft, Home, Lock, Mail, Phone } from 'lucide-react';
+import { Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
@@ -114,7 +114,7 @@ export default function LoginPage() {
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
-        width: Math.min(360, googleBtnRef.current.clientWidth || 320),
+        width: Math.min(368, Math.max(260, googleBtnRef.current.clientWidth || 352)),
         logo_alignment: 'left',
       });
     };
@@ -253,18 +253,18 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="rl-hero-surface min-h-screen px-4 py-12">
-      <div className="mx-auto max-w-md space-y-6">
+    <div className="rl-hero-surface min-h-screen px-4 py-8 sm:py-12">
+      <div className="mx-auto max-w-[420px] space-y-5">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-950"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-950"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#085f55] text-white shadow-sm">
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-base font-extrabold tracking-[-0.025em] text-slate-950">
@@ -273,97 +273,71 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <Card className="rounded-[24px] p-6 shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.2)] sm:p-8">
-          <div className="mb-5 space-y-1.5">
-            <Badge tone="verified">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {method === 'email' ? 'Email OTP' : 'Phone OTP'} · DPDP Compliant
-            </Badge>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-              {step === 'input' ? 'Sign in or create account' : 'Verify 6-digit OTP'}
+        <Card className="rounded-[24px] p-6 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(8,95,85,0.2)] sm:p-8">
+          <div className="mb-6 text-center">
+            <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight text-slate-950">
+              {step === 'input' ? 'Sign in to RoomLelo' : 'Verify 6-digit OTP'}
             </h1>
-            <p className="text-sm text-slate-500">
-              {step === 'input'
-                ? 'One account works as both Seeker and Landlord.'
-                : `Code sent to ${method === 'email' ? normalizedEmail : phoneE164}`}
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+              {step === 'input' ? (
+                <>
+                  Find rooms or list your property.
+                  <br />
+                  One free account for both.
+                </>
+              ) : (
+                `Code sent to ${method === 'email' ? normalizedEmail : phoneE164}`
+              )}
             </p>
           </div>
 
-          {step === 'input' && GOOGLE_CLIENT_ID && (
-            <div className="mb-5 space-y-4">
-              <div className="flex min-h-[44px] flex-col items-center justify-center">
-                <div
-                  ref={googleBtnRef}
-                  className={`flex w-full justify-center ${googleBusy ? 'pointer-events-none opacity-60' : ''}`}
-                />
-                {googleBusy && (
-                  <p className="mt-2 text-xs font-medium text-teal-700">
-                    Signing you in with Google...
-                  </p>
-                )}
-              </div>
-              <div className="relative flex items-center justify-center">
-                <div className="w-full border-t border-slate-200" />
-                <span className="bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-slate-600">
-                  or continue with OTP
-                </span>
-                <div className="w-full border-t border-slate-200" />
-              </div>
-            </div>
-          )}
-
-          {step === 'input' && (
-            <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('email');
-                  setError(null);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
-                  method === 'email'
-                    ? 'bg-white text-[#0b6e63] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Mail className="h-3.5 w-3.5" />
-                Email OTP
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('phone');
-                  setError(null);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
-                  method === 'phone'
-                    ? 'bg-white text-[#0b6e63] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Phone className="h-3.5 w-3.5" />
-                Phone OTP
-              </button>
-            </div>
-          )}
-
           {error && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+            <div className="mb-4 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900">
               {error}
             </div>
           )}
 
           {step === 'input' ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              {method === 'email' ? (
-                <div>
-                  <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Email Address
-                  </label>
-                  <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-[#085f55] focus-within:ring-2 focus-within:ring-[#085f55]/20">
-                    <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 py-2.5">
-                      <Mail className="h-4 w-4 text-slate-600" />
-                    </span>
+            <>
+              <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMethod('email');
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
+                    method === 'email'
+                      ? 'bg-white text-[#064c44] shadow-sm'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Email OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMethod('phone');
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
+                    method === 'phone'
+                      ? 'bg-white text-[#064c44] shadow-sm'
+                      : 'text-slate-700 hover:text-slate-950'
+                  }`}
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Phone OTP
+                </button>
+              </div>
+
+              <form onSubmit={handleSendOtp} className="space-y-3.5">
+                {method === 'email' ? (
+                  <div>
+                    <label htmlFor="login-email" className="mb-1 block text-xs font-semibold text-slate-800">
+                      Email
+                    </label>
                     <input
                       id="login-email"
                       type="email"
@@ -371,81 +345,117 @@ export default function LoginPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                       autoComplete="email"
-                      className="w-full px-3 py-2.5 text-sm font-medium text-slate-900 focus-visible:outline-none"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-[#085f55] focus:ring-2 focus:ring-[#085f55]/20"
                     />
                   </div>
-                </div>
-              ) : (
+                ) : (
+                  <div>
+                    <label htmlFor="login-phone" className="mb-1 block text-xs font-semibold text-slate-800">
+                      Mobile number
+                    </label>
+                    <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-[#085f55] focus-within:ring-2 focus-within:ring-[#085f55]/20">
+                      <span className="border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700">
+                        +91
+                      </span>
+                      <input
+                        id="login-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={phoneDigits}
+                        onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="10-digit mobile"
+                        className="w-full px-3 py-2.5 text-sm font-medium tracking-wide text-slate-900 placeholder:text-slate-500 tabular-nums focus-visible:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <label htmlFor="login-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Mobile Number
+                  <label htmlFor="login-fullname" className="mb-1 block text-xs font-semibold text-slate-800">
+                    Full name <span className="font-normal text-slate-600">(optional)</span>
                   </label>
-                  <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-[#085f55] focus-within:ring-2 focus-within:ring-[#085f55]/20">
-                    <span className="flex items-center gap-1 border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
-                      <Phone className="h-3.5 w-3.5 text-slate-600" />
-                      +91
-                    </span>
+                  <input
+                    id="login-fullname"
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Aarav Patel"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#085f55] focus:ring-2 focus:ring-[#085f55]/20"
+                  />
+                </div>
+
+                {/* Clean minimal DPDP consent lines */}
+                <div className="space-y-2 pt-0.5 text-xs leading-snug text-slate-700">
+                  <label className="flex cursor-pointer items-start gap-2.5">
                     <input
-                      id="login-phone"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phoneDigits}
-                      onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="Enter 10-digit mobile"
-                      className="w-full px-3 py-2.5 text-sm font-medium tracking-wide text-slate-900 tabular-nums focus-visible:outline-none"
+                      type="checkbox"
+                      checked={coreConsent}
+                      onChange={(e) => setCoreConsent(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#085f55]"
                     />
+                    <span>
+                      I agree to essential account &amp; visit processing (
+                      <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+                        DPDP Policy
+                      </Link>
+                      ).
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={marketingConsent}
+                      onChange={(e) => setMarketingConsent(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#085f55]"
+                    />
+                    <span>
+                      Send me new listing alerts &amp; price drops (optional).
+                    </span>
+                  </label>
+                </div>
+
+                <Button type="submit" size="lg" className="mt-1 w-full rounded-full" disabled={busy}>
+                  {busy ? 'Sending OTP...' : 'Send OTP'}
+                </Button>
+              </form>
+
+              {GOOGLE_CLIENT_ID && (
+                <div className="mt-5 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-px flex-1 bg-slate-200" />
+                    <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-widest text-slate-600">
+                      OR
+                    </span>
+                    <div className="h-px flex-1 bg-slate-200" />
+                  </div>
+
+                  <div className="flex min-h-[44px] flex-col items-center justify-center">
+                    <div
+                      ref={googleBtnRef}
+                      className={`flex w-full justify-center ${googleBusy ? 'pointer-events-none opacity-60' : ''}`}
+                    />
+                    {googleBusy && (
+                      <p className="mt-2 text-xs font-medium text-[#064c44]">
+                        Signing you in with Google...
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
 
-              <div>
-                <label htmlFor="login-fullname" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Full Name <span className="font-normal text-slate-600">(optional for new users)</span>
-                </label>
-                <input
-                  id="login-fullname"
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Aarav Patel"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#085f55] focus:ring-2 focus:ring-[#085f55]/20"
-                />
-              </div>
-
-              {/* Granular DPDP Consent Checkboxes */}
-              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={coreConsent}
-                    onChange={(e) => setCoreConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
-                  />
-                  <span>
-                    <strong className="text-slate-900">Required:</strong> I consent to RoomLelo
-                    processing my {method === 'email' ? 'email address' : 'phone number'} to verify
-                    my account, manage visits, and send essential transactional alerts (DPDP Policy v1.0).
-                  </span>
-                </label>
-                <label className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={marketingConsent}
-                    onChange={(e) => setMarketingConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-teal-600"
-                  />
-                  <span>
-                    <strong className="text-slate-900">Optional:</strong> Send me new listing alerts
-                    &amp; offers on WhatsApp/SMS. You can revoke anytime in Account settings.
-                  </span>
-                </label>
-              </div>
-
-              <Button type="submit" size="lg" className="w-full" disabled={busy}>
-                {busy ? 'Sending OTP...' : 'Send OTP'}
-              </Button>
-            </form>
+              <p className="mt-5 text-center text-[11px] text-slate-600">
+                By continuing, you agree to our{' '}
+                <Link href="/terms" className="font-semibold text-[#064c44] hover:underline">
+                  Terms
+                </Link>{' '}
+                &amp;{' '}
+                <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            </>
           ) : (
             <form onSubmit={handleVerify} className="space-y-4">
               {devHint && (
