@@ -45,7 +45,6 @@ export default function RootLayout({
                 <Link href="/sitemap" className="hover:text-[#064c44] hover:underline">Site Map</Link>
                 <Link href="/privacy" className="hover:text-[#064c44] hover:underline">Privacy &amp; DPDP</Link>
                 <Link href="/terms" className="hover:text-[#064c44] hover:underline">Terms</Link>
-                <Link href="/status" className="hover:text-[#064c44] hover:underline">Status</Link>
               </nav>
             </div>
           </footer>

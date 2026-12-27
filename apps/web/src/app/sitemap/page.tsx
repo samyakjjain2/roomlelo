@@ -44,7 +44,6 @@ const SECTIONS = [
       { href: '/account', label: 'My Account & Privacy Preferences' },
       { href: '/privacy', label: 'Privacy Policy (DPDP Act 2023)' },
       { href: '/terms', label: 'Terms of Service' },
-      { href: '/status', label: 'System Status' },
     ],
   },
 ];
