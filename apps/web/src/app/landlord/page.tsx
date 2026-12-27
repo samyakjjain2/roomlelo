@@ -57,6 +57,7 @@ export default function LandlordDashboardPage() {
   const [incomingVisits, setIncomingVisits] = useState<VisitSummary[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [enablingRole, setEnablingRole] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -115,8 +116,16 @@ export default function LandlordDashboardPage() {
   }, [hasLandlordAccess, loadMine, ready, router, user]);
 
   async function enableLandlord() {
-    await switchRole('landlord', true);
-    setToast('Landlord role enabled! You can now publish Rooms & Flats.');
+    setEnablingRole(true);
+    setToast(null);
+    try {
+      await switchRole('landlord', true);
+      setToast('Landlord role enabled! You can now publish Rooms & Flats.');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Could not enable Landlord role.');
+    } finally {
+      setEnablingRole(false);
+    }
   }
 
   async function handleConfirm(id: string) {
@@ -256,8 +265,8 @@ export default function LandlordDashboardPage() {
               Your account is currently Seeker-only. Enable the Landlord role to publish verified
               rooms &amp; flats in under 60 seconds.
             </p>
-            <Button size="lg" onClick={() => void enableLandlord()}>
-              Enable Landlord Role
+            <Button size="lg" disabled={enablingRole} onClick={() => void enableLandlord()}>
+              {enablingRole ? 'Enabling Landlord Mode...' : 'Enable Landlord Role'}
             </Button>
           </Card>
         ) : (

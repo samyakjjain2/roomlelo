@@ -56,7 +56,13 @@ const STEPS = ['Location', 'Specs', 'True Cost', 'Photos', 'Review'] as const;
 
 export default function NewListingWizardPage() {
   const router = useRouter();
-  const { user, ready, apiFetch } = useAuth();
+  const { user, ready, switchRole, apiFetch } = useAuth();
+
+  const canPublishAsLandlord = Boolean(
+    user?.roles.includes('landlord') ||
+      user?.roles.includes('partner_broker') ||
+      user?.roles.includes('admin'),
+  );
 
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -159,6 +165,11 @@ export default function NewListingWizardPage() {
     setError(null);
     setBusy(true);
     try {
+      // Automatically activate Landlord mode for Seeker-only accounts (one account does both)
+      if (!canPublishAsLandlord) {
+        await switchRole('landlord', true);
+      }
+
       const effectiveTitle =
         title.trim().length >= 6
           ? title.trim()
@@ -642,6 +653,12 @@ export default function NewListingWizardPage() {
                   <div><strong>Media Uploaded:</strong> {media.length} file(s)</div>
                   <div><strong>Instant Visit:</strong> {instantVisitReady ? 'Enabled' : 'Scheduled Only'}</div>
                 </div>
+                {!canPublishAsLandlord && (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900">
+                    Publishing will automatically activate <strong>Landlord mode</strong> on your
+                    account — one RoomLelo account works as both Seeker and Landlord.
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="lg"

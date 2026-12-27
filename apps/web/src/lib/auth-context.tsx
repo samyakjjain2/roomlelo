@@ -56,9 +56,11 @@ interface PersistedSession {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<PersistedSession | null>(null);
   const [ready, setReady] = useState(false);
+  const sessionRef = useRef<PersistedSession | null>(null);
   const refreshInFlightRef = useRef<Promise<AuthSessionResponse> | null>(null);
 
   const persist = useCallback((next: PersistedSession | null) => {
+    sessionRef.current = next;
     setSession(next);
     if (typeof window === 'undefined') return;
     if (next) {
@@ -73,7 +75,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        setSession(JSON.parse(raw) as PersistedSession);
+        const parsed = JSON.parse(raw) as PersistedSession;
+        sessionRef.current = parsed;
+        setSession(parsed);
       }
     } catch {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -235,29 +239,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const rotateRefreshToken = useCallback(async () => {
-    if (!session?.refreshToken) throw new Error('No active session');
-    return rotateWithToken(session.refreshToken);
-  }, [rotateWithToken, session?.refreshToken]);
+    const rt = sessionRef.current?.refreshToken;
+    if (!rt) throw new Error('No active session');
+    return rotateWithToken(rt);
+  }, [rotateWithToken]);
 
   const apiFetch = useCallback(
     async (path: string, init: RequestInit = {}): Promise<Response> => {
       const headers = new Headers(init.headers);
-      if (session?.accessToken) {
-        headers.set('Authorization', `Bearer ${session.accessToken}`);
+      const current = sessionRef.current;
+      if (current?.accessToken) {
+        headers.set('Authorization', `Bearer ${current.accessToken}`);
       }
       if (init.body && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
 
       const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
-      if (res.status !== 401 || !session?.refreshToken) return res;
+      if (res.status !== 401 || !current?.refreshToken) return res;
 
       // Silent refresh rotation on 401
-      const refreshed = await rotateWithToken(session.refreshToken);
+      const refreshed = await rotateWithToken(current.refreshToken);
       headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
       return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
     },
-    [rotateWithToken, session?.accessToken, session?.refreshToken],
+    [rotateWithToken],
   );
 
   const switchRole = useCallback(
