@@ -31,14 +31,24 @@ export default function HraReceiptGeneratorPage() {
   const [paymentMode, setPaymentMode] = useState<'UPI' | 'NEFT / Bank Transfer' | 'Cash'>('UPI');
 
   const safeRent = Number.isFinite(monthlyRent) && monthlyRent > 0 ? monthlyRent : 0;
+  const safeMonths = Number.isFinite(monthsCount) ? Math.min(12, Math.max(0, Math.round(monthsCount))) : 0;
   const annualRent = safeRent * 12;
   const panRequired = annualRent > 100000;
   const validPan = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(landlordPan.trim());
   const stampRequired = paymentMode === 'Cash' && safeRent > 5000;
 
+  const missingFields: string[] = [];
+  if (tenantName.trim().length < 2) missingFields.push('Tenant Full Name');
+  if (safeRent <= 0) missingFields.push('Monthly Rent');
+  if (safeMonths < 1) missingFields.push('# of Months (1–12)');
+  if (propertyAddress.trim().length < 5) missingFields.push('Rented Property Address');
+  if (landlordName.trim().length < 2) missingFields.push('Landlord Full Name');
+  if (panRequired && !validPan) missingFields.push('valid Landlord PAN (required > ₹1L/yr)');
+  const canPrint = missingFields.length === 0;
+
   const receipts = useMemo(
-    () => monthList(startMonth, Math.min(12, Math.max(1, Number.isFinite(monthsCount) ? monthsCount : 1))),
-    [monthsCount, startMonth],
+    () => monthList(startMonth, Math.min(12, Math.max(1, safeMonths || 1))),
+    [safeMonths, startMonth],
   );
 
   return (
@@ -56,7 +66,7 @@ export default function HraReceiptGeneratorPage() {
               Free HRA Rent Receipt Generator
             </span>
           </div>
-          <Button size="sm" variant="primary" onClick={() => window.print()}>
+          <Button size="sm" variant="primary" disabled={!canPrint} onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             Print / Save PDF
           </Button>
@@ -68,12 +78,14 @@ export default function HraReceiptGeneratorPage() {
           {/* Input Form (hidden when printing!) */}
           <Card className="h-fit space-y-4 p-5 print:hidden">
             <div>
-              <Badge tone="verified">Sec 10(13A) · 100% Free</Badge>
+              <Badge tone="verified">Income-tax Act, 2025 · Form 124</Badge>
               <h1 className="mt-2 font-display text-xl font-bold text-slate-900">
                 HRA Rent Receipts
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Zero signup, zero data stored on our server — generated locally in your browser.
+              <p className="mt-0.5 text-xs text-slate-600">
+                For FY 2026–27 onwards, receipts fall under the <strong>Income-tax Act, 2025</strong>{' '}
+                (effective 1 April 2026) and employer declarations use <strong>Form 124</strong> (replacing
+                Form 12BB). Generated locally in your browser — nothing is uploaded.
               </p>
             </div>
 
@@ -156,9 +168,18 @@ export default function HraReceiptGeneratorPage() {
               </div>
             )}
 
-            <Button size="lg" className="w-full" onClick={() => window.print()}>
+            {!canPrint && (
+              <div className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-[11px] text-slate-700">
+                <strong>Complete required fields to download/print:</strong>{' '}
+                {missingFields.join(', ')}.
+              </div>
+            )}
+
+            <Button size="lg" className="w-full" disabled={!canPrint} onClick={() => window.print()}>
               <Printer className="h-4 w-4" />
-              Download / Print {receipts.length} Receipt{receipts.length > 1 ? 's' : ''}
+              {canPrint
+                ? `Download / Print ${receipts.length} Receipt${receipts.length > 1 ? 's' : ''}`
+                : 'Fill required fields to print'}
             </Button>
           </Card>
 

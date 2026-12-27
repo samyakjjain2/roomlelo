@@ -29,6 +29,21 @@ export function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+export function resolveOtpHmacSecret(configured?: string | null): string {
+  const dedicated = (configured ?? process.env.OTP_HMAC_SECRET ?? '').trim();
+  if (dedicated) return dedicated;
+  return resolveJwtAccessSecret(process.env.JWT_ACCESS_SECRET);
+}
+
+/**
+ * Computes a domain-separated HMAC-SHA256 digest for short OTP codes so database
+ * leaks cannot be brute-forced offline without the server-side secret.
+ */
+export function hmacOtpHex(otp: string, context: string, secret?: string | null): string {
+  const key = resolveOtpHmacSecret(secret);
+  return createHmac('sha256', key).update(`otp:v1:${context}:${otp}`).digest('hex');
+}
+
 export function safeCompareHex(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');

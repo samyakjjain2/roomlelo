@@ -148,19 +148,26 @@ export default async function LocalitySeoPage({
         {/* 5-Axis Locality Scorecard + BHK Median Bar Chart (MagicBricks P1 Pack) */}
         <div className="grid gap-5 md:grid-cols-2">
           <Card className="space-y-3 p-5">
-            <h2 className="font-display text-base font-bold text-slate-900">
-              {data.name} 5-Axis Livability Scorecard
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-slate-900">
+                {data.name} 5-Axis Livability Scorecard
+              </h2>
+              <Badge tone="warning">Editorial Pilot Estimate</Badge>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Preliminary neighbourhood estimates by the RoomLelo Indore team — not yet based on
+              verified tenant reviews.
+            </p>
             <div className="space-y-2.5 text-xs">
               {scorecard.map(([axis, val]) => (
                 <div key={axis} className="space-y-1">
                   <div className="flex justify-between font-medium text-slate-700">
                     <span>{axis}</span>
-                    <span className="font-bold text-teal-700 tabular-nums">{val.toFixed(1)} / 5</span>
+                    <span className="font-bold text-[#064c44] tabular-nums">{val.toFixed(1)} / 5</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className={`h-full rounded-full ${val >= 4.0 ? 'bg-teal-600' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
+                      className={`h-full rounded-full ${val >= 4.0 ? 'bg-[#085f55]' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
                       style={{ width: `${(val / 5) * 100}%` }}
                     />
                   </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, Home } from 'lucide-react';
+import { INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Card } from '@roomrenter/ui';
 
 export const metadata: Metadata = {
@@ -21,17 +22,11 @@ const SECTIONS = [
     ],
   },
   {
-    heading: 'Popular Indore Localities',
-    links: [
-      { href: '/rooms-in/vijay-nagar', label: 'Rooms & Flats in Vijay Nagar' },
-      { href: '/rooms-in/old-palasia', label: 'Rooms & Flats in Old Palasia' },
-      { href: '/rooms-in/new-palasia', label: 'Rooms & Flats in New Palasia' },
-      { href: '/rooms-in/bhawarkua', label: 'Rooms & Flats in Bhawarkua' },
-      { href: '/rooms-in/saket-nagar', label: 'Rooms & Flats in Saket Nagar' },
-      { href: '/rooms-in/scheme-54', label: 'Rooms & Flats in Scheme 54' },
-      { href: '/rooms-in/super-corridor', label: 'Rooms & Flats in Super Corridor' },
-      { href: '/rooms-in/rau', label: 'Rooms & Flats in Rau' },
-    ],
+    heading: 'Indore Pilot Localities',
+    links: INDORE_LOCALITIES.map((loc) => ({
+      href: `/rooms-in/${loc.slug}`,
+      label: `Rooms & Flats in ${loc.name}`,
+    })),
   },
   {
     heading: 'For Landlords & Tools',

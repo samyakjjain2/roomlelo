@@ -6,6 +6,7 @@ import type {
   LocalityPageResponse,
   SearchAlert,
 } from '@roomrenter/contracts';
+import { INDORE_LOCALITY_NAMES, normalizeLocalityHubName } from '@roomrenter/geo-utils';
 import { DatabaseService } from '../../common/database.service';
 import { InventoryStore } from '../inventory/inventory.store';
 
@@ -16,25 +17,8 @@ function toSlug(name: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
-function hubName(locality: string): string {
-  const lower = locality.toLowerCase();
-  if (lower.includes('palasia')) return 'Palasia';
-  return locality.trim();
-}
-
-const INDORE_LOCALITY_HUBS: Record<string, string> = {
-  'vijay-nagar': 'Vijay Nagar',
-  palasia: 'Palasia',
-  bhawarkua: 'Bhawarkua',
-  'saket-nagar': 'Saket Nagar',
-  'scheme-54': 'Scheme 54',
-  'scheme-78': 'Scheme 78',
-  'geeta-bhawan': 'Geeta Bhawan',
-  'sudama-nagar': 'Sudama Nagar',
-  'rajendra-nagar': 'Rajendra Nagar',
-  'super-corridor': 'Super Corridor',
-  rau: 'Rau',
-};
+const hubName = normalizeLocalityHubName;
+const INDORE_LOCALITY_HUBS = INDORE_LOCALITY_NAMES;
 
 interface AlertFiltersJson {
   locality?: string | null;

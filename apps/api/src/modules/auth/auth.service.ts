@@ -26,6 +26,7 @@ import { dispatchEmailOtp, getConfiguredEmailProvider } from './email-otp.util';
 import { verifyGoogleIdToken } from './google-auth.util';
 import {
   generateOpaqueToken,
+  hmacOtpHex,
   resolveJwtAccessSecret,
   safeCompareHex,
   sha256Hex,
@@ -114,7 +115,7 @@ export class AuthService {
 
     const { allowed } = await this.store.checkAndSaveOtpChallenge({
       phoneE164,
-      otpHash: sha256Hex(`${phoneE164}:${otp}`),
+      otpHash: hmacOtpHex(otp, phoneE164),
       ttlSec: OTP_TTL_SEC,
       maxPerWindow: 3,
       windowMs: 10 * 60 * 1000,
@@ -173,7 +174,7 @@ export class AuthService {
       });
     }
 
-    const candidateHash = sha256Hex(`${input.phoneE164}:${input.otp}`);
+    const candidateHash = hmacOtpHex(input.otp, input.phoneE164);
     if (!safeCompareHex(candidateHash, challenge.otpHash)) {
       throw new BadRequestException({
         code: 'OTP_INVALID',
@@ -222,7 +223,7 @@ export class AuthService {
 
     const { allowed } = await this.store.checkAndSaveOtpChallenge({
       phoneE164: challengeKey,
-      otpHash: sha256Hex(`${challengeKey}:${otp}`),
+      otpHash: hmacOtpHex(otp, challengeKey),
       ttlSec: OTP_TTL_SEC,
       maxPerWindow: 3,
       windowMs: 10 * 60 * 1000,
@@ -292,7 +293,7 @@ export class AuthService {
       });
     }
 
-    const candidateHash = sha256Hex(`${challengeKey}:${input.otp}`);
+    const candidateHash = hmacOtpHex(input.otp, challengeKey);
     if (!safeCompareHex(candidateHash, challenge.otpHash)) {
       throw new BadRequestException({
         code: 'OTP_INVALID',

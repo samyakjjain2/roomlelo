@@ -11,6 +11,7 @@ import {
 import { LedgerService } from '../apps/api/dist/modules/ledger/ledger.service.js';
 import { redactPreBookingPii } from '../apps/api/dist/modules/comms/pii-redactor.util.js';
 import {
+  hmacOtpHex,
   resolveJwtAccessSecret,
   safeCompareHex,
   signAccessJwt,
@@ -179,4 +180,14 @@ test('resolveJwtAccessSecret fails closed in production when missing', () => {
     if (prevSecret !== undefined) process.env.JWT_ACCESS_SECRET = prevSecret;
     else delete process.env.JWT_ACCESS_SECRET;
   }
+});
+
+test('hmacOtpHex uses server secret and domain-separates identical OTPs', () => {
+  const h1 = hmacOtpHex('1234', 'visit:aaa', 'secret_one_32_plus_chars_xxxxxxxx');
+  const h2 = hmacOtpHex('1234', 'visit:bbb', 'secret_one_32_plus_chars_xxxxxxxx');
+  const h3 = hmacOtpHex('1234', 'visit:aaa', 'secret_two_32_plus_chars_yyyyyyyy');
+  assert.equal(h1.length, 64);
+  assert.notEqual(h1, h2);
+  assert.notEqual(h1, h3);
+  assert.equal(h1, hmacOtpHex('1234', 'visit:aaa', 'secret_one_32_plus_chars_xxxxxxxx'));
 });

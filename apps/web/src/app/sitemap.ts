@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { INDORE_LOCALITY_SLUGS } from '@roomrenter/geo-utils';
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??
@@ -13,20 +14,6 @@ const API_BASE =
   process.env.API_INTERNAL_URL ??
   process.env.NEXT_PUBLIC_API_BASE_URL ??
   'http://localhost:4000';
-
-const INDORE_LOCALITY_SLUGS = [
-  'vijay-nagar',
-  'palasia',
-  'bhawarkua',
-  'saket-nagar',
-  'scheme-54',
-  'scheme-78',
-  'geeta-bhawan',
-  'sudama-nagar',
-  'rajendra-nagar',
-  'super-corridor',
-  'rau',
-];
 
 export const dynamic = 'force-dynamic';
 

@@ -24,7 +24,7 @@ import type {
   BhkType,
   SearchListingsResponse,
 } from '@roomrenter/contracts';
-import { formatInrFromPaise, formatPinPrice } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, formatPinPrice, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { RecentlyViewedStrip } from '../components/recently-viewed-strip';
 import { useAuth } from '../lib/auth-context';
@@ -40,24 +40,13 @@ const HERO_TABS: Array<{ key: BhkType | 'all'; label: string }> = [
   { key: '3bhk', label: '3BHK+' },
 ];
 
-const LOCALITY_CARDS = [
-  { slug: 'vijay-nagar', name: 'Vijay Nagar', tag: 'IT & Corporate Hub', range: '₹6.5k – ₹22k' },
-  { slug: 'palasia', name: 'Palasia', tag: 'Central Indore', range: '₹7k – ₹25k' },
-  { slug: 'bhawarkua', name: 'Bhawarkua', tag: 'Students & Coaching', range: '₹4.5k – ₹12k' },
-  { slug: 'saket-nagar', name: 'Saket Nagar', tag: 'Quiet Residential', range: '₹8k – ₹26k' },
-  { slug: 'scheme-54', name: 'Scheme 54', tag: 'Cafes & Offices', range: '₹7.5k – ₹22k' },
-  { slug: 'scheme-78', name: 'Scheme 78', tag: 'Modern Apartments', range: '₹7k – ₹20k' },
-  { slug: 'super-corridor', name: 'Super Corridor', tag: 'TCS / Infosys Zone', range: '₹6k – ₹18k' },
-  { slug: 'sudama-nagar', name: 'Sudama Nagar', tag: 'Family & Budget', range: '₹5k – ₹16k' },
-];
-
 const TRUST_GUARANTEES = [
   {
     metric: '0',
     unit: 'spam calls',
     icon: PhoneOff,
     title: 'Masked Identity First',
-    desc: 'Your real number stays hidden behind virtual calling & PII-redacted chat until you choose to book.',
+    desc: 'Your real number stays hidden behind PII-redacted chat until you choose to proceed with a visit or booking.',
   },
   {
     metric: '≤ 7d',
@@ -67,11 +56,11 @@ const TRUST_GUARANTEES = [
     desc: 'Owners confirm availability regularly. Unconfirmed homes auto-pause and bait pricing gets flagged.',
   },
   {
-    metric: '100%',
-    unit: 'escrow shield',
+    metric: 'Beta',
+    unit: 'coming soon',
     icon: Lock,
-    title: 'Zero Advance Scams',
-    desc: 'Never transfer UPI money before visiting. Move-in tokens stay locked until verified OTP handover.',
+    title: 'Partner Escrow Shield',
+    desc: 'Online escrow settlement & e-Stamping are rolling out via regulated payment partners. Never pay advance UPI before visiting.',
   },
 ];
 
@@ -111,14 +100,32 @@ export default function HomePage() {
   const [maxRent, setMaxRent] = useState<number | null>(null);
   const [instantOnly, setInstantOnly] = useState(false);
   const [featured, setFeatured] = useState<SearchListingsResponse | null>(null);
+  const [localityStats, setLocalityStats] = useState<
+    Record<string, { count: number; medianRentPaise: number }>
+  >({});
 
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/search/listings?limit=6`, {
-          signal: AbortSignal.timeout(6000),
-        });
-        if (res.ok) setFeatured((await res.json()) as SearchListingsResponse);
+        const [searchRes, locRes] = await Promise.all([
+          fetch(`${API_BASE}/api/v1/search/listings?limit=6`, {
+            signal: AbortSignal.timeout(6000),
+          }),
+          fetch(`${API_BASE}/api/v1/localities`, {
+            signal: AbortSignal.timeout(6000),
+          }),
+        ]);
+        if (searchRes.ok) setFeatured((await searchRes.json()) as SearchListingsResponse);
+        if (locRes.ok) {
+          const rows = (await locRes.json()) as Array<{
+            slug: string;
+            count: number;
+            medianRentPaise: number;
+          }>;
+          const map: Record<string, { count: number; medianRentPaise: number }> = {};
+          for (const r of rows) map[r.slug] = { count: r.count, medianRentPaise: r.medianRentPaise };
+          setLocalityStats(map);
+        }
       } catch {
         // Keep hero fully usable when API is cold
       }
@@ -277,8 +284,8 @@ export default function HomePage() {
               Exact meter &amp; deposit shown
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
-              SHA-256 duplicate photo guard
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              Duplicate photo checks on upload
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-[#0b6e63]" />
@@ -326,14 +333,18 @@ export default function HomePage() {
         <section className="space-y-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
-                Live Inventory
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#064c44]">
+                Indore Pilot
               </div>
               <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
-                Verified homes ready to tour
+                {featured && featured.items.length > 0
+                  ? 'Featured homes in Indore'
+                  : 'Onboarding Indore listings'}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Benchmarked against local medians so you spot fair rent instantly.
+                {featured && featured.items.length > 0
+                  ? 'Live listings published by owners — benchmarked once local medians build.'
+                  : 'We are currently onboarding our first verified rooms and flats across Indore.'}
               </p>
             </div>
             <Link href="/explore" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
@@ -495,25 +506,32 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {LOCALITY_CARDS.map((loc) => (
-              <Link key={loc.slug} href={`/rooms-in/${loc.slug}`}>
-                <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#0b6e63]/35 hover:bg-white">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <div className="font-display text-[15px] font-bold text-slate-950 group-hover:text-[#0b6e63]">
-                        {loc.name}
+            {INDORE_LOCALITIES.map((loc) => {
+              const stat = localityStats[loc.slug];
+              return (
+                <Link key={loc.slug} href={`/rooms-in/${loc.slug}`}>
+                  <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#085f55]/35 hover:bg-white">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <div className="font-display text-[15px] font-bold text-slate-950 group-hover:text-[#064c44]">
+                          {loc.name}
+                        </div>
+                        <ArrowUpRight className="h-4 w-4 text-slate-500 transition group-hover:text-[#064c44]" />
                       </div>
-                      <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:text-[#0b6e63]" />
+                      <div className="mt-0.5 text-xs text-slate-600">{loc.tag}</div>
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">{loc.tag}</div>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] tabular-nums">
-                    <span className="font-semibold text-slate-700">{loc.range}/mo</span>
-                    <span className="font-bold text-[#0b6e63]">Explore</span>
-                  </div>
-                </Card>
-              </Link>
-            ))}
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] tabular-nums">
+                      <span className="font-semibold text-slate-700">
+                        {stat && stat.count > 0
+                          ? `${stat.count} live · med ${formatPinPrice(stat.medianRentPaise)}`
+                          : 'No live listings yet'}
+                      </span>
+                      <span className="font-bold text-[#064c44]">Explore</span>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
@@ -522,7 +540,7 @@ export default function HomePage() {
           <Link href="/tools/hra-receipt">
             <Card className="group flex h-full items-center justify-between gap-4 border-[#0b6e63]/15 bg-gradient-to-br from-[#e6f4f1]/70 to-white p-6 hover:-translate-y-0.5 hover:border-[#0b6e63]/40">
               <div className="space-y-1.5">
-                <Badge tone="verified">Free Utility · Sec 10(13A)</Badge>
+                <Badge tone="verified">Free · Income-tax Act, 2025</Badge>
                 <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-slate-950">
                   HRA Rent Receipt Generator
                 </h3>
@@ -536,7 +554,7 @@ export default function HomePage() {
           <Link href="/tools/rent-estimator">
             <Card className="group flex h-full items-center justify-between gap-4 border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white p-6 hover:-translate-y-0.5 hover:border-amber-400">
               <div className="space-y-1.5">
-                <Badge tone="live">Live Indore Benchmark</Badge>
+                <Badge tone="live">Indore Pilot Tool</Badge>
                 <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-slate-950">
                   Fair Rent Estimator
                 </h3>

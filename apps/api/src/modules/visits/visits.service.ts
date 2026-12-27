@@ -23,7 +23,7 @@ import {
 } from '@roomrenter/geo-utils';
 import { DatabaseService } from '../../common/database.service';
 import { AuthStore } from '../auth/auth.store';
-import { safeCompareHex, sha256Hex } from '../auth/token.util';
+import { hmacOtpHex, safeCompareHex } from '../auth/token.util';
 import { InventoryStore } from '../inventory/inventory.store';
 
 interface InternalVisit {
@@ -65,6 +65,8 @@ export class VisitsService implements OnModuleInit {
   private readonly captains = new Map<string, CaptainProfile>();
   private readonly visits = new Map<string, InternalVisit>();
   private readonly dispatches = new Map<string, DispatchAssignment>();
+  private readonly otpAttempts = new Map<string, number>();
+  private readonly maxOtpAttempts = 5;
 
   constructor(
     private readonly inventory: InventoryStore,
@@ -376,11 +378,11 @@ export class VisitsService implements OnModuleInit {
     }
 
     const seeker = await this.authStore.findById(seekerId);
+    const id = randomUUID();
     const otpPlain = String(randomInt(1000, 10000));
-    const otpHash = sha256Hex(otpPlain);
+    const otpHash = hmacOtpHex(otpPlain, `visit:${id}`);
     const start = input.scheduledStart ? new Date(input.scheduledStart) : new Date(Date.now() + 25 * 60000);
     const end = new Date(start.getTime() + 45 * 60000);
-    const id = randomUUID();
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {
@@ -797,13 +799,23 @@ export class VisitsService implements OnModuleInit {
       });
     }
 
-    const candidateHash = sha256Hex(input.otp);
+    const attempts = (this.otpAttempts.get(visit.id) ?? 0) + 1;
+    if (attempts > this.maxOtpAttempts) {
+      throw new BadRequestException({
+        code: 'OTP_MAX_ATTEMPTS',
+        message: 'Too many invalid OTP attempts. Ask the seeker to regenerate the entry OTP.',
+      });
+    }
+    this.otpAttempts.set(visit.id, attempts);
+
+    const candidateHash = hmacOtpHex(input.otp, `visit:${visit.id}`);
     if (!safeCompareHex(candidateHash, visit.entryOtpHash)) {
       throw new BadRequestException({
         code: 'OTP_INVALID',
-        message: 'Invalid 4-digit Seeker entry OTP.',
+        message: `Invalid 4-digit Seeker entry OTP. ${Math.max(0, this.maxOtpAttempts - attempts)} attempts remaining.`,
       });
     }
+    this.otpAttempts.delete(visit.id);
 
     const nowIso = new Date().toISOString();
     if (this.db.isConnected) {
@@ -906,7 +918,8 @@ export class VisitsService implements OnModuleInit {
     }
 
     const newOtpPlain = String(randomInt(1000, 10000));
-    const newOtpHash = sha256Hex(newOtpPlain);
+    const newOtpHash = hmacOtpHex(newOtpPlain, `visit:${visit.id}`);
+    this.otpAttempts.delete(visit.id);
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {

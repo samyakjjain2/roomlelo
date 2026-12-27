@@ -20,7 +20,7 @@ import type {
 } from '@roomrenter/contracts';
 import { DatabaseService } from '../../common/database.service';
 import { AuthStore } from '../auth/auth.store';
-import { safeCompareHex, sha256Hex } from '../auth/token.util';
+import { hmacOtpHex, safeCompareHex, sha256Hex } from '../auth/token.util';
 import { InventoryStore } from '../inventory/inventory.store';
 import { LedgerService } from '../ledger/ledger.service';
 import { createLeegalityAgreement } from './leegality.util';
@@ -36,6 +36,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookingService.name);
   private readonly offers = new Map<string, InternalOffer>();
   private readonly lockedListings = new Set<string>();
+  private readonly moveInOtpAttempts = new Map<string, number>();
+  private readonly maxMoveInOtpAttempts = 5;
   private invoiceSeq = 1;
   private holdSweepTimer: NodeJS.Timeout | null = null;
 
@@ -295,10 +297,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         ? Math.round(listing.rentMonthlyPaise * 0.35)
         : Math.round(listing.rentMonthlyPaise * 0.5);
       const gstPaise = Math.round(platformFeePaise * 0.18);
-      const otpPlain = String(randomInt(1000, 10000));
-      const otpHash = sha256Hex(otpPlain);
-      const nowIso = new Date().toISOString();
       const offerId = randomUUID();
+      const otpPlain = String(randomInt(1000, 10000));
+      const otpHash = hmacOtpHex(otpPlain, `offer:${offerId}`);
+      const nowIso = new Date().toISOString();
       const moveInDate = input.moveInDate ?? new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10);
       const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
       const { orderId: pgOrderId } = await createRazorpayOrder({
@@ -676,9 +678,22 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
       throw new BadRequestException({ code: 'INVALID_STATE', message: 'Escrow token must be captured first.' });
     }
-    if (!safeCompareHex(sha256Hex(otp), offer.moveInOtpHash)) {
-      throw new BadRequestException({ code: 'MOVE_IN_OTP_INVALID', message: 'Invalid 4-digit Move-In OTP.' });
+    const attempts = (this.moveInOtpAttempts.get(offer.id) ?? 0) + 1;
+    if (attempts > this.maxMoveInOtpAttempts) {
+      throw new BadRequestException({
+        code: 'OTP_MAX_ATTEMPTS',
+        message: 'Too many invalid OTP attempts. Ask the seeker to regenerate the move-in OTP.',
+      });
     }
+    this.moveInOtpAttempts.set(offer.id, attempts);
+
+    if (!safeCompareHex(hmacOtpHex(otp, `offer:${offer.id}`), offer.moveInOtpHash)) {
+      throw new BadRequestException({
+        code: 'MOVE_IN_OTP_INVALID',
+        message: `Invalid 4-digit Move-In OTP. ${Math.max(0, this.maxMoveInOtpAttempts - attempts)} attempts remaining.`,
+      });
+    }
+    this.moveInOtpAttempts.delete(offer.id);
 
     const taxableFeePaise = Math.min(offer.platformFeePaise, Math.round(offer.tokenPaise * 0.3));
     const cgstPaise = Math.round(taxableFeePaise * 0.09);
@@ -869,7 +884,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     }
 
     const newOtpPlain = String(randomInt(1000, 10000));
-    const newOtpHash = sha256Hex(newOtpPlain);
+    const newOtpHash = hmacOtpHex(newOtpPlain, `offer:${offer.id}`);
+    this.moveInOtpAttempts.delete(offer.id);
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {

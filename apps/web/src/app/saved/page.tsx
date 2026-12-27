@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { BhkType, ListingSummary, SearchAlert } from '@roomrenter/contracts';
-import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
@@ -354,18 +354,11 @@ function SavedContent() {
                     onChange={(e) => setLocality(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   >
-                    <option value="Vijay Nagar">Vijay Nagar</option>
-                    <option value="Bhawarkua">Bhawarkua</option>
-                    <option value="Old Palasia">Old Palasia</option>
-                    <option value="New Palasia">New Palasia</option>
-                    <option value="Saket Nagar">Saket Nagar</option>
-                    <option value="Scheme 54">Scheme 54</option>
-                    <option value="Scheme 78">Scheme 78</option>
-                    <option value="Geeta Bhawan">Geeta Bhawan</option>
-                    <option value="Sudama Nagar">Sudama Nagar</option>
-                    <option value="Rajendra Nagar">Rajendra Nagar</option>
-                    <option value="Super Corridor">Super Corridor</option>
-                    <option value="Rau">Rau</option>
+                    {INDORE_LOCALITIES.map((loc) => (
+                      <option key={loc.slug} value={loc.name}>
+                        {loc.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

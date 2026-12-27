@@ -78,3 +78,43 @@ export function formatPinPrice(paise: number): string {
   }
   return `₹${Math.round(rupees)}`;
 }
+
+export interface IndoreLocalityDef {
+  slug: string;
+  name: string;
+  tag: string;
+  pincode: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Single shared source of truth for RoomLelo's Indore pilot localities.
+ * Used by the homepage, sitemap, locality pages, rent estimator, alerts, wizard, and API.
+ * Old Palasia and New Palasia are consolidated under the canonical "Palasia" hub.
+ */
+export const INDORE_LOCALITIES: ReadonlyArray<IndoreLocalityDef> = [
+  { slug: 'vijay-nagar', name: 'Vijay Nagar', tag: 'IT & Corporate Hub', pincode: '452010', lat: 22.7533, lng: 75.8937 },
+  { slug: 'palasia', name: 'Palasia', tag: 'Central Indore', pincode: '452001', lat: 22.7255, lng: 75.885 },
+  { slug: 'bhawarkua', name: 'Bhawarkua', tag: 'Students & Coaching', pincode: '452001', lat: 22.6926, lng: 75.8676 },
+  { slug: 'saket-nagar', name: 'Saket Nagar', tag: 'Quiet Residential', pincode: '452018', lat: 22.7239, lng: 75.8962 },
+  { slug: 'scheme-54', name: 'Scheme 54', tag: 'Cafes & Offices', pincode: '452010', lat: 22.7501, lng: 75.8895 },
+  { slug: 'scheme-78', name: 'Scheme 78', tag: 'Modern Apartments', pincode: '452010', lat: 22.7623, lng: 75.8992 },
+  { slug: 'geeta-bhawan', name: 'Geeta Bhawan', tag: 'Central & Connected', pincode: '452001', lat: 22.7176, lng: 75.8842 },
+  { slug: 'sudama-nagar', name: 'Sudama Nagar', tag: 'Family & Budget', pincode: '452009', lat: 22.6989, lng: 75.8292 },
+  { slug: 'rajendra-nagar', name: 'Rajendra Nagar', tag: 'Quiet & Affordable', pincode: '452012', lat: 22.6815, lng: 75.8286 },
+  { slug: 'super-corridor', name: 'Super Corridor', tag: 'TCS / Infosys Zone', pincode: '452005', lat: 22.7568, lng: 75.7924 },
+  { slug: 'rau', name: 'Rau', tag: 'Campus & Ring Road', pincode: '453331', lat: 22.6347, lng: 75.8065 },
+];
+
+export const INDORE_LOCALITY_NAMES: Record<string, string> = Object.fromEntries(
+  INDORE_LOCALITIES.map((l) => [l.slug, l.name]),
+);
+
+export const INDORE_LOCALITY_SLUGS: string[] = INDORE_LOCALITIES.map((l) => l.slug);
+
+export function normalizeLocalityHubName(locality: string): string {
+  const lower = locality.trim().toLowerCase();
+  if (lower.includes('palasia')) return 'Palasia';
+  return locality.trim();
+}

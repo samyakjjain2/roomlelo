@@ -4,26 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Calculator, MapPin, TrendingDown, TrendingUp } from 'lucide-react';
 import type { BhkType, Furnishing, SearchListingsResponse } from '@roomrenter/contracts';
-import { formatInrFromPaise } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, buttonClasses, Card, Chip } from '@roomrenter/ui';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
-const LOCALITIES = [
-  'All Indore',
-  'Vijay Nagar',
-  'Bhawarkua',
-  'Old Palasia',
-  'New Palasia',
-  'Saket Nagar',
-  'Scheme 54',
-  'Scheme 78',
-  'Geeta Bhawan',
-  'Sudama Nagar',
-  'Rajendra Nagar',
-  'Super Corridor',
-  'Rau',
-];
+const LOCALITIES = ['All Indore', ...INDORE_LOCALITIES.map((l) => l.name)];
 
 const BHK_OPTIONS: Array<{ key: BhkType; label: string }> = [
   { key: 'private_room', label: 'Private Room' },
@@ -108,7 +94,11 @@ export default function FairRentEstimatorPage() {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <div className="space-y-1">
-          <Badge tone="verified">Live Indore Market Data</Badge>
+          <Badge tone={estimate ? 'verified' : 'warning'}>
+            {estimate
+              ? `Indore Pilot · ${estimate.sampleSize} Live Listing${estimate.sampleSize > 1 ? 's' : ''}`
+              : 'Indore Pilot · Building Live Data'}
+          </Badge>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Am I overpaying rent?
           </h1>

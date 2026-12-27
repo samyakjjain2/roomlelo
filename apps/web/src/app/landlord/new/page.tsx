@@ -22,24 +22,11 @@ import type {
   PropertyType,
   TenantPref,
 } from '@roomrenter/contracts';
-import { computeH3Indices, formatInrFromPaise } from '@roomrenter/geo-utils';
+import { computeH3Indices, formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../../lib/auth-context';
 
-const LOCALITY_PRESETS = [
-  { name: 'Vijay Nagar', pincode: '452010', lat: 22.7533, lng: 75.8937 },
-  { name: 'Bhawarkua', pincode: '452001', lat: 22.6926, lng: 75.8676 },
-  { name: 'Old Palasia', pincode: '452001', lat: 22.7244, lng: 75.8839 },
-  { name: 'New Palasia', pincode: '452001', lat: 22.7267, lng: 75.8861 },
-  { name: 'Saket Nagar', pincode: '452018', lat: 22.7239, lng: 75.8962 },
-  { name: 'Scheme 54', pincode: '452010', lat: 22.7501, lng: 75.8895 },
-  { name: 'Scheme 78', pincode: '452010', lat: 22.7623, lng: 75.8992 },
-  { name: 'Geeta Bhawan', pincode: '452001', lat: 22.7176, lng: 75.8842 },
-  { name: 'Sudama Nagar', pincode: '452009', lat: 22.6989, lng: 75.8292 },
-  { name: 'Rajendra Nagar', pincode: '452012', lat: 22.6815, lng: 75.8286 },
-  { name: 'Super Corridor', pincode: '452005', lat: 22.7568, lng: 75.7924 },
-  { name: 'Rau', pincode: '453331', lat: 22.6347, lng: 75.8065 },
-];
+const LOCALITY_PRESETS = INDORE_LOCALITIES;
 
 const APPLIANCE_OPTIONS = ['ac', 'fridge', 'washing_machine', 'geyser', 'ro', 'wifi', 'bed', 'wardrobe'];
 const TENANT_OPTIONS: Array<{ key: TenantPref; label: string }> = [

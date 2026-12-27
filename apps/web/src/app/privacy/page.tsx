@@ -43,8 +43,15 @@ export default function PrivacyPage() {
         <h2 className="text-lg font-bold text-slate-900">3. Storage &amp; Security</h2>
         <p>
           Core account, listing, consent, and audit records are stored in encrypted PostgreSQL
-          infrastructure with TLS in transit. Check-in OTPs and refresh tokens are hashed with
-          SHA-256 and never stored in plaintext.
+          infrastructure with TLS in transit. Login, visit check-in, and move-in OTP codes are
+          hashed with domain-separated <strong>HMAC-SHA256</strong> using a server-side secret
+          (never stored in plaintext) and protected by expiry and attempt limits. Refresh tokens
+          are hashed with SHA-256 and rotated on every refresh.
+        </p>
+        <p>
+          Uploaded listing photos are currently checked for <strong>exact duplicates</strong> via
+          SHA-256 file hashing. Resized, cropped, or screenshotted copies are not yet automatically
+          caught by perceptual hashing; flagged duplicates are routed for manual moderation review.
         </p>
       </section>
 
