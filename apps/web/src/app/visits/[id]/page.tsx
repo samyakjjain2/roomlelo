@@ -322,18 +322,22 @@ export default function LiveVisitTrackerPage({
             )}
           </Card>
 
-          {/* Interactive Demo / Action Controls */}
+          {/* Visit Action Controls (simulation shortcuts shown in dev/non-prod only) */}
           <Card className="space-y-3 p-5">
             <h2 className="font-display text-sm font-bold text-slate-900">
-              Live Simulation Controls (Single-Tab Walkthrough)
+              {devHelpersEnabled
+                ? 'Live Simulation Controls (Single-Tab Walkthrough)'
+                : 'Visit Check-In & Actions'}
             </h2>
-            <p className="text-[11px] text-slate-500">
-              Walk through the entire Uber-style dispatch here — or open{' '}
-              <Link href="/landlord" className="font-semibold text-indigo-800 underline">/landlord</Link> and{' '}
-              <Link href="/captain" className="font-semibold text-indigo-800 underline">/captain</Link> in separate tabs!
-            </p>
+            {devHelpersEnabled && (
+              <p className="text-[11px] text-slate-500">
+                Walk through the entire Uber-style dispatch here — or open{' '}
+                <Link href="/landlord" className="font-semibold text-indigo-800 underline">/landlord</Link> and{' '}
+                <Link href="/captain" className="font-semibold text-indigo-800 underline">/captain</Link> in separate tabs!
+              </p>
+            )}
 
-            {visit.status === 'requested' && (
+            {devHelpersEnabled && visit.status === 'requested' && (
               <Button
                 className="w-full"
                 disabled={busy}
@@ -349,7 +353,7 @@ export default function LiveVisitTrackerPage({
               </Button>
             )}
 
-            {visit.status === 'owner_confirmed' && visit.activeDispatch && (
+            {devHelpersEnabled && visit.status === 'owner_confirmed' && visit.activeDispatch && (
               <Button
                 variant="accent"
                 className="w-full"
@@ -366,7 +370,9 @@ export default function LiveVisitTrackerPage({
               </Button>
             )}
 
-            {(visit.status === 'captain_dispatched' || visit.status === 'en_route') && (
+            {(visit.status === 'captain_dispatched' ||
+              visit.status === 'en_route' ||
+              (visit.mode === 'scheduled_owner' && visit.status === 'owner_confirmed')) && (
               <div className="space-y-2">
                 {devHelpersEnabled ? (
                   <div className="flex gap-2">
@@ -416,18 +422,29 @@ export default function LiveVisitTrackerPage({
                   <Button
                     variant="primary"
                     className="flex-1"
-                    disabled={busy || !cap}
-                    onClick={() =>
-                      void runAction(
-                        `/api/v1/visits/${visit.id}/checkin`,
-                        {
-                          otp: otpInput || visit.entryOtp,
-                          lat: cap!.lat,
-                          lng: cap!.lng,
-                        },
-                        'Geofence + OTP verified! Checked in.',
-                      )
-                    }
+                    disabled={busy || (visit.mode !== 'scheduled_owner' && !cap)}
+                    onClick={() => {
+                      const otp = (otpInput || visit.entryOtp || '').trim();
+                      if (!/^\d{4}$/.test(otp)) {
+                        setToast('Enter the 4-digit Seeker entry OTP.');
+                        return;
+                      }
+                      const submit = (lat: number, lng: number) =>
+                        void runAction(
+                          `/api/v1/visits/${visit.id}/checkin`,
+                          { otp, lat, lng },
+                          'Geofence + OTP verified! Checked in.',
+                        );
+                      if (!devHelpersEnabled && typeof navigator !== 'undefined' && navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) => submit(pos.coords.latitude, pos.coords.longitude),
+                          () => setToast('Location permission is required to verify the 100m property geofence.'),
+                          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
+                        );
+                        return;
+                      }
+                      submit(cap?.lat ?? visit.propertyLat, cap?.lng ?? visit.propertyLng);
+                    }}
                   >
                     Check In (100m + OTP)
                   </Button>

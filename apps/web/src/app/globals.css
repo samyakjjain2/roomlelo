@@ -27,15 +27,16 @@ body {
   color: #1e1b4b;
 }
 
-/* Strong keyboard focus visibility (WCAG 2.4.7 / F78) */
+/* Strong keyboard focus visibility on both light and dark surfaces (WCAG 2.4.7 / F78) */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #1e1b4b;
+  outline: 2px solid #4f46e5;
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85);
 }
 
 /* Subtle architectural dot/mesh backdrop for calm hero authority */

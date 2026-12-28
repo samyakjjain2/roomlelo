@@ -508,9 +508,15 @@ export class InventoryStore implements OnModuleInit {
   ): Promise<ListingSummary> {
     const listing = this.findByIdOrSlug(id);
     this.assertOwnerOrAdmin(listing, userId, isAdmin);
+    if (!isAdmin && listing.status === 'reserved') {
+      throw new ForbiddenException({
+        code: 'LISTING_RESERVED',
+        message: 'Listing has an active reservation hold and cannot be changed right now.',
+      });
+    }
     if (
       !isAdmin &&
-      nextStatus === 'active_verified' &&
+      (nextStatus === 'active_verified' || nextStatus === 'occupied' || nextStatus === 'auto_paused') &&
       (listing.status === 'draft' ||
         listing.status === 'pending_verification' ||
         listing.status === 'rejected')
@@ -544,7 +550,7 @@ export class InventoryStore implements OnModuleInit {
       try {
         await client.query('BEGIN');
         await client.query(
-          `UPDATE listings SET status = 'active_verified', freshness_score = 100, last_confirmed_at = NOW() WHERE id = $1`,
+          `UPDATE listings SET status = 'active_verified', freshness_score = 100, last_confirmed_at = NOW(), reserved_until = NULL WHERE id = $1`,
           [listing.id],
         );
         await client.query(

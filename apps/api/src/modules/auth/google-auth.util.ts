@@ -55,7 +55,7 @@ export async function verifyGoogleIdToken(
   }
 
   const email = data.email.trim().toLowerCase();
-  const fullName = data.name?.trim() || email.split('@')[0]?.slice(0, 60) || 'RoomLelo User';
+  const fullName = (data.name?.trim() || email.split('@')[0] || 'RoomLelo User').slice(0, 120);
 
   return {
     sub: data.sub,

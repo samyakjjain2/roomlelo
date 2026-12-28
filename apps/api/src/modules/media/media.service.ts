@@ -300,6 +300,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (!slot || slot.ownerId !== ownerId) {
       throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media upload slot not found' });
     }
+    if (slot.expiresAt < Date.now()) {
+      this.pending.delete(assetId);
+      throw new BadRequestException({ code: 'UPLOAD_SLOT_EXPIRED', message: 'Upload slot expired. Please retry upload.' });
+    }
     if (slot.storageDriver === 'local_disk' && (!slot.uploadedPath || !slot.sha256)) {
       throw new BadRequestException({ code: 'UPLOAD_INCOMPLETE', message: 'File bytes not uploaded yet' });
     }
@@ -346,9 +350,6 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     slot.sizeBytes = verifiedSizeBytes;
     const existingDupId = sha256 ? this.seenHashes.get(sha256) ?? null : null;
     const duplicateWarning = existingDupId !== null && existingDupId !== assetId;
-    if (sha256 && !existingDupId) {
-      this.seenHashes.set(sha256, assetId);
-    }
 
     const moderationStatus: MediaAsset['moderationStatus'] = duplicateWarning ? 'pending' : 'approved';
     const url = slot.publicUrl;
@@ -358,6 +359,19 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     const createdAt = new Date().toISOString();
 
     if (this.db.isConnected) {
+      // Prevent IDOR: verify caller actually owns target listing before linking media
+      if (input.listingId) {
+        const own = await this.db.query<{ owner_id: string }>(
+          `SELECT owner_id FROM listings WHERE id = $1`,
+          [input.listingId],
+        );
+        if (own.rows.length === 0) {
+          throw new NotFoundException({ code: 'LISTING_NOT_FOUND', message: 'Target listing not found.' });
+        }
+        if (own.rows[0].owner_id !== ownerId) {
+          throw new ForbiddenException({ code: 'LISTING_FORBIDDEN', message: 'You cannot attach media to another owner listing.' });
+        }
+      }
       await this.db.query(
         `INSERT INTO media_assets (
           id, listing_id, uploader_id, kind, r2_key_original, room_tag,
@@ -380,6 +394,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
           url,
         ],
       );
+    }
+
+    if (sha256 && !existingDupId) {
+      this.seenHashes.set(sha256, assetId);
     }
 
     const asset: MediaAsset & { filePath: string; ownerId: string } = {

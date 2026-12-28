@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -97,11 +98,17 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
     // Periodic freshness decay sweep every 15 minutes
     this.sweepTimer = setInterval(() => {
-      void this.runFreshnessSweep('system:cron').then((result) => {
-        this.logger.log(
-          `Scheduled freshness sweep: checked=${result.checked}, warned=${result.warned}, autoPaused=${result.autoPaused}`,
-        );
-      });
+      void this.runFreshnessSweep('system:cron')
+        .then((result) => {
+          this.logger.log(
+            `Scheduled freshness sweep: checked=${result.checked}, warned=${result.warned}, autoPaused=${result.autoPaused}`,
+          );
+        })
+        .catch((err) => {
+          this.logger.warn(
+            `Scheduled freshness sweep failed: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
     }, 15 * 60 * 1000);
     this.sweepTimer.unref();
   }
@@ -327,6 +334,12 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
   async verifyListing(listingId: string, adminId: string, action: 'approve' | 'reject'): Promise<ListingSummary> {
     const listing = this.inventory.findByIdOrSlug(listingId);
+    if (listing.status === 'reserved' || listing.status === 'occupied') {
+      throw new BadRequestException({
+        code: 'LISTING_ACTIVE_TRANSACTION',
+        message: `Cannot ${action} a listing while status is "${listing.status}".`,
+      });
+    }
     if (action === 'approve') {
       const updated = await this.inventory.approve(listing.id);
       await this.logAudit(

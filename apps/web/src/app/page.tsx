@@ -173,7 +173,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-30 border-b border-slate-900/[0.06] bg-[#f6f7fb]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49, 46, 129,0.65)] ring-1 ring-inset ring-white/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49,46,129,0.65)] ring-1 ring-inset ring-white/20">
               <Home className="h-[18px] w-[18px]" />
             </div>
             <div className="flex items-center gap-2">
@@ -205,7 +205,7 @@ export default function HomePage() {
             {user ? (
               <Link href="/account" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
                 <UserCircle2 className="h-4 w-4" />
-                {user.fullName.trim().split(/\s+/)[0] || 'Account'}
+                {(user.fullName ?? '').trim().split(/\s+/)[0] || 'Account'}
               </Link>
             ) : (
               <Link href="/login" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
@@ -408,7 +408,7 @@ export default function HomePage() {
           {/* Elevated Command Search Box (Nested 8-pt Radius Math: 24 outer, 14 inner) */}
           <form
             onSubmit={handleSearch}
-            className="mx-auto mt-6 max-w-3xl space-y-3 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(49, 46, 129,0.22)] sm:mt-8 sm:space-y-3.5 sm:p-5"
+            className="mx-auto mt-6 max-w-3xl space-y-3 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(49,46,129,0.22)] sm:mt-8 sm:space-y-3.5 sm:p-5"
           >
             {/* Chunk 1: Home Type */}
             <div className="relative">
@@ -773,7 +773,7 @@ export default function HomePage() {
         </section>
 
         {/* Peak-End Owner Acquisition Band */}
-        <section className="overflow-hidden rounded-[28px] bg-[#1e1b4b] p-8 text-white shadow-[0_24px_60px_-24px_rgba(30, 27, 75,0.6)] sm:p-12">
+        <section className="overflow-hidden rounded-[28px] bg-[#1e1b4b] p-8 text-white shadow-[0_24px_60px_-24px_rgba(30,27,75,0.6)] sm:p-12">
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-xl space-y-2.5">
               <Badge tone="verified" className="border-white/20 bg-white/10 text-indigo-100">

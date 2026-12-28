@@ -42,6 +42,7 @@ function InboxContent() {
   const [callLogs, setCallLogs] = useState<MaskedCallLog[]>([]);
   const [activeCall, setActiveCall] = useState<MaskedCallLog | null>(null);
   const callStartedAtRef = useRef<number | null>(null);
+  const activeThreadIdRef = useRef<string | null>(activeThreadId);
   const [toast, setToast] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -64,14 +65,19 @@ function InboxContent() {
 
   const loadMessages = useCallback(
     async (threadId: string) => {
-      const res = await apiFetch(`/api/v1/chats/${threadId}/messages`);
-      if (res.ok) {
-        const body = (await res.json()) as {
-          thread: ChatThreadSummary;
-          messages: ChatMessage[];
-        };
-        setActiveThread(body.thread);
-        setMessages(body.messages);
+      const reqThreadId = threadId;
+      try {
+        const res = await apiFetch(`/api/v1/chats/${threadId}/messages`);
+        if (res.ok && activeThreadIdRef.current === reqThreadId) {
+          const body = (await res.json()) as {
+            thread: ChatThreadSummary;
+            messages: ChatMessage[];
+          };
+          setActiveThread(body.thread);
+          setMessages(body.messages);
+        }
+      } catch {
+        // leave current messages intact on transient error
       }
     },
     [apiFetch],
@@ -80,19 +86,26 @@ function InboxContent() {
   useEffect(() => {
     if (!ready) return;
     if (!user) {
-      router.replace('/login');
+      const next = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/inbox';
+      router.replace(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
     void loadThreads();
   }, [loadThreads, ready, router, user]);
 
   useEffect(() => {
+    activeThreadIdRef.current = activeThreadId;
     if (!activeThreadId || !user || !accessToken) return;
+    setMessages([]);
     void loadMessages(activeThreadId);
 
     const es = new EventSource(
       `${API_BASE}/api/v1/chats/${activeThreadId}/stream?token=${encodeURIComponent(accessToken)}`,
     );
+    let errCount = 0;
+    es.onopen = () => {
+      errCount = 0;
+    };
     es.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data) as ChatMessage;
@@ -105,7 +118,12 @@ function InboxContent() {
       }
     };
     es.onerror = () => {
-      // Browser EventSource retries automatically; refresh on reconnect
+      errCount += 1;
+      if (errCount >= 3) {
+        es.close();
+        return;
+      }
+      // Browser EventSource retries automatically; refresh once on reconnect
       void loadMessages(activeThreadId);
     };
     return () => es.close();
@@ -117,6 +135,7 @@ function InboxContent() {
 
   async function handleSend(e?: React.FormEvent, customText?: string) {
     if (e) e.preventDefault();
+    if (sending) return;
     const text = (customText ?? draft).trim();
     if (!text || !activeThreadId) return;
     setSending(true);
@@ -147,37 +166,46 @@ function InboxContent() {
   async function handleSafeCall() {
     if (!activeThread) return;
     setToast(null);
-    const res = await apiFetch('/api/v1/calls/masked-bridge', {
-      method: 'POST',
-      body: JSON.stringify({ listingId: activeThread.listingId, threadId: activeThread.id }),
-    });
-    if (res.ok) {
-      const call = (await res.json()) as MaskedCallLog;
-      callStartedAtRef.current = Date.now();
-      setActiveCall(call);
-      setCallLogs((prev) => [call, ...prev]);
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setToast(b.message ?? 'Could not initiate masked call.');
+    try {
+      const res = await apiFetch('/api/v1/calls/masked-bridge', {
+        method: 'POST',
+        body: JSON.stringify({ listingId: activeThread.listingId, threadId: activeThread.id }),
+      });
+      if (res.ok) {
+        const call = (await res.json()) as MaskedCallLog;
+        callStartedAtRef.current = Date.now();
+        setActiveCall(call);
+        setCallLogs((prev) => [call, ...prev]);
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not initiate masked call.');
+      }
+    } catch {
+      setToast('Network error initiating masked call.');
     }
   }
 
   async function handleHangUp() {
     if (!activeCall) return;
+    const callId = activeCall.id;
     const elapsedSec = callStartedAtRef.current
       ? Math.max(1, Math.round((Date.now() - callStartedAtRef.current) / 1000))
       : 0;
     callStartedAtRef.current = null;
-    const res = await apiFetch(`/api/v1/calls/${activeCall.id}/end`, {
-      method: 'POST',
-      body: JSON.stringify({ durationSec: elapsedSec }),
-    });
     setActiveCall(null);
-    if (res.ok) {
-      await loadThreads();
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setToast(b.message ?? 'Call closed locally.');
+    try {
+      const res = await apiFetch(`/api/v1/calls/${callId}/end`, {
+        method: 'POST',
+        body: JSON.stringify({ durationSec: elapsedSec }),
+      });
+      if (res.ok) {
+        await loadThreads();
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Call closed locally.');
+      }
+    } catch {
+      setToast('Call closed locally.');
     }
   }
 

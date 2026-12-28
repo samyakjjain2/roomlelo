@@ -302,7 +302,7 @@ function ExploreContent() {
       <header className="z-30 border-b border-slate-900/[0.07] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49, 46, 129,0.65)] ring-1 ring-inset ring-white/15">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49,46,129,0.65)] ring-1 ring-inset ring-white/15">
               <Home className="h-5 w-5" />
             </div>
             <span className="hidden font-display text-base font-extrabold tracking-[-0.025em] text-slate-950 sm:inline">

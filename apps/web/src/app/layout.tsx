@@ -40,7 +40,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f7fb] text-[#0e1726]">
         <AuthProvider>
-          <div className="flex-1 pb-16 md:pb-0">{children}</div>
+          <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
           <footer className="hidden border-t border-slate-900/[0.08] bg-white px-4 py-7 text-xs text-slate-700 md:block">
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:px-2">
               <div className="flex flex-col items-center gap-1 sm:items-start">

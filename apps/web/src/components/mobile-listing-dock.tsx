@@ -24,9 +24,14 @@ export function MobileListingDock({
   const { user, apiFetch } = useAuth();
   const [chatBusy, setChatBusy] = useState(false);
 
+  const redirectToLogin = () => {
+    const next = typeof window !== 'undefined' ? window.location.pathname : '/';
+    router.push(`/login?next=${encodeURIComponent(next)}`);
+  };
+
   async function handleQuickChat() {
     if (!user) {
-      router.push('/login');
+      redirectToLogin();
       return;
     }
     if (chatBusy) return;
@@ -51,14 +56,14 @@ export function MobileListingDock({
 
   function handleBookVisit() {
     if (!user) {
-      router.push('/login');
+      redirectToLogin();
       return;
     }
     window.dispatchEvent(new CustomEvent('roomlelo:open-visit-modal'));
   }
 
   return (
-    <div className="fixed bottom-16 inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 px-3.5 py-2.5 shadow-[0_-8px_24px_-12px_rgba(14,23,38,0.16)] backdrop-blur-md lg:hidden md:bottom-0">
+    <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 px-3.5 py-2.5 shadow-[0_-8px_24px_-12px_rgba(14,23,38,0.16)] backdrop-blur-md md:hidden">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2.5">
         <div className="min-w-0 tabular-nums">
           <div className="truncate font-display text-base font-extrabold leading-tight text-slate-950">

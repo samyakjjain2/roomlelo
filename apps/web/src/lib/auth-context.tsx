@@ -57,9 +57,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<PersistedSession | null>(null);
   const [ready, setReady] = useState(false);
   const sessionRef = useRef<PersistedSession | null>(null);
+  const authEpochRef = useRef(0);
   const refreshInFlightRef = useRef<Promise<AuthSessionResponse> | null>(null);
 
-  const persist = useCallback((next: PersistedSession | null) => {
+  const persist = useCallback((next: PersistedSession | null, bumpEpoch = false) => {
+    if (bumpEpoch) authEpochRef.current += 1;
     sessionRef.current = next;
     setSession(next);
     if (typeof window === 'undefined') return;
@@ -70,20 +72,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const isValidSession = (val: unknown): val is PersistedSession => {
+    if (!val || typeof val !== 'object') return false;
+    const s = val as Record<string, unknown>;
+    if (typeof s.accessToken !== 'string' || typeof s.refreshToken !== 'string') return false;
+    if (!s.user || typeof s.user !== 'object') return false;
+    const u = s.user as Record<string, unknown>;
+    return typeof u.id === 'string' && typeof u.fullName === 'string';
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as PersistedSession;
-        sessionRef.current = parsed;
-        setSession(parsed);
+        const parsed = JSON.parse(raw) as unknown;
+        if (isValidSession(parsed)) {
+          sessionRef.current = parsed;
+          setSession(parsed);
+        } else {
+          window.localStorage.removeItem(STORAGE_KEY);
+        }
       }
     } catch {
       window.localStorage.removeItem(STORAGE_KEY);
     } finally {
       setReady(true);
     }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== STORAGE_KEY) return;
+      authEpochRef.current += 1;
+      if (!ev.newValue) {
+        sessionRef.current = null;
+        setSession(null);
+        return;
+      }
+      try {
+        const parsed = JSON.parse(ev.newValue) as unknown;
+        if (isValidSession(parsed)) {
+          sessionRef.current = parsed;
+          setSession(parsed);
+        }
+      } catch {
+        // ignore malformed cross-tab value
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const parseError = async (res: Response): Promise<string> => {
@@ -151,7 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshToken: data.refreshToken,
         storageMode: data.storageMode,
         user: data.user,
-      });
+      }, true);
       return data;
     },
     [authPost, persist],
@@ -170,7 +206,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshToken: data.refreshToken,
         storageMode: data.storageMode,
         user: data.user,
-      });
+      }, true);
       return data;
     },
     [authPost, persist],
@@ -191,7 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshToken: data.refreshToken,
         storageMode: data.storageMode,
         user: data.user,
-      });
+      }, true);
       return data;
     },
     [authPost, persist],
@@ -203,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (refreshInFlightRef.current) {
         return refreshInFlightRef.current;
       }
+      const startEpoch = authEpochRef.current;
       const pending = (async () => {
         const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
           method: 'POST',
@@ -211,19 +248,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ refreshToken: token }),
         });
         if (!res.ok) {
-          // Only sign out when the refresh token is actually rejected (401/403), not on transient 502/503
-          if (res.status === 401 || res.status === 403) {
-            persist(null);
+          // Only sign out if the same auth epoch is still active and server rejected token
+          if ((res.status === 401 || res.status === 403) && authEpochRef.current === startEpoch) {
+            persist(null, true);
           }
           throw new Error(await parseError(res));
         }
         const data = (await res.json()) as AuthSessionResponse;
-        persist({
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
-          storageMode: data.storageMode,
-          user: data.user,
-        });
+        // Guard against resurrecting a signed-out session or overwriting a newer sign-in
+        if (authEpochRef.current === startEpoch) {
+          persist({
+            accessToken: data.accessToken,
+            refreshToken: data.refreshToken,
+            storageMode: data.storageMode,
+            user: data.user,
+          });
+        }
         return data;
       })();
       refreshInFlightRef.current = pending;
@@ -246,10 +286,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (path: string, init: RequestInit = {}): Promise<Response> => {
       const headers = new Headers(init.headers);
       const current = sessionRef.current;
-      if (current?.accessToken) {
-        headers.set('Authorization', `Bearer ${current.accessToken}`);
+      const sentAccessToken = current?.accessToken ?? null;
+      if (sentAccessToken) {
+        headers.set('Authorization', `Bearer ${sentAccessToken}`);
       }
-      if (init.body && !headers.has('Content-Type')) {
+      const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+      if (init.body && !isFormData && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
 
@@ -258,8 +300,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return res;
       }
 
+      // If another request already rotated the session while this request was in flight,
+      // retry directly with the latest access token instead of reusing the stale refresh token.
+      const latest = sessionRef.current;
+      if (latest?.accessToken && latest.accessToken !== sentAccessToken) {
+        headers.set('Authorization', `Bearer ${latest.accessToken}`);
+        return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
+      }
+      if (!latest?.refreshToken) {
+        return res;
+      }
+
       // Silent refresh rotation on 401
-      const refreshed = await rotateWithToken(current.refreshToken);
+      const refreshed = await rotateWithToken(latest.refreshToken);
       headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
       return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
     },
@@ -287,13 +340,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     const rt = sessionRef.current?.refreshToken;
+    // Clear local session & bump epoch immediately so any in-flight refresh cannot resurrect it
+    persist(null, true);
     await fetch(`${API_BASE}/api/v1/auth/logout`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(rt ? { refreshToken: rt } : {}),
     }).catch(() => undefined);
-    persist(null);
   }, [persist]);
 
   return (

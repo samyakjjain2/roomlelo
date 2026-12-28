@@ -362,17 +362,28 @@ export default function CaptainAppPage() {
                       variant="primary"
                       className="flex-1"
                       disabled={busy}
-                      onClick={() =>
-                        void postAction(
-                          `/api/v1/visits/${job.id}/checkin`,
-                          {
-                            otp: otpByVisit[job.id] ?? '',
-                            lat: job.assignedCaptain?.lat ?? p.lat,
-                            lng: job.assignedCaptain?.lng ?? p.lng,
-                          },
-                          'Checked in! OTP & 100m geofence passed.',
-                        )
-                      }
+                      onClick={() => {
+                        const otp = (otpByVisit[job.id] ?? '').trim();
+                        if (!/^\d{4}$/.test(otp)) {
+                          setToast('Enter the 4-digit Seeker entry OTP.');
+                          return;
+                        }
+                        const submit = (lat: number, lng: number) =>
+                          void postAction(
+                            `/api/v1/visits/${job.id}/checkin`,
+                            { otp, lat, lng },
+                            'Checked in! OTP & 100m geofence passed.',
+                          );
+                        if (!devHelpersEnabled && typeof navigator !== 'undefined' && navigator.geolocation) {
+                          navigator.geolocation.getCurrentPosition(
+                            (pos) => submit(pos.coords.latitude, pos.coords.longitude),
+                            () => setToast('Location permission is required to verify the 100m property geofence.'),
+                            { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
+                          );
+                          return;
+                        }
+                        submit(job.assignedCaptain?.lat ?? p.lat, job.assignedCaptain?.lng ?? p.lng);
+                      }}
                     >
                       Verify OTP &amp; Check In
                     </Button>
@@ -389,7 +400,7 @@ export default function CaptainAppPage() {
                     void postAction(
                       `/api/v1/visits/${job.id}/complete`,
                       { accuracyRating: 5 },
-                      'Job complete! ₹150 credited to your wallet.',
+                      `Job complete! ₹${job.mode === 'instant_captain' ? 150 : 120} credited to your wallet.`,
                     )
                   }
                 >

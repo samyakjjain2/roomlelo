@@ -395,7 +395,7 @@ function CartoRasterFallbackMap({
               onClick={() => onSelectPin(pin.id)}
               style={{ left: p.x, top: p.y, zIndex: active ? 30 : 10 }}
               className={`absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-150 ${
-                active ? 'scale-115' : 'hover:scale-105'
+                active ? 'scale-110' : 'hover:scale-105'
               }`}
             >
               <div

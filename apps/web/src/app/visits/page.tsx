@@ -103,7 +103,7 @@ export default function MyVisitsPage() {
         ) : (
           <div className="space-y-3">
             {visits.map((v) => (
-              <Link key={v.id} href={`/visits/${v.id}`}>
+              <Link key={v.id} href={`/visits/${v.id}`} className="block">
                 <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-indigo-300 hover:shadow-md sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

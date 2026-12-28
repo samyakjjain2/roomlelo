@@ -52,6 +52,13 @@ async function readBinaryBody(req: RawBodyRequest): Promise<Buffer> {
     }
     return req.body;
   }
+  // If Express JSON/urlencoded parser already consumed the stream, fail fast instead of hanging forever
+  if (req.body !== undefined && typeof req.body === 'object' && req.body !== null) {
+    throw new PayloadTooLargeException({
+      code: 'UNSUPPORTED_UPLOAD_CONTENT_TYPE',
+      message: 'Send raw image/video bytes with an image/* or video/* Content-Type.',
+    });
+  }
   return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;

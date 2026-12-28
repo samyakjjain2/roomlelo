@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: ['/', '/explore', '/rooms-in/', '/listings/', '/tools/', '/privacy', '/terms'],
-        disallow: ['/admin', '/captain', '/inbox', '/vault', '/account', '/landlord', '/visits', '/login'],
+        disallow: ['/admin', '/captain', '/inbox', '/vault', '/account', '/landlord', '/visits', '/saved', '/login'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

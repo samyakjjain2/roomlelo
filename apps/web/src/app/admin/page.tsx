@@ -56,7 +56,7 @@ ${SITE_URL}/explore`;
 
 export default function AdminConsolePage() {
   const router = useRouter();
-  const { user, ready, apiFetch } = useAuth();
+  const { user, ready, apiFetch, logout } = useAuth();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [funnel, setFunnel] = useState<FunnelResponse | null>(null);
   const [integrations, setIntegrations] = useState<IntegrationsStatus | null>(null);
@@ -173,9 +173,14 @@ export default function AdminConsolePage() {
             <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" />
             <h1 className="font-display text-lg font-bold text-slate-900">Restricted Console</h1>
             <p className="text-sm text-amber-900">{error}</p>
-            <Link href="/login" className={buttonClasses({ variant: 'primary' })}>
-              Switch to Admin (Ops) Account
-            </Link>
+            <Button
+              variant="primary"
+              onClick={() => {
+                void logout().finally(() => router.push('/login?next=/admin'));
+              }}
+            >
+              Sign Out &amp; Switch to Admin Account
+            </Button>
           </Card>
         )}
 

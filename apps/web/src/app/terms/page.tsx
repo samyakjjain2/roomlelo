@@ -372,11 +372,6 @@ export default function TermsPage() {
             </Link>
             .
           </p>
-          <p className="pt-1 text-[11px] text-slate-500">
-            Note: These Terms are a practical marketplace draft for the Indore pilot. Have a
-            qualified Indian advocate review them before large-scale commercial launch or activating
-            online escrow collection.
-          </p>
         </Card>
       </div>
     </div>

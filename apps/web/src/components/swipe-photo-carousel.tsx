@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Home } from 'lucide-react';
 import type { MediaAsset } from '@roomrenter/contracts';
 
@@ -38,8 +38,16 @@ export function SwipePhotoCarousel({
   roundedClass = '',
   stopLinkClick = false,
 }: SwipePhotoCarouselProps) {
-  const photos = useMemo(() => media.filter(isReachablePhoto).slice(0, 8), [media]);
+  const [brokenUrls, setBrokenUrls] = useState<Set<string>>(() => new Set());
+  const photos = useMemo(
+    () => media.filter((a) => isReachablePhoto(a) && !brokenUrls.has(a.url)).slice(0, 8),
+    [brokenUrls, media],
+  );
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [media]);
 
   if (photos.length === 0) {
     return (
@@ -77,6 +85,14 @@ export function SwipePhotoCarousel({
             alt={`${title} photo ${idx + 1}`}
             loading={idx === 0 ? 'eager' : 'lazy'}
             draggable={false}
+            onError={() =>
+              setBrokenUrls((prev) => {
+                if (prev.has(photo.url)) return prev;
+                const next = new Set(prev);
+                next.add(photo.url);
+                return next;
+              })
+            }
             className="h-full w-full shrink-0 snap-center snap-always object-cover"
           />
         ))}

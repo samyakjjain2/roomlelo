@@ -459,6 +459,18 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       offerId?: string;
       pgPaymentId?: string;
       event?: string;
+      amount?: number;
+      order_id?: string;
+      payload?: {
+        payment?: {
+          entity?: {
+            id?: string;
+            order_id?: string;
+            amount?: number;
+            notes?: { offerId?: string };
+          };
+        };
+      };
     };
     try {
       parsed = JSON.parse(rawPayload) as typeof parsed;
@@ -474,16 +486,36 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: `Ignoring unsupported webhook event "${parsed.event ?? 'missing'}".`,
       });
     }
-    if (!parsed.offerId || !parsed.pgPaymentId) {
+    // Support both real Razorpay webhooks (payload.payment.entity) and legacy internal flat format
+    const rzEntity = parsed.payload?.payment?.entity;
+    const offerId = rzEntity?.notes?.offerId ?? parsed.offerId;
+    const paymentId = rzEntity?.id ?? parsed.pgPaymentId;
+    const capturedAmount = rzEntity?.amount ?? parsed.amount;
+    const capturedOrderId = rzEntity?.order_id ?? parsed.order_id;
+    if (!offerId || !paymentId) {
       throw new BadRequestException({
         code: 'WEBHOOK_MISSING_FIELDS',
         message: 'Webhook payload must include offerId and pgPaymentId.',
       });
     }
-    const paymentId = parsed.pgPaymentId;
-    const offer = this.getInternal(parsed.offerId);
+    const offer = this.getInternal(offerId);
+    if (typeof capturedAmount === 'number' && capturedAmount !== offer.tokenPaise) {
+      throw new BadRequestException({
+        code: 'WEBHOOK_AMOUNT_MISMATCH',
+        message: `Captured amount (${capturedAmount}) does not match expected token (${offer.tokenPaise}).`,
+      });
+    }
+    if (capturedOrderId && offer.pgOrderId && capturedOrderId !== offer.pgOrderId) {
+      throw new BadRequestException({
+        code: 'WEBHOOK_ORDER_MISMATCH',
+        message: 'Webhook order_id does not match the offer payment order.',
+      });
+    }
 
     if (offer.status !== 'accepted_awaiting_token') {
+      this.logger.warn(
+        `payment.captured arrived for offer ${offer.id} in state "${offer.status}" (payment ${paymentId}) — manual refund/reconciliation required.`,
+      );
       return this.toPublic(offer, offer.seekerId, true);
     }
 
@@ -796,6 +828,16 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     let invoice: InvoiceSummary;
     if (this.db.isConnected) {
       invoice = await this.db.withTransaction(async (client) => {
+        const lock = await client.query<{ status: string }>(
+          `SELECT status FROM offers WHERE id = $1 FOR UPDATE`,
+          [offer.id],
+        );
+        if (lock.rows[0]?.status !== 'kyc_and_esign') {
+          throw new ConflictException({
+            code: 'OFFER_STATE_CHANGED',
+            message: `Offer is no longer ready for settlement (current status: ${lock.rows[0]?.status ?? 'missing'}).`,
+          });
+        }
         await client.query(`UPDATE listings SET status = 'occupied' WHERE id = $1`, [offer.listingId]);
         await this.ledger.postJournalAsync(offer.id, `escrow_settle:${offer.id}`, lines, client);
 
@@ -871,10 +913,17 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException({ code: 'CANNOT_DISPUTE', message: `Offer already ${offer.status}` });
     }
     if (this.db.isConnected) {
-      await this.db.query(
-        `UPDATE offers SET status = 'disputed', dispute_reason = $2 WHERE id = $1`,
+      const upd = await this.db.query(
+        `UPDATE offers SET status = 'disputed', dispute_reason = $2
+         WHERE id = $1 AND status NOT IN ('settled', 'refunded', 'cancelled', 'accepted_awaiting_token')`,
         [offer.id, reason],
       );
+      if (upd.rowCount === 0) {
+        throw new ConflictException({
+          code: 'OFFER_STATE_CHANGED',
+          message: 'Offer state changed and can no longer be disputed.',
+        });
+      }
     }
     offer.status = 'disputed';
     offer.disputeReason = reason;
@@ -918,6 +967,17 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
     if (this.db.isConnected) {
       await this.db.withTransaction(async (client) => {
+        const lock = await client.query<{ status: string }>(
+          `SELECT status FROM offers WHERE id = $1 FOR UPDATE`,
+          [offer.id],
+        );
+        const curStatus = lock.rows[0]?.status;
+        if (curStatus !== 'disputed' && curStatus !== 'token_paid_escrow' && curStatus !== 'kyc_and_esign') {
+          throw new ConflictException({
+            code: 'OFFER_STATE_CHANGED',
+            message: `Offer can no longer be refunded (current status: ${curStatus ?? 'missing'}).`,
+          });
+        }
         await this.ledger.postJournalAsync(offer.id, `escrow_refund:${offer.id}`, lines, client);
         await client.query(`UPDATE offers SET status = 'refunded' WHERE id = $1`, [offer.id]);
         await client.query(`UPDATE listings SET status = 'active_verified' WHERE id = $1`, [offer.listingId]);

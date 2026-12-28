@@ -180,6 +180,7 @@ export class LedgerService implements OnModuleInit {
 
       const txnGroupId = randomUUID();
       const inserted: LedgerEntry[] = [];
+      await client.query('SAVEPOINT ledger_insert_sp');
       try {
         for (let idx = 0; idx < lines.length; idx++) {
           const line = lines[idx]!;
@@ -204,8 +205,10 @@ export class LedgerService implements OnModuleInit {
           );
           inserted.push(this.mapRow(res.rows[0]!));
         }
+        await client.query('RELEASE SAVEPOINT ledger_insert_sp');
         return inserted;
       } catch (err) {
+        await client.query('ROLLBACK TO SAVEPOINT ledger_insert_sp').catch(() => undefined);
         const pgCode = (err as { code?: string })?.code;
         if (pgCode === '23505') {
           const raced = await readExisting();

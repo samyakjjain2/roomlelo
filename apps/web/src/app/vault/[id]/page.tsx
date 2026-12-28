@@ -237,7 +237,7 @@ export default function OfferVaultDetailPage({
                     <Button
                       size="sm"
                       variant={offer.agreement.seekerSigned ? 'secondary' : 'primary'}
-                      disabled={busy || offer.agreement.seekerSigned}
+                      disabled={busy || offer.agreement.seekerSigned || user?.id !== offer.seekerId}
                       onClick={() => void runAction(`/api/v1/offers/${offer.id}/agreement/sign`, { party: 'seeker' }, 'Seeker Aadhaar e-Sign recorded!')}
                     >
                       {offer.agreement.seekerSigned ? '✓ Seeker Signed' : 'e-Sign as Seeker'}
@@ -245,7 +245,7 @@ export default function OfferVaultDetailPage({
                     <Button
                       size="sm"
                       variant={offer.agreement.landlordSigned ? 'secondary' : 'primary'}
-                      disabled={busy || offer.agreement.landlordSigned}
+                      disabled={busy || offer.agreement.landlordSigned || user?.id !== offer.landlordId}
                       onClick={() => void runAction(`/api/v1/offers/${offer.id}/agreement/sign`, { party: 'landlord' }, 'Landlord Aadhaar e-Sign recorded!')}
                     >
                       {offer.agreement.landlordSigned ? '✓ Landlord Signed' : 'e-Sign as Landlord'}
@@ -255,8 +255,8 @@ export default function OfferVaultDetailPage({
               )}
             </div>
 
-            {/* 3. Move-In OTP & Split Settlement */}
-            {(offer.status === 'token_paid_escrow' || offer.status === 'kyc_and_esign') && (
+            {/* 3. Move-In OTP & Split Settlement (only after e-Agreement initialized) */}
+            {offer.status === 'kyc_and_esign' && (
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">

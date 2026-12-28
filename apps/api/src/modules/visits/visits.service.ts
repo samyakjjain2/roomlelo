@@ -837,14 +837,22 @@ export class VisitsService implements OnModuleInit {
   async checkin(visitId: string, actorId: string, input: CheckinVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
     this.assertVisitParticipant(visit, actorId, isAdmin);
-    if (
-      visit.status !== 'en_route' &&
-      visit.status !== 'captain_dispatched' &&
-      visit.status !== 'owner_confirmed'
-    ) {
+    // Only the assigned captain, the listing owner (for scheduled_owner visits), or an admin may check in;
+    // seekers know their own entry OTP and must never self-check-in.
+    if (!isAdmin && actorId === visit.seekerId) {
+      throw new ForbiddenException({
+        code: 'SEEKER_CANNOT_SELF_CHECKIN',
+        message: 'Only the Visit Captain or landlord can verify the entry OTP at the property.',
+      });
+    }
+    const allowedState =
+      visit.mode === 'scheduled_owner'
+        ? visit.status === 'owner_confirmed' || visit.status === 'en_route'
+        : visit.status === 'en_route' || visit.status === 'captain_dispatched';
+    if (!allowedState) {
       throw new BadRequestException({
         code: 'INVALID_CHECKIN_STATE',
-        message: `Check-in is not allowed while visit status is "${visit.status}".`,
+        message: `Check-in is not allowed while visit status is "${visit.status}" for mode "${visit.mode}".`,
       });
     }
     const dist = haversineMeters(
@@ -906,13 +914,15 @@ export class VisitsService implements OnModuleInit {
     const nowIso = new Date().toISOString();
 
     if (this.db.isConnected) {
-      await this.db.withTransaction(async (client) => {
-        await client.query(
+      const transitioned = await this.db.withTransaction(async (client) => {
+        const upd = await client.query<{ id: string }>(
           `UPDATE visit_requests
            SET status = 'completed', accuracy_rating = $2, feedback_notes = $3
-           WHERE id = $1`,
+           WHERE id = $1 AND status = 'checked_in'
+           RETURNING id`,
           [visit.id, input.accuracyRating, input.feedbackNotes ?? null],
         );
+        if (upd.rowCount === 0) return false;
         if (visit.assignedCaptainId) {
           await client.query(
             `UPDATE captains SET completed_visits = completed_visits + 1 WHERE user_id = $1`,
@@ -925,7 +935,11 @@ export class VisitsService implements OnModuleInit {
             [visit.activeDispatchId, nowIso],
           );
         }
+        return true;
       });
+      if (!transitioned) {
+        return this.toPublic(visit, actorId);
+      }
     }
 
     visit.status = 'completed';

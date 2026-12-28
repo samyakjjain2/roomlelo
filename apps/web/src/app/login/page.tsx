@@ -89,7 +89,7 @@ export default function LoginPage() {
       return;
     }
 
-    // Complete popup-free mobile redirect sign-in from URL hash fragment and clear it immediately
+    // Complete popup-free mobile redirect sign-in from URL hash fragment and clear it only once started
     const hash = window.location.hash;
     if (hash.startsWith('#google_credential=')) {
       let credential = '';
@@ -98,16 +98,41 @@ export default function LoginPage() {
       } catch {
         credential = '';
       }
-      window.history.replaceState(null, '', '/login');
+      // Preserve saved consent choices captured before navigating away to Google
+      let redirectCore = consentsRef.current.core;
+      let redirectMarketing = consentsRef.current.marketing;
+      try {
+        const savedConsentRaw = window.sessionStorage.getItem('rl_pending_consents');
+        if (savedConsentRaw) {
+          const parsed = JSON.parse(savedConsentRaw) as { core?: unknown; marketing?: unknown };
+          if (typeof parsed.core === 'boolean') redirectCore = parsed.core;
+          if (typeof parsed.marketing === 'boolean') redirectMarketing = parsed.marketing;
+          window.sessionStorage.removeItem('rl_pending_consents');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      const nextUrl = params.get('next');
+      const cleanPath = nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login';
       if (credential) {
+        if (!redirectCore) {
+          window.history.replaceState(null, '', cleanPath);
+          setCoreConsent(false);
+          setMarketingConsent(redirectMarketing);
+          setError('Please accept the essential account & DPDP Policy box to continue.');
+          return;
+        }
+        window.history.replaceState(null, '', cleanPath);
+        setCoreConsent(redirectCore);
+        setMarketingConsent(redirectMarketing);
         setError(null);
         setGoogleBusy(true);
         void loginWithGoogle(credential, [
-          { purpose: 'core_service', policyVersion: 'v1.0', granted: consentsRef.current.core },
+          { purpose: 'core_service', policyVersion: 'v1.0', granted: redirectCore },
           {
             purpose: 'marketing_comms',
             policyVersion: 'v1.0',
-            granted: consentsRef.current.marketing,
+            granted: redirectMarketing,
           },
         ])
           .catch((err) => {
@@ -116,6 +141,8 @@ export default function LoginPage() {
           .finally(() => {
             setGoogleBusy(false);
           });
+      } else {
+        window.history.replaceState(null, '', cleanPath);
       }
     }
   }, [loginWithGoogle]);
@@ -133,6 +160,15 @@ export default function LoginPage() {
 
   useEffect(() => {
     consentsRef.current = { core: coreConsent, marketing: marketingConsent };
+    // Persist consent state so Google same-tab redirect mode enforces user's exact choices on return
+    try {
+      window.sessionStorage.setItem(
+        'rl_pending_consents',
+        JSON.stringify({ core: coreConsent, marketing: marketingConsent }),
+      );
+    } catch {
+      // ignore storage errors
+    }
   }, [coreConsent, marketingConsent]);
 
   useEffect(() => {
@@ -220,6 +256,10 @@ export default function LoginPage() {
 
     const onScriptError = () => {
       if (!cancelled) {
+        const failed = document.querySelector<HTMLScriptElement>(
+          'script[src="https://accounts.google.com/gsi/client"]',
+        );
+        if (failed) failed.dataset.loadFailed = 'true';
         setGoogleStalled(true);
         setError('Could not load Google Sign-In. Please disable ad blockers or check your connection.');
       }
@@ -229,7 +269,9 @@ export default function LoginPage() {
       const existingScript = document.querySelector<HTMLScriptElement>(
         'script[src="https://accounts.google.com/gsi/client"]',
       );
-      if (existingScript) {
+      if (existingScript?.dataset.loadFailed === 'true') {
+        existingScript.remove();
+      } else if (existingScript) {
         existingScript.addEventListener('load', renderGoogleButton);
         existingScript.addEventListener('error', onScriptError);
         // Handle race condition where script finished loading before listeners attached
@@ -288,7 +330,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(49, 46, 129,0.2)] sm:p-9">
+        <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(49,46,129,0.2)] sm:p-9">
           <div className="mb-6 text-center sm:mb-7">
             <h1 className="font-display text-[24px] font-bold leading-tight tracking-tight text-slate-950 sm:text-[26px]">
               Sign in to RoomLelo

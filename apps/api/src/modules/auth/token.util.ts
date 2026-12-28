@@ -112,7 +112,7 @@ export function verifyAccessJwt(token: string, secret: string): AccessTokenPaylo
       !parsed.sub ||
       typeof parsed.exp !== 'number' ||
       !Number.isFinite(parsed.exp) ||
-      parsed.exp < nowSec ||
+      parsed.exp <= nowSec ||
       (parsed.iat !== undefined &&
         (typeof parsed.iat !== 'number' || !Number.isFinite(parsed.iat) || parsed.iat > nowSec + 60)) ||
       !Array.isArray(parsed.roles) ||

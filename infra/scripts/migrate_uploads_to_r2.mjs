@@ -12,7 +12,17 @@ const rootDir = path.resolve(__dirname, '../..');
 dotenv.config({ path: path.join(rootDir, '.env') });
 
 const dryRun = process.argv.includes('--dry-run');
-const uploadsDir = path.join(rootDir, 'uploads');
+const uploadDirs = [
+  path.join(rootDir, 'uploads'),
+  path.join(rootDir, 'apps', 'api', 'uploads'),
+];
+
+function detectMimeFromMagicBytes(buf) {
+  for (const m of ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']) {
+    if (hasValidMagicBytes(buf, m)) return m;
+  }
+  return null;
+}
 
 function hasValidMagicBytes(buf, mimeType) {
   if (buf.length < 12) return false;
@@ -57,7 +67,8 @@ async function main() {
     return;
   }
 
-  if (!fs.existsSync(uploadsDir)) {
+  const existingDirs = uploadDirs.filter((d) => fs.existsSync(d));
+  if (existingDirs.length === 0) {
     console.log('No local uploads/ directory found. Nothing to migrate.');
     return;
   }
@@ -72,13 +83,19 @@ async function main() {
       ORDER BY created_at ASC
     `);
 
-    const localFiles = new Set(fs.readdirSync(uploadsDir));
+    const localFileMap = new Map();
+    for (const dir of existingDirs) {
+      for (const name of fs.readdirSync(dir)) {
+        if (!localFileMap.has(name)) localFileMap.set(name, path.join(dir, name));
+      }
+    }
     let migrated = 0;
     let skipped = 0;
 
     for (const row of res.rows) {
       const baseName = path.basename(row.r2_key_original || '');
-      if (!localFiles.has(baseName)) {
+      const filePath = localFileMap.get(baseName);
+      if (!filePath) {
         skipped += 1;
         continue;
       }
@@ -89,9 +106,8 @@ async function main() {
         continue;
       }
 
-      const filePath = path.join(uploadsDir, baseName);
       const buffer = await fs.promises.readFile(filePath);
-      const mimeType = row.mime_type || 'image/jpeg';
+      const mimeType = row.mime_type || detectMimeFromMagicBytes(buffer) || 'image/jpeg';
       if (!hasValidMagicBytes(buffer, mimeType)) {
         console.log(`SKIP  ${row.id} (${baseName}, ${buffer.byteLength}B — failed magic-byte check, likely test file)`);
         skipped += 1;

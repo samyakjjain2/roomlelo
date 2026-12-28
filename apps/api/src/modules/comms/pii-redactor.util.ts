@@ -8,22 +8,17 @@ export interface RedactionResult {
 
 const PLACEHOLDER = '[Contact hidden until booking]';
 
-// Convert Devanagari numerals (०-९) to ASCII digits before matching phone numbers
-function normalizeNumerals(input: string): string {
-  return input.replace(/[\u0966-\u096F]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));
-}
-
-// Indian phone variants: +91 98765 43210, 09876543210, 98765-43210, Devanagari digits, etc.
-const PHONE_REGEX = /(?:\+?\s*91[\s.\-]*|0[\s.\-]*)?[6-9](?:[\s.\-]*\d){9}\b/g;
+// Indian phone variants: +91 98765 43210, 09876543210, (987) 654-3210, 98765/43210, 9876543210x, Devanagari digits, etc.
+const PHONE_REGEX = /(?<!\d)(?:\+?\s*91[\s.\-_/(),]*|0[\s.\-_/(),]*)?(?:\(\s*)?[6-9](?:[\s.\-_/(),]*\d){9}(?!\d)/g;
 const DEVANAGARI_PHONE_REGEX =
-  /(?:\+?\s*(?:91|९१)[\s.\-]*|(?:0|०)[\s.\-]*)?[6-9\u096C-\u096F](?:[\s.\-]*[\d\u0966-\u096F]){9}(?![\d\u0966-\u096F])/g;
+  /(?<![\d\u0966-\u096F])(?:\+?\s*(?:91|९१)[\s.\-_/(),]*|(?:0|०)[\s.\-_/(),]*)?[6-9\u096C-\u096F](?:[\s.\-_/(),]*[\d\u0966-\u096F]){9}(?![\d\u0966-\u096F])/g;
 
-// Email addresses
-const EMAIL_REGEX = /\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b/gi;
+// Email addresses (also handles spaced "@" / ".")
+const EMAIL_REGEX = /\b[A-Za-z0-9._%+\-]+\s*@\s*[A-Za-z0-9.\-]+\s*\.\s*[A-Za-z]{2,}\b/gi;
 
-// Common Indian UPI handles (exclude plain email TLDs already caught above)
+// Common Indian UPI handles (also handles spaces around "@")
 const UPI_REGEX =
-  /\b[A-Za-z0-9._\-]{2,}@(?:upi|ybl|oksbi|okicici|okhdfcbank|okaxis|okbizaxis|ibl|axl|paytm|ptsbi|pthdfc|ptaxis|ptyes|yapl|slice|freecharge|amazon|apl|fbl|postbank|airtel|jio|indus|kotak|icici|hdfcbank|sbi)\b/gi;
+  /\b[A-Za-z0-9._\-]{2,}\s*@\s*(?:upi|ybl|oksbi|okicici|okhdfcbank|okaxis|okbizaxis|ibl|axl|paytm|ptsbi|pthdfc|ptaxis|ptyes|yapl|slice|freecharge|amazon|apl|fbl|postbank|airtel|jio|indus|kotak|icici|hdfcbank|hdfc|axisbank|cred|sbi)\b/gi;
 
 // Off-platform messaging / social links (handles spaced dots like "wa . me")
 const EXTERNAL_LINK_REGEX =
@@ -69,12 +64,18 @@ export function redactPreBookingPii(input: string): RedactionResult {
   }
   DEVANAGARI_PHONE_REGEX.lastIndex = 0;
 
-  const normalized = normalizeNumerals(out);
-  if (PHONE_REGEX.test(normalized)) {
+  if (PHONE_REGEX.test(out)) {
     reasons.add('phone_number');
-    out = normalized.replace(PHONE_REGEX, PLACEHOLDER);
+    out = out.replace(PHONE_REGEX, PLACEHOLDER);
   }
   PHONE_REGEX.lastIndex = 0;
+
+  // Catch mixed Devanagari/ASCII digit phones without altering unrelated Hindi numerals in the message
+  if (DEVANAGARI_PHONE_REGEX.test(out)) {
+    reasons.add('phone_number');
+    out = out.replace(DEVANAGARI_PHONE_REGEX, PLACEHOLDER);
+  }
+  DEVANAGARI_PHONE_REGEX.lastIndex = 0;
 
   if (SPELLED_PHONE_REGEX.test(out)) {
     reasons.add('spelled_phone');

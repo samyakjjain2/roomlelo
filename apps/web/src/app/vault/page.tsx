@@ -107,7 +107,7 @@ export default function VaultHubPage() {
         ) : (
           <div className="space-y-3">
             {offers.map((o) => (
-              <Link key={o.id} href={`/vault/${o.id}`}>
+              <Link key={o.id} href={`/vault/${o.id}`} className="block">
                 <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-indigo-300 hover:shadow-md sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

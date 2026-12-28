@@ -41,6 +41,7 @@ interface GoogleMapsInstance {
   setCenter: (center: { lat: number; lng: number }) => void;
   setZoom: (zoom: number) => void;
   addListener: (event: string, handler: () => void) => { remove: () => void };
+  panBy?: (x: number, y: number) => void;
 }
 
 interface GoogleMapsApi {
@@ -121,12 +122,17 @@ function loadGoogleMapsScript(apiKey: string): Promise<GoogleMapsApi> {
 
     const existing = document.querySelector<HTMLScriptElement>('script[data-roomlelo-gmaps="true"]');
     if (existing) {
-      existing.addEventListener('error', () => {
-        window.clearTimeout(timeout);
-        gmapsLoadPromise = null;
-        reject(new Error('Google Maps script failed to load'));
-      });
-      return;
+      if (existing.dataset.loadFailed === 'true') {
+        existing.remove();
+      } else {
+        existing.addEventListener('error', () => {
+          existing.dataset.loadFailed = 'true';
+          window.clearTimeout(timeout);
+          gmapsLoadPromise = null;
+          reject(new Error('Google Maps script failed to load'));
+        });
+        return;
+      }
     }
 
     const script = document.createElement('script');
@@ -135,6 +141,7 @@ function loadGoogleMapsScript(apiKey: string): Promise<GoogleMapsApi> {
     script.defer = true;
     script.dataset.roomleloGmaps = 'true';
     script.onerror = () => {
+      script.dataset.loadFailed = 'true';
       window.clearTimeout(timeout);
       gmapsLoadPromise = null;
       reject(new Error('Google Maps script blocked or unreachable'));
@@ -190,6 +197,7 @@ export function GoogleExploreMap({
   useEffect(() => {
     let cancelled = false;
     let idleListener: { remove: () => void } | null = null;
+    let resizeObserver: ResizeObserver | null = null;
     let metroLine: { setMap: (map: GoogleMapsInstance | null) => void } | null = null;
 
     const prevAuthFailure = window.gm_authFailure;
@@ -215,6 +223,19 @@ export function GoogleExploreMap({
           styles: ROOMLELO_MAP_STYLE,
         });
         mapRef.current = map;
+
+        // Trigger Google Maps resize when container toggles from display:none (0x0) on mobile List -> Map
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          resizeObserver = new ResizeObserver((entries) => {
+            const rect = entries[0]?.contentRect;
+            if (rect && rect.width > 0 && rect.height > 0 && mapRef.current) {
+              mapRef.current.panBy?.(0, 0);
+              const ev = (gmaps as unknown as { event?: { trigger?: (inst: unknown, name: string) => void } }).event;
+              ev?.trigger?.(mapRef.current, 'resize');
+            }
+          });
+          resizeObserver.observe(containerRef.current);
+        }
 
         // Subtle Indore Metro corridor reference line
         metroLine = new gmaps.Polyline({
@@ -263,6 +284,7 @@ export function GoogleExploreMap({
       cancelled = true;
       window.gm_authFailure = prevAuthFailure;
       idleListener?.remove();
+      resizeObserver?.disconnect();
       metroLine?.setMap(null);
       for (const ov of overlaysRef.current) ov.setMap(null);
       overlaysRef.current = [];

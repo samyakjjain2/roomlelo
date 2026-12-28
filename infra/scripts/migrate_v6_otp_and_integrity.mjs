@@ -22,7 +22,20 @@ ALTER TABLE offers
 CREATE INDEX IF NOT EXISTS idx_otp_challenges_expires_at ON otp_challenges (expires_at);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at ON refresh_tokens (expires_at);
 
--- 3. Prevent concurrent duplicate open reports per (reporter, entity) at the DB layer
+-- 3. Deduplicate any pre-existing duplicate open reports before adding the unique index
+UPDATE reports_flags r
+SET status = 'dismissed'
+WHERE status = 'open'
+  AND reporter_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM reports_flags older
+    WHERE older.status = 'open'
+      AND older.reporter_id = r.reporter_id
+      AND older.entity_id = r.entity_id
+      AND (older.created_at < r.created_at OR (older.created_at = r.created_at AND older.id < r.id))
+  );
+
+-- Prevent concurrent duplicate open reports per (reporter, entity) at the DB layer
 CREATE UNIQUE INDEX IF NOT EXISTS uq_reports_open_user_entity
   ON reports_flags (reporter_id, entity_id)
   WHERE status = 'open' AND reporter_id IS NOT NULL;

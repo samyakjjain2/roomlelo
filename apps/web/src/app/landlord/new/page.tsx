@@ -107,13 +107,14 @@ export default function NewListingWizardPage() {
     try {
       let nextSortOrder = media.length;
       for (const file of Array.from(files)) {
+        const mimeType = file.type || 'image/jpeg';
         const presignRes = await apiFetch('/api/v1/media/presign', {
           method: 'POST',
           body: JSON.stringify({
             filename: file.name,
-            mimeType: file.type || 'image/jpeg',
+            mimeType,
             sizeBytes: file.size,
-            kind: file.type.startsWith('video/') ? 'video_walkthrough' : 'photo',
+            kind: mimeType.startsWith('video/') ? 'video_walkthrough' : 'photo',
             captureSource: source,
           }),
         });
@@ -125,7 +126,7 @@ export default function NewListingWizardPage() {
 
         const putRes = await fetch(slot.uploadUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          headers: { 'Content-Type': mimeType },
           body: file,
         });
         if (!putRes.ok) throw new Error('Binary upload failed');

@@ -50,13 +50,38 @@ export function mapExceptionToResponse(exception: unknown): {
     return { status, code: `HTTP_${status}`, message: exception.message || 'Request failed' };
   }
 
+  // Express / body-parser client errors (malformed JSON, payload too large)
+  const errType = (exception as { type?: unknown } | null)?.type;
+  const errStatus = (exception as { status?: unknown; statusCode?: unknown } | null);
+  if (errType === 'entity.parse.failed') {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'INVALID_JSON_BODY',
+      message: 'Request body contains invalid JSON.',
+    };
+  }
+  if (errType === 'entity.too.large' || errStatus?.status === 413 || errStatus?.statusCode === 413) {
+    return {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request payload exceeds the maximum allowed size.',
+    };
+  }
+
   // Gracefully map common PostgreSQL error codes instead of leaking raw DB failures as 500
   const pgCode = (exception as { code?: unknown } | null)?.code;
-  if (pgCode === '22P02') {
+  if (pgCode === '22P02' || pgCode === '22007' || pgCode === '22003') {
     return {
       status: HttpStatus.BAD_REQUEST,
       code: 'INVALID_INPUT_FORMAT',
-      message: 'One or more identifiers or field values have an invalid format.',
+      message: 'One or more identifiers, dates, or numeric values are invalid.',
+    };
+  }
+  if (pgCode === '23514') {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'CHECK_CONSTRAINT_VIOLATION',
+      message: 'Submitted values violate field constraints.',
     };
   }
   if (pgCode === '23505') {

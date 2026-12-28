@@ -27,6 +27,7 @@ export function ListingActions({
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [modalMsg, setModalMsg] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [mode, setMode] = useState<VisitMode>(instantVisitReady ? 'instant_captain' : 'scheduled_owner');
   const [scheduledSlot, setScheduledSlot] = useState('');
@@ -60,12 +61,18 @@ export function ListingActions({
     };
   }, [apiFetch, listingId, user]);
 
+  const loginWithNext = () => {
+    const next = typeof window !== 'undefined' ? window.location.pathname : '/';
+    router.push(`/login?next=${encodeURIComponent(next)}`);
+  };
+
   useEffect(() => {
     const onOpenModal = () => {
       if (!user) {
-        router.push('/login');
+        loginWithNext();
         return;
       }
+      setModalMsg(null);
       setModalOpen(true);
     };
     window.addEventListener('roomlelo:open-visit-modal', onOpenModal);
@@ -74,11 +81,16 @@ export function ListingActions({
 
   useEffect(() => {
     if (!modalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setModalOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [modalOpen]);
 
   async function handleSave() {
@@ -127,11 +139,12 @@ export function ListingActions({
 
   async function handleBookVisit() {
     if (!user) {
-      router.push('/login');
+      loginWithNext();
       return;
     }
     setSubmitting(true);
     setMsg(null);
+    setModalMsg(null);
     try {
       const res = await apiFetch('/api/v1/visits', {
         method: 'POST',
@@ -142,7 +155,7 @@ export function ListingActions({
         }),
       });
       if (!res.ok) {
-        const err = (await res.json()) as { message?: string };
+        const err = (await res.json().catch(() => ({}))) as { message?: string };
         throw new Error(err.message ?? 'Could not request visit');
       }
       const visit = (await res.json()) as VisitSummary;
@@ -150,7 +163,9 @@ export function ListingActions({
       setModalOpen(false);
       router.push(`/visits/${visit.id}`);
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Failed to request visit');
+      const text = err instanceof Error ? err.message : 'Failed to request visit';
+      setModalMsg(text);
+      setMsg(text);
     } finally {
       setSubmitting(false);
     }
@@ -297,17 +312,17 @@ export function ListingActions({
       )}
 
       <Link
-        href={`/saved?alertLocality=${encodeURIComponent(locality.split(' ')[0] ?? locality)}&label=${encodeURIComponent(`Similar to ${title.slice(0, 28)}`)}`}
+        href={`/saved?alertLocality=${encodeURIComponent(locality)}&label=${encodeURIComponent(`Similar to ${title.slice(0, 28)}`)}`}
         className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-[11px] font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-800"
       >
         <Bell className="h-3.5 w-3.5" />
-        Alert me for similar homes in {locality.split(' ')[0]}
+        Alert me for similar homes in {locality}
       </Link>
 
       <button
         type="button"
         onClick={() => void handleQuickReport()}
-        className="flex w-full items-center justify-center gap-1 text-[11px] font-medium text-slate-400 hover:text-red-600"
+        className="flex w-full items-center justify-center gap-1 text-[11px] font-medium text-slate-600 hover:text-red-700"
       >
         <Flag className="h-3 w-3" />
         Report stale or fake listing
@@ -383,11 +398,21 @@ export function ListingActions({
                 <input
                   id="visit-preferred-slot"
                   type="datetime-local"
-                  min={new Date().toISOString().slice(0, 16)}
+                  min={(() => {
+                    const now = new Date();
+                    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+                    return local.toISOString().slice(0, 16);
+                  })()}
                   value={scheduledSlot}
                   onChange={(e) => setScheduledSlot(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]"
                 />
+              </div>
+            )}
+
+            {modalMsg && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+                {modalMsg}
               </div>
             )}
 

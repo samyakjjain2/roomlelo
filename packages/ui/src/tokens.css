@@ -39,20 +39,7 @@
   --rr-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --rr-canvas: #0a0c18;
-    --rr-surface: #121526;
-    --rr-surface-muted: #1b1f38;
-    --rr-ink: #f8fafc;
-    --rr-ink-secondary: #cbd5e1;
-    --rr-ink-muted: #94a3b8;
-    --rr-border: rgba(248, 250, 252, 0.1);
-    --rr-border-strong: rgba(248, 250, 252, 0.18);
-    --rr-brand-soft: rgba(55, 48, 163, 0.28);
-    --rr-accent-soft: rgba(245, 158, 11, 0.2);
-  }
-}
+/* Note: Keep canvas/ink aligned with light-mode UI components until full dark-mode theme ships. */
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
