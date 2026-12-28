@@ -694,6 +694,7 @@ function ExploreContent() {
               </h2>
               <button
                 type="button"
+                aria-label="Close filters"
                 onClick={() => setFilterDrawerOpen(false)}
                 className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
               >
@@ -884,6 +885,9 @@ function ExploreContent() {
       {/* Quick Preview Modal (Desktop & List Mode) */}
       {previewItem && (mobileView !== 'map') && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewItem.title}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
           onClick={() => setPreviewItem(null)}
         >

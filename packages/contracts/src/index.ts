@@ -199,7 +199,10 @@ export const CreateListingWizardRequestSchema = z.object({
   electricityBasis: ElectricityBasisSchema.default('govt_meter'),
   lockInMonths: z.number().int().min(0).max(36).default(3),
   noticeDays: z.number().int().min(0).max(180).default(30),
-  availableFrom: z.string().default(() => new Date().toISOString().slice(0, 10)),
+  availableFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'availableFrom must be YYYY-MM-DD')
+    .default(() => new Date().toISOString().slice(0, 10)),
   instantVisitReady: z.boolean().default(true),
   mediaAssetIds: z.array(z.string()).default([]),
   submitImmediately: z.boolean().default(true),
@@ -492,7 +495,10 @@ export type VisitSummary = z.infer<typeof VisitSummarySchema>;
 export const CreateVisitRequestSchema = z.object({
   listingId: z.string().min(1),
   mode: VisitModeSchema,
-  scheduledStart: z.string().optional(),
+  scheduledStart: z
+    .string()
+    .refine((v) => Number.isFinite(Date.parse(v)), 'scheduledStart must be a valid ISO date/time')
+    .optional(),
 });
 export type CreateVisitRequest = z.infer<typeof CreateVisitRequestSchema>;
 
@@ -705,7 +711,10 @@ export type OfferSummary = z.infer<typeof OfferSummarySchema>;
 export const CreateOfferRequestSchema = z.object({
   listingId: z.string().min(1),
   tokenPaise: z.number().int().min(100000).max(5000000).default(500000),
-  moveInDate: z.string().optional(),
+  moveInDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'moveInDate must be YYYY-MM-DD')
+    .optional(),
   closingCaptainId: z.string().optional(),
 });
 export type CreateOfferRequest = z.infer<typeof CreateOfferRequestSchema>;

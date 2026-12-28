@@ -218,7 +218,11 @@ export default function AccountPage() {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         {statusMsg && (
-          <div className="rounded-xl border border-[#312e81]/25 bg-[#eef2ff] px-4 py-3 text-xs font-semibold text-[#1e1b4b]">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-[#312e81]/25 bg-[#eef2ff] px-4 py-3 text-xs font-semibold text-[#1e1b4b]"
+          >
             {statusMsg}
           </div>
         )}
@@ -227,12 +231,12 @@ export default function AccountPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="space-y-5 p-6">
             <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950">
                   {user.fullName}
                 </h1>
                 {user.email && (
-                  <p className="text-sm text-slate-700">{user.email}</p>
+                  <p className="break-all text-sm text-slate-700">{user.email}</p>
                 )}
                 <p className="text-xs text-slate-600 tabular-nums">
                   {user.phoneE164 ? `Phone: ${user.phoneE164}` : 'No phone number added'}

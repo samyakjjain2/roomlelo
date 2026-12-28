@@ -471,7 +471,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
   getFileForStream(assetId: string): { filePath: string; mimeType: string } {
     const asset = this.assets.get(assetId);
-    if (!asset || !fs.existsSync(asset.filePath)) {
+    if (!asset || asset.moderationStatus === 'rejected' || !fs.existsSync(asset.filePath)) {
       throw new NotFoundException({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
     }
     return { filePath: asset.filePath, mimeType: asset.mimeType };

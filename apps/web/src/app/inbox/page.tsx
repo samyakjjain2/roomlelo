@@ -428,7 +428,7 @@ function InboxContent() {
                       key={m.id}
                       className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                     >
-                      <span className="mb-0.5 text-[10px] font-medium text-slate-400">
+                      <span className="mb-0.5 text-[10px] font-medium text-slate-600">
                         {mine ? 'You' : m.senderName}
                       </span>
                       <div
@@ -466,7 +466,7 @@ function InboxContent() {
                   aria-label="Type a message"
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about move-in date, rules, parking..."
-                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus:border-[#312e81] focus:bg-white"
+                  className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus:border-[#312e81] focus:bg-white"
                 />
                 <Button type="submit" variant="primary" size="md" disabled={sending || !draft.trim()}>
                   <Send className="h-4 w-4" />

@@ -4,6 +4,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -143,14 +144,41 @@ export class MediaController {
   }
 
   @Get('file/:assetId')
-  @ApiOperation({ summary: 'Stream uploaded media file (non-blocking)' })
-  streamFile(@Param('assetId') assetId: string, @Res() res: HttpResponse & NodeJS.WritableStream) {
+  @ApiOperation({ summary: 'Stream uploaded media file (supports HTTP Range / 206 Partial Content)' })
+  streamFile(
+    @Param('assetId') assetId: string,
+    @Headers('range') rangeHeader: string | undefined,
+    @Res() res: HttpResponse & NodeJS.WritableStream,
+  ) {
     const { filePath, mimeType } = this.mediaService.getFileForStream(assetId);
+    const stat = fs.statSync(filePath);
+    const total = stat.size;
+
     res.setHeader('Content-Type', mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    const stream = fs.createReadStream(filePath);
+
+    let streamOptions: { start?: number; end?: number } | undefined;
+    if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+      const [startStr, endStr] = rangeHeader.slice(6).split('-');
+      const start = startStr ? Number.parseInt(startStr, 10) : 0;
+      const end = endStr ? Number.parseInt(endStr, 10) : total - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= total || start > end) {
+        res.setHeader('Content-Range', `bytes */${total}`);
+        res.status(416).end();
+        return;
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      streamOptions = { start, end };
+    } else {
+      res.setHeader('Content-Length', String(total));
+    }
+
+    const stream = fs.createReadStream(filePath, streamOptions);
     res.on?.('close', () => {
       if (!stream.destroyed) stream.destroy();
     });

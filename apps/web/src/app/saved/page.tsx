@@ -56,21 +56,25 @@ function SavedContent() {
   useEffect(() => {
     if (!ready) return;
     if (!user) {
-      router.replace('/login');
+      router.replace('/login?next=/saved');
       return;
     }
     void loadAll();
   }, [loadAll, ready, router, user]);
 
   async function handleUnsave(listingId: string) {
-    const res = await apiFetch(`/api/v1/saved/${listingId}/toggle`, { method: 'POST' });
-    if (res.ok) {
-      setSavedItems((prev) => prev.filter((x) => x.id !== listingId));
-      setCompareIds((prev) => prev.filter((x) => x !== listingId));
-      setToast('Removed from shortlist.');
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setToast(b.message ?? 'Could not remove from shortlist.');
+    try {
+      const res = await apiFetch(`/api/v1/saved/${listingId}/toggle`, { method: 'POST' });
+      if (res.ok) {
+        setSavedItems((prev) => prev.filter((x) => x.id !== listingId));
+        setCompareIds((prev) => prev.filter((x) => x !== listingId));
+        setToast('Removed from shortlist.');
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not remove from shortlist.');
+      }
+    } catch {
+      setToast('Network error updating shortlist.');
     }
   }
 
@@ -102,36 +106,44 @@ function SavedContent() {
     const effectiveLabel =
       (labelDirty ? label.trim() : '') ||
       `New ${selectedBhk.map((b) => (b === 'private_room' ? 'Room' : b.toUpperCase())).join('/')} in ${locality}`;
-    const res = await apiFetch('/api/v1/alerts', {
-      method: 'POST',
-      body: JSON.stringify({
-        label: effectiveLabel,
-        locality,
-        bhkTypes: selectedBhk,
-        maxRentPaise: maxRent * 100,
-        instantVisitOnly: instantOnly,
-        notifyWhatsapp,
-      }),
-    });
-    if (res.ok) {
-      const created = (await res.json()) as SearchAlert;
-      setAlerts((prev) => [created, ...prev]);
-      setLabel('');
-      setLabelDirty(false);
-      setToast(`Alert "${created.label}" activated!`);
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setToast(b.message ?? 'Could not create alert.');
+    try {
+      const res = await apiFetch('/api/v1/alerts', {
+        method: 'POST',
+        body: JSON.stringify({
+          label: effectiveLabel,
+          locality,
+          bhkTypes: selectedBhk,
+          maxRentPaise: maxRent * 100,
+          instantVisitOnly: instantOnly,
+          notifyWhatsapp,
+        }),
+      });
+      if (res.ok) {
+        const created = (await res.json()) as SearchAlert;
+        setAlerts((prev) => [created, ...prev]);
+        setLabel('');
+        setLabelDirty(false);
+        setToast(`Alert "${created.label}" activated!`);
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not create alert.');
+      }
+    } catch {
+      setToast('Network error creating alert.');
     }
   }
 
   async function handleDeleteAlert(id: string) {
-    const res = await apiFetch(`/api/v1/alerts/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setAlerts((prev) => prev.filter((a) => a.id !== id));
-    } else {
-      const b = (await res.json().catch(() => ({}))) as { message?: string };
-      setToast(b.message ?? 'Could not delete alert.');
+    try {
+      const res = await apiFetch(`/api/v1/alerts/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setAlerts((prev) => prev.filter((a) => a.id !== id));
+      } else {
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
+        setToast(b.message ?? 'Could not delete alert.');
+      }
+    } catch {
+      setToast('Network error deleting alert.');
     }
   }
 
