@@ -8,6 +8,7 @@ import { Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
+const GOOGLE_REDIRECT_MODE = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_MODE === 'true';
 
 interface GoogleIdentityApi {
   accounts?: {
@@ -17,6 +18,7 @@ interface GoogleIdentityApi {
         callback: (response: { credential?: string }) => void;
         auto_select?: boolean;
         ux_mode?: 'popup' | 'redirect';
+        login_uri?: string;
         context?: 'signin' | 'signup' | 'use';
       }) => void;
       renderButton: (
@@ -60,14 +62,73 @@ export default function LoginPage() {
 
   useEffect(() => {
     setIsInAppBrowser(detectInAppBrowser());
-    const raw = new URLSearchParams(window.location.search).get('next') ?? '';
-    if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) {
-      setSafeNext(raw);
+    const params = new URLSearchParams(window.location.search);
+    const rawNext = params.get('next') ?? '';
+    if (rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\')) {
+      setSafeNext(rawNext);
+      try {
+        window.sessionStorage.setItem('rl_post_login_next', rawNext);
+      } catch {
+        // ignore storage errors
+      }
+    } else {
+      try {
+        const storedNext = window.sessionStorage.getItem('rl_post_login_next') ?? '';
+        if (storedNext.startsWith('/') && !storedNext.startsWith('//') && !storedNext.startsWith('/\\')) {
+          setSafeNext(storedNext);
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
-  }, []);
+
+    const googleErr = params.get('google_error');
+    if (googleErr) {
+      setError('Google sign-in could not be completed. Please try again.');
+      window.history.replaceState(null, '', '/login');
+      return;
+    }
+
+    // Complete popup-free mobile redirect sign-in from URL hash fragment and clear it immediately
+    const hash = window.location.hash;
+    if (hash.startsWith('#google_credential=')) {
+      let credential = '';
+      try {
+        credential = decodeURIComponent(hash.slice('#google_credential='.length));
+      } catch {
+        credential = '';
+      }
+      window.history.replaceState(null, '', '/login');
+      if (credential) {
+        setError(null);
+        setGoogleBusy(true);
+        void loginWithGoogle(credential, [
+          { purpose: 'core_service', policyVersion: 'v1.0', granted: consentsRef.current.core },
+          {
+            purpose: 'marketing_comms',
+            policyVersion: 'v1.0',
+            granted: consentsRef.current.marketing,
+          },
+        ])
+          .catch((err) => {
+            setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+          })
+          .finally(() => {
+            setGoogleBusy(false);
+          });
+      }
+    }
+  }, [loginWithGoogle]);
 
   useEffect(() => {
-    if (user) router.replace(safeNext);
+    if (user) {
+      try {
+        window.sessionStorage.removeItem('rl_post_login_next');
+      } catch {
+        // ignore
+      }
+      router.replace(safeNext);
+    }
   }, [router, safeNext, user]);
 
   useEffect(() => {
@@ -87,7 +148,12 @@ export default function LoginPage() {
 
       gsi.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        ux_mode: 'popup',
+        ...(GOOGLE_REDIRECT_MODE
+          ? {
+              ux_mode: 'redirect' as const,
+              login_uri: `${window.location.origin}/api/auth/google-callback`,
+            }
+          : { ux_mode: 'popup' as const }),
         context: 'signin',
         callback: (response) => {
           const credential = response?.credential;
