@@ -16,7 +16,9 @@ import type { ListingSummary, SearchListingsResponse } from '@roomrenter/contrac
 import { formatInrFromPaise, haversineMeters } from '@roomrenter/geo-utils';
 import { Badge, Card } from '@roomrenter/ui';
 import { ListingActions } from '../../../components/listing-actions';
+import { MobileListingDock } from '../../../components/mobile-listing-dock';
 import { TrackListingView } from '../../../components/recently-viewed-strip';
+import { SwipePhotoCarousel } from '../../../components/swipe-photo-carousel';
 
 const API_BASE =
   process.env.API_INTERNAL_URL ??
@@ -209,33 +211,25 @@ export default async function ListingDetailPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Hero Media */}
-        <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-900">
-          {heroPhotoUrl ? (
-            <img
-              src={heroPhotoUrl}
-              alt={item.title}
-              className="h-72 w-full object-cover sm:h-96"
-            />
-          ) : (
-            <div className="flex h-64 flex-col items-center justify-center gap-2 px-4 text-center text-white/85 sm:h-80">
-              <Home className="h-12 w-12 text-teal-300" />
-              <span className="text-sm font-semibold uppercase tracking-widest">
-                {item.bhkType.replace('_', ' ')} · {item.furnishing.replace('_', ' ')}
-              </span>
-              <span className="text-xs text-slate-200">
-                Photos pending cloud upload for this listing
-              </span>
-            </div>
-          )}
-          <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-            <Badge tone="verified">
+      <main className="mx-auto max-w-6xl space-y-5 px-0 pb-20 sm:space-y-6 sm:px-6 sm:py-6 lg:pb-10">
+        {/* Hero Media — Edge-to-Edge Swipeable Gallery on Mobile, Rounded Card on Desktop */}
+        <div className="relative overflow-hidden border-b border-slate-200 sm:rounded-3xl sm:border">
+          <SwipePhotoCarousel
+            media={item.media}
+            title={item.title}
+            bhkLabel={item.bhkType.replaceAll('_', ' ')}
+            furnishingLabel={item.furnishing.replaceAll('_', ' ')}
+            heightClass="h-72 sm:h-96"
+            showCounter
+            emptySubtitle="Photos pending cloud upload for this listing"
+          />
+          <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-2 sm:left-4 sm:top-4">
+            <Badge tone="verified" className="bg-white/95 shadow-sm">
               <ShieldCheck className="h-3.5 w-3.5" />
               {verificationBadgeLabel}
             </Badge>
             {item.instantVisitReady && (
-              <Badge tone="live">
+              <Badge tone="live" className="shadow-sm">
                 <Zap className="h-3.5 w-3.5" />
                 Instant Visit Ready
               </Badge>
@@ -243,7 +237,7 @@ export default async function ListingDetailPage({
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 px-4 sm:px-0 lg:grid-cols-3">
           {/* Left 2 Columns: Specs & Trust */}
           <div className="space-y-6 lg:col-span-2">
             <Card className="space-y-4 p-6">
@@ -439,7 +433,7 @@ export default async function ListingDetailPage({
 
         {/* Similar Listings */}
         {similar.length > 0 && (
-          <section className="space-y-3 pt-2">
+          <section className="space-y-3 px-4 pt-2 sm:px-0">
             <h2 className="font-display text-lg font-bold text-slate-900">
               More Verified Homes Nearby
             </h2>
@@ -463,24 +457,13 @@ export default async function ListingDetailPage({
         )}
       </main>
 
-      {/* Sticky Mobile Action Bar (sits cleanly above MobileBottomNav) */}
-      <div className="fixed bottom-16 inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 px-4 py-2.5 shadow-[0_-8px_24px_-12px_rgba(14,23,38,0.16)] backdrop-blur-md lg:hidden md:bottom-0">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          <div className="min-w-0 tabular-nums">
-            <div className="truncate font-display text-base font-extrabold text-slate-950">
-              {formatInrFromPaise(trueMonthlyPaise)}
-              <span className="text-[11px] font-medium text-slate-600"> / mo</span>
-            </div>
-            <div className="truncate text-[10px] font-medium text-slate-600">{electricityLabel}</div>
-          </div>
-          <a
-            href="#listing-actions-card"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#085f55] px-4 py-2.5 text-xs font-bold text-white shadow-sm"
-          >
-            {item.instantVisitReady ? 'Visit / Chat' : 'Schedule / Chat'}
-          </a>
-        </div>
-      </div>
+      {/* Split Sticky Mobile Dock (Chat + Book Visit) */}
+      <MobileListingDock
+        listingId={item.id}
+        trueMonthlyPaise={trueMonthlyPaise}
+        electricityLabel={electricityLabel}
+        instantVisitReady={item.instantVisitReady}
+      />
     </div>
   );
 }

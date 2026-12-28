@@ -6,18 +6,25 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   ArrowUpRight,
+  BedDouble,
+  Building,
+  Building2,
   CheckCircle2,
   Clock,
+  DoorOpen,
   Home,
   KeyRound,
+  LayoutGrid,
   Lock,
   MapPin,
   MessageSquare,
   PhoneOff,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   UserCircle2,
+  X,
   Zap,
 } from 'lucide-react';
 import type {
@@ -27,6 +34,7 @@ import type {
 import { formatInrFromPaise, formatPinPrice, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
 import { RecentlyViewedStrip } from '../components/recently-viewed-strip';
+import { SwipePhotoCarousel } from '../components/swipe-photo-carousel';
 import { useAuth } from '../lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
@@ -38,6 +46,16 @@ const HERO_TABS: Array<{ key: BhkType | 'all'; label: string; shortLabel: string
   { key: '1bhk', label: '1BHK', shortLabel: '1BHK' },
   { key: '2bhk', label: '2BHK', shortLabel: '2BHK' },
   { key: '3bhk', label: '3BHK+', shortLabel: '3BHK+' },
+];
+
+const MOBILE_CATEGORIES = [
+  { key: 'all', label: 'All', icon: LayoutGrid, href: '/explore' },
+  { key: 'private_room', label: 'Rooms', icon: BedDouble, href: '/explore?bhk=private_room' },
+  { key: '1rk', label: '1RK', icon: DoorOpen, href: '/explore?bhk=1rk' },
+  { key: '1bhk', label: '1BHK', icon: Home, href: '/explore?bhk=1bhk' },
+  { key: '2bhk', label: '2BHK', icon: Building2, href: '/explore?bhk=2bhk' },
+  { key: 'instant', label: 'Instant', icon: Zap, href: '/explore?instantVisitOnly=true' },
+  { key: '3bhk', label: '3BHK+', icon: Building, href: '/explore?bhk=3bhk' },
 ];
 
 const TRUST_GUARANTEES = [
@@ -99,6 +117,7 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [maxRent, setMaxRent] = useState<number | null>(null);
   const [instantOnly, setInstantOnly] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [featured, setFeatured] = useState<SearchListingsResponse | null>(null);
   const [localityStats, setLocalityStats] = useState<
     Record<string, { count: number; medianRentPaise: number }>
@@ -197,8 +216,178 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Architectural Alabaster Hero — High Trust, Zero Visual Noise */}
-      <section className="rl-hero-surface border-b border-slate-900/[0.06] px-4 pb-10 pt-8 sm:px-6 sm:pb-20 sm:pt-16">
+      {/* Airbnb-Style Mobile Search Pill + Icon Category Strip (< md only) */}
+      <section className="border-b border-slate-900/[0.06] bg-white px-4 pb-2 pt-3 md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileSearchOpen(true)}
+          className="flex w-full items-center gap-3 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-left shadow-[0_3px_14px_rgba(14,23,38,0.09)] active:scale-[0.99]"
+        >
+          <Search className="h-4 w-4 shrink-0 text-[#085f55]" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-bold text-slate-950">
+              {query.trim() ? query.trim() : 'Where in Indore?'}
+            </div>
+            <div className="truncate text-[11px] font-medium text-slate-500">
+              {bhk === 'all' ? 'Rooms & flats' : bhk.replace('_', ' ').toUpperCase()} ·{' '}
+              {maxRent ? `≤ ₹${Math.round(maxRent / 1000)}k` : 'Any budget'}
+              {instantOnly ? ' · Instant' : ''}
+            </div>
+          </div>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-700">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </span>
+        </button>
+
+        <div className="no-scrollbar mt-3 flex gap-5 overflow-x-auto pb-1">
+          {MOBILE_CATEGORIES.map((cat) => {
+            const Icon = cat.icon;
+            return (
+              <Link
+                key={cat.key}
+                href={cat.href}
+                className="flex shrink-0 flex-col items-center gap-1.5 border-b-2 border-transparent pb-1.5 text-slate-600 transition hover:border-[#085f55] hover:text-[#085f55]"
+              >
+                <Icon className="h-5 w-5" />
+                <span className="text-[11px] font-semibold">{cat.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Full-Screen Mobile Search Sheet */}
+      {mobileSearchOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search homes in Indore"
+          className="fixed inset-0 z-50 flex flex-col bg-[#f6f8f7] md:hidden"
+        >
+          <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+            <span className="font-display text-sm font-bold text-slate-950">Search Indore Homes</span>
+            <button
+              type="button"
+              aria-label="Close search"
+              onClick={() => setMobileSearchOpen(false)}
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              setMobileSearchOpen(false);
+              handleSearch(e);
+            }}
+            className="flex flex-1 flex-col gap-5 overflow-y-auto p-4"
+          >
+            <div className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <label htmlFor="mobile-search-input" className="text-xs font-bold text-slate-900">
+                Locality
+              </label>
+              <div className="flex items-center rounded-xl border border-slate-200 bg-[#f8faf9] px-3.5 py-2.5">
+                <Search className="mr-2.5 h-4 w-4 shrink-0 text-slate-500" />
+                <input
+                  id="mobile-search-input"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Vijay Nagar, Palasia, Bhawarkua..."
+                  className="w-full bg-transparent text-sm font-medium text-slate-900 focus-visible:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {INDORE_LOCALITIES.slice(0, 5).map((loc) => (
+                  <button
+                    key={loc.slug}
+                    type="button"
+                    onClick={() => setQuery(loc.name)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      query.toLowerCase() === loc.name.toLowerCase()
+                        ? 'border-[#085f55] bg-[#e6f4f1] text-[#064c44]'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {loc.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <div className="text-xs font-bold text-slate-900">Home Type</div>
+              <div className="flex flex-wrap gap-2">
+                {HERO_TABS.map((t) => (
+                  <Chip key={t.key} active={bhk === t.key} onClick={() => setBhk(t.key)}>
+                    {t.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5">
+              <div className="text-xs font-bold text-slate-900">Monthly Budget</div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {[
+                  { label: '≤ ₹10k', value: 10000 },
+                  { label: '≤ ₹15k', value: 15000 },
+                  { label: '≤ ₹25k', value: 25000 },
+                  { label: '≤ ₹40k', value: 40000 },
+                ].map((b) => (
+                  <button
+                    key={b.value}
+                    type="button"
+                    onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
+                    className={`rounded-full border px-3.5 py-1.5 font-semibold tabular-nums ${
+                      maxRent === b.value
+                        ? 'border-[#085f55] bg-[#e6f4f1] text-[#064c44]'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setInstantOnly((v) => !v)}
+                className={`mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
+                  instantOnly
+                    ? 'border-amber-500 bg-amber-400 text-slate-950'
+                    : 'border-amber-300/80 bg-amber-50 text-amber-900'
+                }`}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Instant Visit Ready Only
+              </button>
+            </div>
+
+            <div className="mt-auto flex items-center gap-2 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  setQuery('');
+                  setBhk('all');
+                  setMaxRent(null);
+                  setInstantOnly(false);
+                }}
+              >
+                Clear
+              </Button>
+              <Button type="submit" variant="primary" size="lg" className="flex-1">
+                Find Homes
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Architectural Alabaster Hero — Desktop (>= md) intact */}
+      <section className="rl-hero-surface hidden border-b border-slate-900/[0.06] px-4 pb-16 pt-12 md:block sm:px-6 sm:pb-20 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
           <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#0b6e63]/20 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#08564d] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur sm:text-xs">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#0b6e63]" />
@@ -313,9 +502,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-6xl space-y-16 px-4 py-14 sm:px-6">
-        {/* Prospect Theory Fear-Removal Trio (Quantified Guarantees) */}
-        <section className="grid gap-4 md:grid-cols-3">
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-6 md:space-y-16 md:py-14 sm:px-6">
+        {/* Prospect Theory Fear-Removal Trio (desktop first; shown after featured homes feel snappier) */}
+        <section className="hidden gap-4 md:grid md:grid-cols-3">
           {TRUST_GUARANTEES.map((item) => {
             const Icon = item.icon;
             return (
@@ -400,33 +589,30 @@ export default function HomePage() {
                 const fairness = featured.priceFairnessById?.[item.id];
                 return (
                   <Link key={item.id} href={`/listings/${item.slug}`}>
-                    <Card className="group flex h-full flex-col overflow-hidden hover:-translate-y-1 hover:border-[#0b6e63]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
-                      <div className="relative flex h-44 items-end justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-[#0b6e63] p-4 text-white">
-                        {item.media[0]?.url &&
-                          !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(item.media[0].url) && (
-                          <img
-                            src={item.media[0].url}
-                            alt={item.title}
-                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                          />
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
-                        <div className="relative z-10 flex flex-wrap gap-1.5">
-                          <Badge tone="verified" className="bg-white/95 text-[#08564d]">
+                    <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-slate-900/[0.06] shadow-sm hover:-translate-y-1 hover:border-[#0b6e63]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
+                      <div className="relative">
+                        <SwipePhotoCarousel
+                          media={item.media}
+                          title={item.title}
+                          bhkLabel={item.bhkType === 'private_room' ? 'Room' : item.bhkType.toUpperCase()}
+                          heightClass="h-48 sm:h-44"
+                        />
+                        <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
+                          <Badge tone="verified" className="bg-white/95 text-[#08564d] shadow-sm">
                             {item.bhkType === 'private_room' ? 'Room' : item.bhkType.toUpperCase()}
                           </Badge>
                           {item.instantVisitReady && (
-                            <Badge tone="live" className="bg-amber-400 text-slate-950 border-amber-500/40">
+                            <Badge tone="live" className="border-amber-500/40 bg-amber-400 text-slate-950 shadow-sm">
                               <Zap className="h-3 w-3" />
                               Instant
                             </Badge>
                           )}
                         </div>
-                        <span className="relative z-10 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-950 shadow-sm tabular-nums">
+                        <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-extrabold text-slate-950 shadow-sm tabular-nums">
                           {formatPinPrice(item.rentMonthlyPaise)}
                         </span>
                       </div>
-                      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+                      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                         <div>
                           <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                             <span className="flex items-center gap-1.5 font-semibold text-[#08564d]">
@@ -460,8 +646,8 @@ export default function HomePage() {
                             <span className="text-[17px] font-extrabold text-slate-950">
                               {formatInrFromPaise(item.rentMonthlyPaise)}
                             </span>
-                            <span className="text-[11px] font-medium text-slate-500">
-                              /mo · {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)} {item.electricityBasis === 'included_in_rent' ? '(incl. elec.)' : '+ elec.'}
+                            <span className="text-[11px] font-medium text-slate-600">
+                              /mo {item.electricityBasis === 'included_in_rent' ? 'incl. elec.' : '+ elec.'} · Dep {formatPinPrice(item.depositPaise)}
                             </span>
                           </div>
                           <span className="text-xs font-bold text-[#0b6e63]">View →</span>

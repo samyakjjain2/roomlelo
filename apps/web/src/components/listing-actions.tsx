@@ -61,6 +61,18 @@ export function ListingActions({
   }, [apiFetch, listingId, user]);
 
   useEffect(() => {
+    const onOpenModal = () => {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      setModalOpen(true);
+    };
+    window.addEventListener('roomlelo:open-visit-modal', onOpenModal);
+    return () => window.removeEventListener('roomlelo:open-visit-modal', onOpenModal);
+  }, [router, user]);
+
+  useEffect(() => {
     if (!modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setModalOpen(false);

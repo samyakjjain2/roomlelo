@@ -29,6 +29,7 @@ import {
   InteractiveMap,
   type MapViewport,
 } from '../../components/interactive-map';
+import { SwipePhotoCarousel } from '../../components/swipe-photo-carousel';
 import { trackEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth-context';
 
@@ -510,23 +511,30 @@ function ExploreContent() {
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row">
-                      <div className="relative h-32 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 sm:h-auto sm:w-40">
-                        {thumb && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(thumb) ? (
-                          <img src={thumb} alt={item.title} className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full flex-col items-center justify-center p-2 text-white/85">
-                            <Home className="mb-1 h-5 w-5" />
-                            <span className="text-[10px] font-semibold uppercase tracking-wide">
-                              {item.bhkType.replace('_', ' ')}
-                            </span>
-                          </div>
-                        )}
+                      <div className="relative w-full shrink-0 sm:w-40">
+                        <SwipePhotoCarousel
+                          media={item.media}
+                          title={item.title}
+                          bhkLabel={item.bhkType.replace('_', ' ')}
+                          heightClass="h-44 sm:h-full sm:min-h-[140px]"
+                          stopLinkClick
+                        />
                         {item.instantVisitReady && (
-                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                          <span className="pointer-events-none absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-slate-950 shadow-sm">
                             <Zap className="h-2.5 w-2.5" />
                             Instant
                           </span>
                         )}
+                        <button
+                          type="button"
+                          aria-label="Save listing"
+                          onClick={(e) => toggleLocalHeart(e, item.id)}
+                          className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur active:scale-90 sm:hidden"
+                        >
+                          <Heart
+                            className={`h-4 w-4 ${savedIds.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`}
+                          />
+                        </button>
                       </div>
                       <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
                         <div>
@@ -582,8 +590,8 @@ function ExploreContent() {
                             <span className="text-base font-bold text-slate-900">
                               {formatInrFromPaise(item.rentMonthlyPaise)}
                             </span>
-                            <span className="text-[11px] text-slate-500">
-                              /mo · Total {formatInrFromPaise(trueMonthly)}
+                            <span className="text-[11px] text-slate-600">
+                              /mo {item.electricityBasis === 'included_in_rent' ? 'incl. elec.' : '+ elec.'}
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -591,7 +599,7 @@ function ExploreContent() {
                               type="button"
                               aria-label="Save listing"
                               onClick={(e) => toggleLocalHeart(e, item.id)}
-                              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:text-red-500"
+                              className="hidden h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:text-red-500 sm:flex"
                             >
                               <Heart
                                 className={`h-4 w-4 ${savedIds.includes(item.id) ? 'fill-red-500 text-red-500' : ''}`}
@@ -806,8 +814,63 @@ function ExploreContent() {
         </div>
       )}
 
-      {/* Quick Preview Modal (Stage 4 upgrades this to full /listings/[slug] SEO page) */}
-      {previewItem && (
+      {/* Mobile Slide-Up Map Pin Preview Card */}
+      {previewItem && mobileView === 'map' && (
+        <div className="fixed bottom-[8.25rem] inset-x-3 z-40 lg:hidden md:bottom-20">
+          <div className="relative flex overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-2xl">
+            <div className="w-28 shrink-0">
+              <SwipePhotoCarousel
+                media={previewItem.media}
+                title={previewItem.title}
+                bhkLabel={previewItem.bhkType.replace('_', ' ')}
+                heightClass="h-full min-h-[104px]"
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col justify-between p-3 pr-9">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  {previewItem.instantVisitReady && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                      <Zap className="h-2.5 w-2.5" />
+                      Instant
+                    </span>
+                  )}
+                  <span className="truncate text-[10px] font-semibold uppercase text-slate-500">
+                    {previewItem.bhkType.replaceAll('_', ' ')}
+                  </span>
+                </div>
+                <div className="mt-1 truncate font-display text-sm font-bold text-slate-950">
+                  {previewItem.title}
+                </div>
+                <div className="truncate text-[11px] text-slate-600">{previewItem.locality}</div>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 tabular-nums">
+                <span className="text-sm font-extrabold text-slate-950">
+                  {formatInrFromPaise(previewItem.rentMonthlyPaise)}
+                  <span className="text-[10px] font-medium text-slate-500">/mo</span>
+                </span>
+                <Link
+                  href={`/listings/${previewItem.slug}`}
+                  className={buttonClasses({ size: 'sm', variant: 'primary' })}
+                >
+                  View →
+                </Link>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Close pin preview"
+              onClick={() => setPreviewItem(null)}
+              className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Preview Modal (Desktop & List Mode) */}
+      {previewItem && (mobileView !== 'map') && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
           onClick={() => setPreviewItem(null)}

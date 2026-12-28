@@ -47,3 +47,12 @@ textarea:focus-visible,
     radial-gradient(rgba(14, 23, 38, 0.055) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 28px 28px;
 }
+
+/* Clean app-style horizontal scrollers without ugly scrollbar chrome */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
