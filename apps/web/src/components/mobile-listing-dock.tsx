@@ -74,13 +74,13 @@ export function MobileListingDock({
             onClick={() => void handleQuickChat()}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 active:scale-[0.98] disabled:opacity-60"
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[#085f55]" />
+            <MessageSquare className="h-3.5 w-3.5 text-[#312e81]" />
             Chat
           </button>
           <button
             type="button"
             onClick={handleBookVisit}
-            className="inline-flex h-10 items-center rounded-xl bg-[#085f55] px-4 text-xs font-bold text-white shadow-sm active:scale-[0.98]"
+            className="inline-flex h-10 items-center rounded-xl bg-[#312e81] px-4 text-xs font-bold text-white shadow-sm active:scale-[0.98]"
           >
             {instantVisitReady ? 'Visit Now' : 'Book Visit'}
           </button>

@@ -50,7 +50,7 @@ const SECTIONS = [
 
 export default function SitemapPage() {
   return (
-    <div className="min-h-screen bg-[#f6f8f7] px-4 py-8 sm:px-6">
+    <div className="min-h-screen bg-[#f6f7fb] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="flex items-center justify-between">
           <Link
@@ -61,7 +61,7 @@ export default function SitemapPage() {
             Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#085f55] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white">
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-sm font-extrabold text-slate-950">RoomLelo</span>
@@ -88,7 +88,7 @@ export default function SitemapPage() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="font-medium text-[#064c44] underline-offset-2 hover:underline"
+                      className="font-medium text-[#1e1b4b] underline-offset-2 hover:underline"
                     >
                       {link.label}
                     </Link>

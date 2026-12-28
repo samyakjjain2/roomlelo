@@ -64,7 +64,7 @@ export default function StatusPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7]">
+    <div className="min-h-screen bg-[#f6f7fb]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -74,7 +74,7 @@ export default function StatusPage() {
             </Link>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <Home className="h-4 w-4 text-[#085f55]" />
+              <Home className="h-4 w-4 text-[#312e81]" />
               Service Status
             </span>
           </div>
@@ -90,7 +90,7 @@ export default function StatusPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <h1 className="flex items-center gap-2 font-display text-xl font-bold text-slate-950">
-                {isHealthy && <CheckCircle2 className="h-5 w-5 text-[#085f55]" />}
+                {isHealthy && <CheckCircle2 className="h-5 w-5 text-[#312e81]" />}
                 {headline}
               </h1>
               <p className="text-xs text-slate-600">

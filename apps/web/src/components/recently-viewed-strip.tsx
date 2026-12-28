@@ -36,7 +36,7 @@ export function RecentlyViewedStrip() {
   return (
     <section className="space-y-2.5">
       <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-        <History className="h-3.5 w-3.5 text-teal-600" />
+        <History className="h-3.5 w-3.5 text-indigo-700" />
         Recently Viewed ({items.length})
       </div>
       <div className="flex gap-2.5 overflow-x-auto pb-1">
@@ -44,9 +44,9 @@ export function RecentlyViewedStrip() {
           <Link
             key={item.id}
             href={`/listings/${encodeURIComponent(item.slug)}`}
-            className="w-56 shrink-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-teal-400 hover:shadow-sm"
+            className="w-56 shrink-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-400 hover:shadow-sm"
           >
-            <div className="truncate text-[10px] font-semibold uppercase text-teal-700">
+            <div className="truncate text-[10px] font-semibold uppercase text-indigo-800">
               {item.bhkType.replaceAll('_', ' ')} · {item.locality}
             </div>
             <div className="mt-0.5 truncate text-xs font-bold text-slate-900">

@@ -168,19 +168,19 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7]">
+    <div className="min-h-screen bg-[#f6f7fb]">
       {/* Calm Floating Navbar — Hick's Law: minimal cognitive load */}
-      <header className="sticky top-0 z-30 border-b border-slate-900/[0.06] bg-[#f6f8f7]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-900/[0.06] bg-[#f6f7fb]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-[0_6px_14px_-6px_rgba(11,110,99,0.65)] ring-1 ring-inset ring-white/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49, 46, 129,0.65)] ring-1 ring-inset ring-white/20">
               <Home className="h-[18px] w-[18px]" />
             </div>
             <div className="flex items-center gap-2">
               <span className="font-display text-[19px] font-extrabold tracking-[-0.03em] text-slate-950">
                 RoomLelo
               </span>
-              <span className="hidden rounded-full border border-[#0b6e63]/20 bg-[#e6f4f1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#08564d] sm:inline">
+              <span className="hidden rounded-full border border-[#3730a3]/20 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#25206b] sm:inline">
                 Indore
               </span>
             </div>
@@ -223,7 +223,7 @@ export default function HomePage() {
           onClick={() => setMobileSearchOpen(true)}
           className="flex w-full items-center gap-3 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-left shadow-[0_3px_14px_rgba(14,23,38,0.09)] active:scale-[0.99]"
         >
-          <Search className="h-4 w-4 shrink-0 text-[#085f55]" />
+          <Search className="h-4 w-4 shrink-0 text-[#312e81]" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-bold text-slate-950">
               {query.trim() ? query.trim() : 'Where in Indore?'}
@@ -246,7 +246,7 @@ export default function HomePage() {
               <Link
                 key={cat.key}
                 href={cat.href}
-                className="flex shrink-0 flex-col items-center gap-1.5 border-b-2 border-transparent pb-1.5 text-slate-600 transition hover:border-[#085f55] hover:text-[#085f55]"
+                className="flex shrink-0 flex-col items-center gap-1.5 border-b-2 border-transparent pb-1.5 text-slate-600 transition hover:border-[#312e81] hover:text-[#312e81]"
               >
                 <Icon className="h-5 w-5" />
                 <span className="text-[11px] font-semibold">{cat.label}</span>
@@ -262,7 +262,7 @@ export default function HomePage() {
           role="dialog"
           aria-modal="true"
           aria-label="Search homes in Indore"
-          className="fixed inset-0 z-50 flex flex-col bg-[#f6f8f7] md:hidden"
+          className="fixed inset-0 z-50 flex flex-col bg-[#f6f7fb] md:hidden"
         >
           <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
             <span className="font-display text-sm font-bold text-slate-950">Search Indore Homes</span>
@@ -286,7 +286,7 @@ export default function HomePage() {
               <label htmlFor="mobile-search-input" className="text-xs font-bold text-slate-900">
                 Locality
               </label>
-              <div className="flex items-center rounded-xl border border-slate-200 bg-[#f8faf9] px-3.5 py-2.5">
+              <div className="flex items-center rounded-xl border border-slate-200 bg-[#f7f8fc] px-3.5 py-2.5">
                 <Search className="mr-2.5 h-4 w-4 shrink-0 text-slate-500" />
                 <input
                   id="mobile-search-input"
@@ -305,7 +305,7 @@ export default function HomePage() {
                     onClick={() => setQuery(loc.name)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                       query.toLowerCase() === loc.name.toLowerCase()
-                        ? 'border-[#085f55] bg-[#e6f4f1] text-[#064c44]'
+                        ? 'border-[#312e81] bg-[#eef2ff] text-[#1e1b4b]'
                         : 'border-slate-200 bg-slate-50 text-slate-700'
                     }`}
                   >
@@ -341,7 +341,7 @@ export default function HomePage() {
                     onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
                     className={`rounded-full border px-3.5 py-1.5 font-semibold tabular-nums ${
                       maxRent === b.value
-                        ? 'border-[#085f55] bg-[#e6f4f1] text-[#064c44]'
+                        ? 'border-[#312e81] bg-[#eef2ff] text-[#1e1b4b]'
                         : 'border-slate-200 bg-white text-slate-700'
                     }`}
                   >
@@ -389,15 +389,15 @@ export default function HomePage() {
       {/* Architectural Alabaster Hero — Desktop (>= md) intact */}
       <section className="rl-hero-surface hidden border-b border-slate-900/[0.06] px-4 pb-16 pt-12 md:block sm:px-6 sm:pb-20 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
-          <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#0b6e63]/20 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#08564d] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur sm:text-xs">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#0b6e63]" />
+          <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#3730a3]/20 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#25206b] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur sm:text-xs">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#3730a3]" />
             <span className="sm:hidden">Rooms &amp; Flats · Indore Pilot</span>
             <span className="hidden sm:inline">Verified Private Rooms &amp; Whole Flats · Indore Pilot</span>
           </div>
 
           <h1 className="mx-auto mt-4 max-w-3xl font-display text-[32px] font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:mt-6 sm:text-[54px]">
             Rent with calm,{' '}
-            <span className="text-[#0b6e63]">not broker chaos.</span>
+            <span className="text-[#3730a3]">not broker chaos.</span>
           </h1>
 
           <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-slate-600 sm:mt-4 sm:text-[17px]">
@@ -408,7 +408,7 @@ export default function HomePage() {
           {/* Elevated Command Search Box (Nested 8-pt Radius Math: 24 outer, 14 inner) */}
           <form
             onSubmit={handleSearch}
-            className="mx-auto mt-6 max-w-3xl space-y-3 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.22)] sm:mt-8 sm:space-y-3.5 sm:p-5"
+            className="mx-auto mt-6 max-w-3xl space-y-3 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(49, 46, 129,0.22)] sm:mt-8 sm:space-y-3.5 sm:p-5"
           >
             {/* Chunk 1: Home Type */}
             <div className="relative">
@@ -425,7 +425,7 @@ export default function HomePage() {
 
             {/* Chunk 2: Dominant Location Input + Single Primary Action */}
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f8faf9] px-3.5 py-2.5 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10 sm:px-4 sm:py-3">
+              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f7f8fc] px-3.5 py-2.5 transition-all focus-within:border-[#3730a3] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3730a3]/10 sm:px-4 sm:py-3">
                 <Search className="mr-2.5 h-[18px] w-[18px] shrink-0 text-slate-400 sm:mr-3" />
                 <input
                   value={query}
@@ -457,8 +457,8 @@ export default function HomePage() {
                     onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
                     className={`shrink-0 rounded-full border px-2.5 py-1 font-semibold tabular-nums transition-all sm:px-3 ${
                       maxRent === b.value
-                        ? 'border-[#0b6e63] bg-[#e6f4f1] text-[#08564d]'
-                        : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#0b6e63]/40'
+                        ? 'border-[#3730a3] bg-[#eef2ff] text-[#25206b]'
+                        : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#3730a3]/40'
                     }`}
                   >
                     {b.label}
@@ -483,19 +483,19 @@ export default function HomePage() {
           {/* Subtle Calm Proof Line */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-700">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#1e1b4b]" />
               Free to browse &amp; visit
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#1e1b4b]" />
               One-time fee on booking: 35% (Room) / 50% (Flat)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#1e1b4b]" />
               Duplicate photo checks on upload
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#064c44]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[#1e1b4b]" />
               DPDP Act 2023 compliant
             </span>
           </div>
@@ -510,10 +510,10 @@ export default function HomePage() {
             return (
               <Card
                 key={item.title}
-                className="group space-y-3 p-6 hover:-translate-y-0.5 hover:border-[#0b6e63]/25 hover:shadow-[0_16px_32px_-16px_rgba(14,23,38,0.14)]"
+                className="group space-y-3 p-6 hover:-translate-y-0.5 hover:border-[#3730a3]/25 hover:shadow-[0_16px_32px_-16px_rgba(14,23,38,0.14)]"
               >
                 <div className="flex items-start justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e6f4f1] text-[#0b6e63]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eef2ff] text-[#3730a3]">
                     <Icon className="h-5 w-5" />
                   </div>
                   <div className="text-right tabular-nums">
@@ -540,7 +540,7 @@ export default function HomePage() {
         <section className="space-y-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#064c44]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#1e1b4b]">
                 Indore Pilot
               </div>
               <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
@@ -562,7 +562,7 @@ export default function HomePage() {
 
           {featured && featured.items.length === 0 ? (
             <Card className="space-y-4 border-dashed border-slate-300/90 bg-white/80 p-10 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6f4f1] text-[#0b6e63]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#3730a3]">
                 <Sparkles className="h-6 w-6" />
               </div>
               <div className="space-y-1.5">
@@ -589,7 +589,7 @@ export default function HomePage() {
                 const fairness = featured.priceFairnessById?.[item.id];
                 return (
                   <Link key={item.id} href={`/listings/${item.slug}`}>
-                    <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-slate-900/[0.06] shadow-sm hover:-translate-y-1 hover:border-[#0b6e63]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
+                    <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-slate-900/[0.06] shadow-sm hover:-translate-y-1 hover:border-[#3730a3]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
                       <div className="relative">
                         <SwipePhotoCarousel
                           media={item.media}
@@ -598,7 +598,7 @@ export default function HomePage() {
                           heightClass="h-48 sm:h-44"
                         />
                         <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
-                          <Badge tone="verified" className="bg-white/95 text-[#08564d] shadow-sm">
+                          <Badge tone="verified" className="bg-white/95 text-[#25206b] shadow-sm">
                             {item.bhkType === 'private_room' ? 'Room' : item.bhkType.toUpperCase()}
                           </Badge>
                           {item.instantVisitReady && (
@@ -615,8 +615,8 @@ export default function HomePage() {
                       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                         <div>
                           <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                            <span className="flex items-center gap-1.5 font-semibold text-[#08564d]">
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#0b6e63]" />
+                            <span className="flex items-center gap-1.5 font-semibold text-[#25206b]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#3730a3]" />
                               Freshness {item.freshnessScore}%
                             </span>
                             {fairness && (
@@ -625,7 +625,7 @@ export default function HomePage() {
                                   fairness.anomalySuspect
                                     ? 'bg-red-50 text-red-700'
                                     : fairness.diffPct <= -5
-                                      ? 'bg-[#e6f4f1] text-[#08564d]'
+                                      ? 'bg-[#eef2ff] text-[#25206b]'
                                       : 'bg-slate-100 text-slate-600'
                                 }`}
                               >
@@ -633,7 +633,7 @@ export default function HomePage() {
                               </span>
                             )}
                           </div>
-                          <h3 className="mt-1.5 font-display text-[16px] font-bold leading-snug tracking-[-0.015em] text-slate-950 group-hover:text-[#0b6e63]">
+                          <h3 className="mt-1.5 font-display text-[16px] font-bold leading-snug tracking-[-0.015em] text-slate-950 group-hover:text-[#3730a3]">
                             {item.title}
                           </h3>
                           <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -650,7 +650,7 @@ export default function HomePage() {
                               /mo {item.electricityBasis === 'included_in_rent' ? 'incl. elec.' : '+ elec.'} · Dep {formatPinPrice(item.depositPaise)}
                             </span>
                           </div>
-                          <span className="text-xs font-bold text-[#0b6e63]">View →</span>
+                          <span className="text-xs font-bold text-[#3730a3]">View →</span>
                         </div>
                       </div>
                     </Card>
@@ -667,7 +667,7 @@ export default function HomePage() {
         {/* Miller's Law 4-Step Mental Model */}
         <section className="space-y-6">
           <div className="max-w-xl">
-            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3730a3]">
               How It Works
             </div>
             <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
@@ -680,7 +680,7 @@ export default function HomePage() {
               return (
                 <Card key={item.step} className="space-y-3 p-5">
                   <div className="flex items-center justify-between">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eef2f0] text-slate-900">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eceef6] text-slate-900">
                       <Icon className="h-4 w-4" />
                     </div>
                     <span className="font-mono text-xs font-bold text-slate-600 tabular-nums">
@@ -699,14 +699,14 @@ export default function HomePage() {
         <section className="space-y-6">
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0b6e63]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3730a3]">
                 Indore Neighbourhoods
               </div>
               <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-[28px]">
                 Explore by locality
               </h2>
             </div>
-            <Link href="/tools/rent-estimator" className="text-xs font-bold text-[#0b6e63] hover:underline">
+            <Link href="/tools/rent-estimator" className="text-xs font-bold text-[#3730a3] hover:underline">
               Check fair rent medians →
             </Link>
           </div>
@@ -715,13 +715,13 @@ export default function HomePage() {
               const stat = localityStats[loc.slug];
               return (
                 <Link key={loc.slug} href={`/rooms-in/${loc.slug}`}>
-                  <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#085f55]/35 hover:bg-white">
+                  <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#312e81]/35 hover:bg-white">
                     <div>
                       <div className="flex items-center justify-between">
-                        <div className="font-display text-[15px] font-bold text-slate-950 group-hover:text-[#064c44]">
+                        <div className="font-display text-[15px] font-bold text-slate-950 group-hover:text-[#1e1b4b]">
                           {loc.name}
                         </div>
-                        <ArrowUpRight className="h-4 w-4 text-slate-500 transition group-hover:text-[#064c44]" />
+                        <ArrowUpRight className="h-4 w-4 text-slate-500 transition group-hover:text-[#1e1b4b]" />
                       </div>
                       <div className="mt-0.5 text-xs text-slate-600">{loc.tag}</div>
                     </div>
@@ -731,7 +731,7 @@ export default function HomePage() {
                           ? `${stat.count} live · med ${formatPinPrice(stat.medianRentPaise)}`
                           : 'No live listings yet'}
                       </span>
-                      <span className="font-bold text-[#064c44]">Explore</span>
+                      <span className="font-bold text-[#1e1b4b]">Explore</span>
                     </div>
                   </Card>
                 </Link>
@@ -743,7 +743,7 @@ export default function HomePage() {
         {/* Free Viral Utilities */}
         <section className="grid gap-4 md:grid-cols-2">
           <Link href="/tools/hra-receipt">
-            <Card className="group flex h-full items-center justify-between gap-4 border-[#0b6e63]/15 bg-gradient-to-br from-[#e6f4f1]/70 to-white p-6 hover:-translate-y-0.5 hover:border-[#0b6e63]/40">
+            <Card className="group flex h-full items-center justify-between gap-4 border-[#3730a3]/15 bg-gradient-to-br from-[#eef2ff]/70 to-white p-6 hover:-translate-y-0.5 hover:border-[#3730a3]/40">
               <div className="space-y-1.5">
                 <Badge tone="verified">Free · Income-tax Act, 2025</Badge>
                 <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-slate-950">
@@ -753,7 +753,7 @@ export default function HomePage() {
                   Generate printable monthly tax-saving PDF receipts in 15 seconds with auto PAN rules.
                 </p>
               </div>
-              <ArrowUpRight className="h-5 w-5 shrink-0 text-[#0b6e63] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="h-5 w-5 shrink-0 text-[#3730a3] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Card>
           </Link>
           <Link href="/tools/rent-estimator">
@@ -773,17 +773,17 @@ export default function HomePage() {
         </section>
 
         {/* Peak-End Owner Acquisition Band */}
-        <section className="overflow-hidden rounded-[28px] bg-[#0b2a27] p-8 text-white shadow-[0_24px_60px_-24px_rgba(11,42,39,0.6)] sm:p-12">
+        <section className="overflow-hidden rounded-[28px] bg-[#1e1b4b] p-8 text-white shadow-[0_24px_60px_-24px_rgba(30, 27, 75,0.6)] sm:p-12">
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-xl space-y-2.5">
-              <Badge tone="verified" className="border-white/20 bg-white/10 text-teal-100">
+              <Badge tone="verified" className="border-white/20 bg-white/10 text-indigo-100">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 For Indore Property Owners
               </Badge>
               <h2 className="font-display text-2xl font-extrabold tracking-[-0.025em] sm:text-3xl">
                 Own a room or flat in Indore?
               </h2>
-              <p className="text-sm leading-relaxed text-teal-100/80">
+              <p className="text-sm leading-relaxed text-indigo-100/80">
                 List in 60 seconds for free. We screen every tenant, shield your number from broker spam, and confirm visits only when you say yes.
               </p>
             </div>

@@ -297,25 +297,25 @@ function ExploreContent() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-[#f6f8f7] md:h-[100dvh]">
+    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-[#f6f7fb] md:h-[100dvh]">
       {/* Top Search Header */}
       <header className="z-30 border-b border-slate-900/[0.07] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b6e63] text-white shadow-[0_6px_14px_-6px_rgba(11,110,99,0.65)] ring-1 ring-inset ring-white/15">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49, 46, 129,0.65)] ring-1 ring-inset ring-white/15">
               <Home className="h-5 w-5" />
             </div>
             <span className="hidden font-display text-base font-extrabold tracking-[-0.025em] text-slate-950 sm:inline">
               RoomLelo
             </span>
-            <span className="hidden rounded-full border border-[#0b6e63]/20 bg-[#e6f4f1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#08564d] md:inline">
+            <span className="hidden rounded-full border border-[#3730a3]/20 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#25206b] md:inline">
               Indore
             </span>
           </Link>
 
           {/* Search Input w/ Locality Autocomplete */}
           <div className="relative flex-1 max-w-xl">
-            <div className="flex items-center rounded-full border border-slate-200 bg-[#f8faf9] px-4 py-2 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10">
+            <div className="flex items-center rounded-full border border-slate-200 bg-[#f7f8fc] px-4 py-2 transition-all focus-within:border-[#3730a3] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3730a3]/10">
               <Search className="mr-2 h-4 w-4 text-slate-600" />
               <input
                 value={query}
@@ -348,10 +348,10 @@ function ExploreContent() {
                       setViewport((vp) => ({ ...vp, centerLat: s.lat, centerLng: s.lng, zoom: 14 }));
                       setShowSuggestions(false);
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-teal-50"
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-indigo-50"
                   >
                     <span className="flex items-center gap-2 font-medium text-slate-900">
-                      <MapPin className="h-3.5 w-3.5 text-teal-600" />
+                      <MapPin className="h-3.5 w-3.5 text-indigo-700" />
                       {s.name}
                     </span>
                     <span className="text-slate-500 tabular-nums">
@@ -407,7 +407,7 @@ function ExploreContent() {
               type="checkbox"
               checked={searchByMap}
               onChange={(e) => setSearchByMap(e.target.checked)}
-              className="accent-teal-600"
+              className="accent-indigo-700"
             />
             Search as I move map
           </label>
@@ -464,8 +464,8 @@ function ExploreContent() {
           ) : (
             <div className="space-y-3">
               {searchData?.nearbyAlternatives && searchData.nearbyAlternatives.length > 0 && (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs">
-                  <div className="mb-1.5 font-semibold text-teal-900">
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs">
+                  <div className="mb-1.5 font-semibold text-indigo-950">
                     Low inventory here — try nearby areas:
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -473,7 +473,7 @@ function ExploreContent() {
                       <Link
                         key={alt.slug}
                         href={`/rooms-in/${alt.slug}`}
-                        className="rounded-full border border-teal-200 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 tabular-nums"
+                        className="rounded-full border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-900 hover:bg-indigo-100 tabular-nums"
                       >
                         {alt.name} ({alt.count}) · med {formatPinPrice(alt.medianRentPaise)}
                       </Link>
@@ -507,7 +507,7 @@ function ExploreContent() {
                     className={`cursor-pointer overflow-hidden rounded-2xl border bg-white transition-all ${
                       active
                         ? 'border-amber-400 shadow-md ring-2 ring-amber-400/30'
-                        : 'border-slate-200 hover:border-teal-300 hover:shadow-sm'
+                        : 'border-slate-200 hover:border-indigo-300 hover:shadow-sm'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row">
@@ -579,7 +579,7 @@ function ExploreContent() {
                               </span>
                             )}
                             {item.isPrivateRoom && item.bathroomType && (
-                              <span className="rounded bg-teal-50 px-1.5 py-0.5 capitalize text-teal-800">
+                              <span className="rounded bg-indigo-50 px-1.5 py-0.5 capitalize text-indigo-900">
                                 {item.bathroomType} bath
                               </span>
                             )}
@@ -692,7 +692,7 @@ function ExploreContent() {
               <div>
                 <div className="mb-2 flex justify-between font-semibold text-slate-800">
                   <span>Max Monthly Rent</span>
-                  <span className="text-teal-700 tabular-nums">
+                  <span className="text-indigo-800 tabular-nums">
                     {maxRent >= 60000 ? 'Any' : formatInrFromPaise(maxRent * 100)}
                   </span>
                 </div>
@@ -704,7 +704,7 @@ function ExploreContent() {
                   step={2000}
                   value={maxRent}
                   onChange={(e) => setMaxRent(Number(e.target.value))}
-                  className="w-full accent-teal-700"
+                  className="w-full accent-indigo-800"
                 />
               </div>
 
@@ -778,27 +778,27 @@ function ExploreContent() {
                 <div className="mb-1 font-semibold text-slate-800">Society, Rules &amp; Deposit</div>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">Low Deposit (≤ 2 Months Rent)</span>
-                  <input type="checkbox" checked={lowDepositOnly} onChange={(e) => setLowDepositOnly(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={lowDepositOnly} onChange={(e) => setLowDepositOnly(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">Lift Available</span>
-                  <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">Gated Society / Security</span>
-                  <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">Non-Veg Allowed</span>
-                  <input type="checkbox" checked={nonVegAllowed} onChange={(e) => setNonVegAllowed(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={nonVegAllowed} onChange={(e) => setNonVegAllowed(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">4-Wheeler Car Parking</span>
-                  <input type="checkbox" checked={parking4w} onChange={(e) => setParking4w(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={parking4w} onChange={(e) => setParking4w(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
                   <span className="font-medium text-slate-800">Pets Allowed</span>
-                  <input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                  <input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} className="h-4 w-4 accent-indigo-700" />
                 </label>
               </div>
             </div>

@@ -255,7 +255,7 @@ export default function CaptainAppPage() {
 
           {dash.offeredDispatches.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
-              No pending offers right now. Stay online in cell <code className="font-mono text-teal-400">{p.h3Res9}</code>.
+              No pending offers right now. Stay online in cell <code className="font-mono text-indigo-400">{p.h3Res9}</code>.
             </div>
           ) : (
             dash.offeredDispatches.map(({ dispatch, visit }) => (
@@ -304,7 +304,7 @@ export default function CaptainAppPage() {
             <Card key={job.id} className="space-y-3 border-slate-800 bg-slate-900 p-5 text-slate-100">
               <div className="flex items-center justify-between">
                 <Badge tone="verified">{job.status.replace('_', ' ')}</Badge>
-                <Link href={`/visits/${job.id}`} className="text-xs font-semibold text-teal-400 hover:underline">
+                <Link href={`/visits/${job.id}`} className="text-xs font-semibold text-indigo-400 hover:underline">
                   Live Tracker →
                 </Link>
               </div>

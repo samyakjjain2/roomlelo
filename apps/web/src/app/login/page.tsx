@@ -279,7 +279,7 @@ export default function LoginPage() {
             Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#085f55] text-white shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white shadow-sm">
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-base font-extrabold tracking-[-0.025em] text-slate-950">
@@ -288,7 +288,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(8,95,85,0.2)] sm:p-9">
+        <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(49, 46, 129,0.2)] sm:p-9">
           <div className="mb-6 text-center sm:mb-7">
             <h1 className="font-display text-[24px] font-bold leading-tight tracking-tight text-slate-950 sm:text-[26px]">
               Sign in to RoomLelo
@@ -337,7 +337,7 @@ export default function LoginPage() {
                   </button>
                 )}
                 {googleBusy && (
-                  <p className="mt-2.5 text-xs font-semibold text-[#064c44]">
+                  <p className="mt-2.5 text-xs font-semibold text-[#1e1b4b]">
                     Signing you in with Google...
                   </p>
                 )}
@@ -349,11 +349,11 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={coreConsent}
                     onChange={(e) => setCoreConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#085f55]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#312e81]"
                   />
                   <span>
                     I agree to essential account &amp; visit processing (
-                    <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+                    <Link href="/privacy" className="font-semibold text-[#1e1b4b] hover:underline">
                       DPDP Policy
                     </Link>
                     ).
@@ -364,7 +364,7 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={marketingConsent}
                     onChange={(e) => setMarketingConsent(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#085f55]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#312e81]"
                   />
                   <span>Send me new listing alerts &amp; price drops (optional).</span>
                 </label>
@@ -378,11 +378,11 @@ export default function LoginPage() {
 
           <p className="mt-6 text-center text-[11px] text-slate-600">
             By continuing, you agree to our{' '}
-            <Link href="/terms" className="font-semibold text-[#064c44] hover:underline">
+            <Link href="/terms" className="font-semibold text-[#1e1b4b] hover:underline">
               Terms
             </Link>{' '}
             &amp;{' '}
-            <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+            <Link href="/privacy" className="font-semibold text-[#1e1b4b] hover:underline">
               Privacy Policy
             </Link>
             .

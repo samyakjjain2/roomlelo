@@ -264,7 +264,7 @@ function CartoRasterFallbackMap({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`relative h-full w-full select-none overflow-hidden bg-[#eef3f1] ${
+      className={`relative h-full w-full select-none overflow-hidden bg-[#edf0f8] ${
         dragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
@@ -306,7 +306,7 @@ function CartoRasterFallbackMap({
           <>
             <defs>
               <pattern id="rr-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-                <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#dce5e1" strokeWidth="1" />
+                <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#e0e3ef" strokeWidth="1" />
               </pattern>
             </defs>
             <rect width="100%" height="100%" fill="url(#rr-grid)" />
@@ -368,11 +368,11 @@ function CartoRasterFallbackMap({
               className="absolute -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110"
               title={`${cluster.count} homes · From ${formatPinPrice(cluster.minRentPaise)}`}
             >
-              <div className="flex flex-col items-center rounded-2xl border-2 border-white bg-teal-600 px-3 py-1.5 text-white shadow-lg">
+              <div className="flex flex-col items-center rounded-2xl border-2 border-white bg-[#312e81] px-3 py-1.5 text-white shadow-lg">
                 <span className="text-xs font-bold leading-none tabular-nums">
                   {cluster.count} homes
                 </span>
-                <span className="mt-0.5 text-[10px] font-medium text-teal-100 tabular-nums">
+                <span className="mt-0.5 text-[10px] font-medium text-indigo-100 tabular-nums">
                   from {formatPinPrice(cluster.minRentPaise)}
                 </span>
               </div>
@@ -402,7 +402,7 @@ function CartoRasterFallbackMap({
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold shadow-md tabular-nums ${
                   active
                     ? 'border-amber-600 bg-amber-400 text-slate-950 ring-4 ring-amber-400/30'
-                    : 'border-slate-200 bg-white text-slate-900 hover:border-teal-500'
+                    : 'border-slate-200 bg-white text-slate-900 hover:border-indigo-600'
                 }`}
               >
                 {pin.instantVisitReady && (
@@ -448,7 +448,7 @@ function CartoRasterFallbackMap({
         <button
           type="button"
           onClick={() => emitViewport(22.7196, 75.8577, 12)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-teal-700 shadow-sm hover:bg-teal-50"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-indigo-800 shadow-sm hover:bg-indigo-50"
           title="Reset to Indore Overview"
           aria-label="Reset map view"
         >

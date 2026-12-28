@@ -99,7 +99,7 @@ export default function FairRentEstimatorPage() {
             </Link>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <Calculator className="h-4 w-4 text-teal-600" />
+              <Calculator className="h-4 w-4 text-indigo-700" />
               Fair Rent Estimator
             </span>
           </div>
@@ -167,7 +167,7 @@ export default function FairRentEstimatorPage() {
             <div>
               <label htmlFor="rent-quoted-slider" className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
                 <span>Quoted / Current Rent</span>
-                <span className="text-[#064c44] tabular-nums">{formatInrFromPaise(quotedRent * 100)}/mo</span>
+                <span className="text-[#1e1b4b] tabular-nums">{formatInrFromPaise(quotedRent * 100)}/mo</span>
               </label>
               <input
                 id="rent-quoted-slider"
@@ -177,7 +177,7 @@ export default function FairRentEstimatorPage() {
                 step={500}
                 value={quotedRent}
                 onChange={(e) => setQuotedRent(Number(e.target.value))}
-                className="w-full accent-teal-700"
+                className="w-full accent-indigo-800"
               />
             </div>
           </Card>
@@ -205,7 +205,7 @@ export default function FairRentEstimatorPage() {
                       ? 'border-red-200 bg-red-50 text-red-800'
                       : estimate.diffPct < -12
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        : 'border-teal-200 bg-teal-50 text-teal-900'
+                        : 'border-indigo-200 bg-indigo-50 text-indigo-950'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold">
@@ -259,13 +259,13 @@ export default function FairRentEstimatorPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               {estimate.cheaperComps.map((c) => (
                 <Link key={c.id} href={`/listings/${c.slug}`}>
-                  <Card className="h-full space-y-1.5 p-4 transition hover:border-teal-400">
+                  <Card className="h-full space-y-1.5 p-4 transition hover:border-indigo-400">
                     <div className="text-sm font-bold text-slate-900">{c.title}</div>
                     <div className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="h-3.5 w-3.5" />
                       {c.locality}
                     </div>
-                    <div className="pt-1 text-base font-bold text-teal-700 tabular-nums">
+                    <div className="pt-1 text-base font-bold text-indigo-800 tabular-nums">
                       {formatInrFromPaise(c.rentMonthlyPaise)}/mo
                     </div>
                   </Card>

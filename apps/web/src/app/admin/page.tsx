@@ -154,7 +154,7 @@ export default function AdminConsolePage() {
             </Link>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-teal-600" />
+              <ShieldCheck className="h-4 w-4 text-indigo-700" />
               Admin &amp; Trust Console
             </span>
           </div>
@@ -180,7 +180,7 @@ export default function AdminConsolePage() {
         )}
 
         {toast && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-900">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             {toast}
           </div>
         )}
@@ -191,7 +191,7 @@ export default function AdminConsolePage() {
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {[
                 { label: 'Total', value: data.stats.totalListings, tone: 'text-slate-900' },
-                { label: 'Active Verified', value: data.stats.activeVerified, tone: 'text-teal-700' },
+                { label: 'Active Verified', value: data.stats.activeVerified, tone: 'text-indigo-800' },
                 { label: 'Pending Queue', value: data.stats.pendingQueue, tone: 'text-amber-600' },
                 { label: 'Stale / Paused', value: data.stats.staleOrPaused, tone: 'text-orange-600' },
                 { label: 'Open Reports', value: data.stats.openReports, tone: 'text-red-600' },
@@ -418,7 +418,7 @@ export default function AdminConsolePage() {
                             <span className="tabular-nums text-slate-600">
                               <strong className="text-slate-900">{stage.count}</strong>
                               {stage.conversionFromPrevPct !== null && (
-                                <span className="ml-1.5 text-[10px] text-teal-700">
+                                <span className="ml-1.5 text-[10px] text-indigo-800">
                                   ({stage.conversionFromPrevPct}% of prev)
                                 </span>
                               )}
@@ -426,7 +426,7 @@ export default function AdminConsolePage() {
                           </div>
                           <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
-                              className="h-full rounded-full bg-teal-600 transition-all"
+                              className="h-full rounded-full bg-indigo-700 transition-all"
                               style={{ width: `${widthPct}%` }}
                             />
                           </div>
@@ -520,7 +520,7 @@ export default function AdminConsolePage() {
                   <tbody>
                     {data.auditLogs.map((log) => (
                       <tr key={log.id} className="border-b border-slate-100 text-slate-700">
-                        <td className="py-2 pr-3 font-mono text-[11px] font-semibold text-teal-700">
+                        <td className="py-2 pr-3 font-mono text-[11px] font-semibold text-indigo-800">
                           <span className="inline-flex items-center gap-1">
                             <Activity className="h-3 w-3" />
                             {log.action}

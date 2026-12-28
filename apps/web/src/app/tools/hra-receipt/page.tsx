@@ -70,7 +70,7 @@ export default function HraReceiptGeneratorPage() {
             </Link>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <FileText className="h-4 w-4 text-teal-600" />
+              <FileText className="h-4 w-4 text-indigo-700" />
               Free HRA Rent Receipt Generator
             </span>
           </div>
@@ -100,7 +100,7 @@ export default function HraReceiptGeneratorPage() {
             <div className="space-y-3 text-xs">
               <div>
                 <label htmlFor="hra-tenant-name" className="mb-1 block font-semibold text-slate-700">Tenant Full Name</label>
-                <input id="hra-tenant-name" value={tenantName} onChange={(e) => setTenantName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]" />
+                <input id="hra-tenant-name" value={tenantName} onChange={(e) => setTenantName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]" />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
@@ -139,11 +139,11 @@ export default function HraReceiptGeneratorPage() {
               </div>
               <div>
                 <label htmlFor="hra-property-address" className="mb-1 block font-semibold text-slate-700">Rented Property Address</label>
-                <textarea id="hra-property-address" rows={2} value={propertyAddress} onChange={(e) => setPropertyAddress(e.target.value)} placeholder="House / Flat No., Locality, Indore, MP" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]" />
+                <textarea id="hra-property-address" rows={2} value={propertyAddress} onChange={(e) => setPropertyAddress(e.target.value)} placeholder="House / Flat No., Locality, Indore, MP" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]" />
               </div>
               <div>
                 <label htmlFor="hra-landlord-name" className="mb-1 block font-semibold text-slate-700">Landlord Full Name</label>
-                <input id="hra-landlord-name" value={landlordName} onChange={(e) => setLandlordName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]" />
+                <input id="hra-landlord-name" value={landlordName} onChange={(e) => setLandlordName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]" />
               </div>
               <div>
                 <label htmlFor="hra-landlord-pan" className="mb-1 block font-semibold text-slate-700">
@@ -154,7 +154,7 @@ export default function HraReceiptGeneratorPage() {
                   value={landlordPan}
                   onChange={(e) => setLandlordPan(e.target.value.toUpperCase().slice(0, 10))}
                   placeholder="ABCDE1234F"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-[#085f55]"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-[#312e81]"
                 />
               </div>
             </div>
@@ -200,7 +200,7 @@ export default function HraReceiptGeneratorPage() {
               >
                 <div className="flex items-start justify-between border-b border-slate-200 pb-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-700">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-800">
                       <Home className="h-3.5 w-3.5" />
                       Rent Receipt #{idx + 1}
                     </div>

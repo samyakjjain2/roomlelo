@@ -230,7 +230,7 @@ export default function LandlordDashboardPage() {
             </Link>
             <span className="text-slate-300">|</span>
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
                 <Home className="h-4 w-4" />
               </div>
               <span className="font-display text-sm font-bold text-slate-900">
@@ -254,12 +254,12 @@ export default function LandlordDashboardPage() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {toast && (
-          <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-900">
+          <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-teal-600" />
+              <CheckCircle2 className="h-4 w-4 text-indigo-700" />
               {toast}
             </span>
-            <button onClick={() => setToast(null)} className="text-teal-700 hover:underline">
+            <button onClick={() => setToast(null)} className="text-indigo-800 hover:underline">
               Dismiss
             </button>
           </div>
@@ -267,7 +267,7 @@ export default function LandlordDashboardPage() {
 
         {!hasLandlordAccess ? (
           <Card className="mx-auto max-w-lg space-y-4 p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
               <Sparkles className="h-6 w-6" />
             </div>
             <h1 className="font-display text-xl font-bold text-slate-900">
@@ -287,7 +287,7 @@ export default function LandlordDashboardPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { label: 'Total Listings', value: data?.stats.total ?? 0, tone: 'text-slate-900' },
-                { label: 'Active Verified', value: data?.stats.activeVerified ?? 0, tone: 'text-teal-700' },
+                { label: 'Active Verified', value: data?.stats.activeVerified ?? 0, tone: 'text-indigo-800' },
                 { label: 'Needs Freshness Ping', value: data?.stats.staleCount ?? 0, tone: 'text-amber-600' },
                 { label: 'Avg Freshness Score', value: `${data?.stats.avgFreshnessScore ?? 0}%`, tone: 'text-emerald-700' },
               ].map((s) => (
@@ -397,7 +397,7 @@ export default function LandlordDashboardPage() {
                 return (
                   <Card key={item.id} className="overflow-hidden">
                     <div className="flex flex-col sm:flex-row">
-                      <div className="relative h-36 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-teal-800 sm:h-auto sm:w-40">
+                      <div className="relative h-36 w-full shrink-0 bg-gradient-to-br from-slate-800 via-slate-700 to-indigo-900 sm:h-auto sm:w-40">
                         {thumb && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(thumb) ? (
                           <img
                             src={thumb}

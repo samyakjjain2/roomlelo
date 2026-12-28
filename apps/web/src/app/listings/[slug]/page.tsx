@@ -195,13 +195,13 @@ export default async function ListingDetailPage({
             <span className="text-slate-300">|</span>
             <Link
               href={`/rooms-in/${localitySlug(item.locality)}`}
-              className="text-xs font-medium text-teal-700 hover:underline"
+              className="text-xs font-medium text-indigo-800 hover:underline"
             >
               More in {item.locality.split(' ')[0]}
             </Link>
           </div>
           <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
               <Home className="h-4 w-4" />
             </div>
             <span className="hidden font-display text-sm font-bold text-slate-900 sm:inline">
@@ -257,7 +257,7 @@ export default async function ListingDetailPage({
                   {item.title}
                 </h1>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-                  <MapPin className="h-4 w-4 text-teal-600" />
+                  <MapPin className="h-4 w-4 text-indigo-700" />
                   {item.propertyName}, {item.locality}, {item.city} — {item.pincode}
                 </p>
               </div>
@@ -292,7 +292,7 @@ export default async function ListingDetailPage({
                   {applianceEntries.map(([name]) => (
                     <span
                       key={name}
-                      className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 font-medium capitalize text-teal-800"
+                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 font-medium capitalize text-indigo-900"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {name.replace('_', ' ')}
@@ -346,7 +346,7 @@ export default async function ListingDetailPage({
             <Card className="space-y-3 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Train className="h-4 w-4 text-teal-600" />
+                  <Train className="h-4 w-4 text-indigo-700" />
                   <h2 className="font-display text-base font-bold text-slate-900">
                     Nearby Tech Parks &amp; Transit
                   </h2>
@@ -362,7 +362,7 @@ export default async function ListingDetailPage({
                     className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-medium text-slate-800">{hub.name}</span>
-                    <span className="font-semibold text-teal-700 tabular-nums">
+                    <span className="font-semibold text-indigo-800 tabular-nums">
                       {hub.km} km · ~{hub.estMins} min
                     </span>
                   </div>
@@ -440,7 +440,7 @@ export default async function ListingDetailPage({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {similar.map((s) => (
                 <Link key={s.id} href={`/listings/${s.slug}`}>
-                  <Card className="h-full space-y-2 p-4 transition hover:border-teal-300 hover:shadow-md">
+                  <Card className="h-full space-y-2 p-4 transition hover:border-indigo-300 hover:shadow-md">
                     <div className="flex items-center justify-between">
                       <Badge tone="verified">{s.bhkType.replace('_', ' ').toUpperCase()}</Badge>
                       <span className="text-sm font-bold text-slate-900 tabular-nums">

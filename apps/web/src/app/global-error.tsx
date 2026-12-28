@@ -23,7 +23,7 @@ export default function GlobalError({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#f6f8f7',
+          backgroundColor: '#f6f7fb',
           color: '#0e1726',
           fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
           padding: '24px',
@@ -57,7 +57,7 @@ export default function GlobalError({
               type="button"
               onClick={() => reset()}
               style={{
-                backgroundColor: '#085f55',
+                backgroundColor: '#312e81',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '12px',

@@ -62,14 +62,14 @@ export default function VaultHubPage() {
             </Link>
             <span className="text-slate-300">|</span>
             <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-teal-600" />
+              <ShieldCheck className="h-4 w-4 text-indigo-700" />
               Move-In Vault &amp; Escrow
             </span>
           </div>
           <Link
             href="/"
             aria-label="RoomLelo Home"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
           >
             <Home className="h-4 w-4" />
           </Link>
@@ -108,7 +108,7 @@ export default function VaultHubPage() {
           <div className="space-y-3">
             {offers.map((o) => (
               <Link key={o.id} href={`/vault/${o.id}`}>
-                <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md sm:flex-row sm:items-center">
+                <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-indigo-300 hover:shadow-md sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={offerTone(o.status)}>{o.status.replaceAll('_', ' ')}</Badge>

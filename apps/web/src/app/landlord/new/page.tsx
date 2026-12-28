@@ -239,12 +239,12 @@ export default function NewListingWizardPage() {
             >
               <div
                 className={`h-1.5 rounded-full transition-colors ${
-                  idx <= step ? 'bg-teal-600' : 'bg-slate-200'
+                  idx <= step ? 'bg-indigo-700' : 'bg-slate-200'
                 }`}
               />
               <span
                 className={`mt-1 block text-[10px] font-medium ${
-                  idx === step ? 'text-teal-700' : 'text-slate-400'
+                  idx === step ? 'text-indigo-800' : 'text-slate-400'
                 }`}
               >
                 {label}
@@ -299,7 +299,7 @@ export default function NewListingWizardPage() {
                       value={propertyName}
                       onChange={(e) => setPropertyName(e.target.value)}
                       placeholder="e.g. Emerald Palms"
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                     />
                   </div>
                   <div>
@@ -309,7 +309,7 @@ export default function NewListingWizardPage() {
                     <select
                       value={propertyType}
                       onChange={(e) => setPropertyType(e.target.value as PropertyType)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                     >
                       <option value="apartment_society">Apartment Society</option>
                       <option value="standalone_building">Standalone Building</option>
@@ -327,21 +327,21 @@ export default function NewListingWizardPage() {
                     value={addressLine1}
                     onChange={(e) => setAddressLine1(e.target.value)}
                     placeholder="e.g. 14, 80ft Road, near BDA Complex"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                   />
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs">
                   <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="accent-teal-600" />
+                    <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="accent-indigo-700" />
                     Lift Available
                   </label>
                   <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
-                    <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="accent-teal-600" />
+                    <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="accent-indigo-700" />
                     Gated Security
                   </label>
                 </div>
                 <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                  <MapPin className="h-4 w-4 text-teal-600" />
+                  <MapPin className="h-4 w-4 text-indigo-700" />
                   <span>
                     Computed H3 Cells: <code className="font-mono">{h3.res8Hex}</code> (cache) ·{' '}
                     <code className="font-mono">{h3.res9Hex}</code> (dispatch)
@@ -395,28 +395,28 @@ export default function NewListingWizardPage() {
                 </div>
 
                 {bhkType === 'private_room' && (
-                  <div className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 sm:grid-cols-2">
+                  <div className="grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-teal-900">
+                      <label className="mb-1 block text-xs font-semibold text-indigo-950">
                         Bathroom Access
                       </label>
                       <select
                         value={bathroomType}
                         onChange={(e) => setBathroomType(e.target.value as BathroomType)}
-                        className="w-full rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm"
                       >
                         <option value="attached">Attached Bathroom</option>
                         <option value="common">Common Bathroom</option>
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-teal-900">
+                      <label className="mb-1 block text-xs font-semibold text-indigo-950">
                         Kitchen Access
                       </label>
                       <select
                         value={kitchenType}
                         onChange={(e) => setKitchenType(e.target.value as KitchenType)}
-                        className="w-full rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm"
                       >
                         <option value="shared">Shared Kitchen</option>
                         <option value="independent">Independent Kitchen</option>
@@ -496,7 +496,7 @@ export default function NewListingWizardPage() {
                   </div>
                 </div>
                 <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} className="accent-teal-600" />
+                  <input type="checkbox" checked={petsAllowed} onChange={(e) => setPetsAllowed(e.target.checked)} className="accent-indigo-700" />
                   Pets Allowed
                 </label>
               </>
@@ -514,7 +514,7 @@ export default function NewListingWizardPage() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder={`e.g. Sunlit ${bhkType.toUpperCase()} near ${locality}`}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                   />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -580,12 +580,12 @@ export default function NewListingWizardPage() {
                   with automatic SHA-256 duplicate photo detection.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-teal-300 bg-teal-50/50 p-6 text-center hover:bg-teal-50">
-                    <Camera className="mb-2 h-6 w-6 text-teal-600" />
-                    <span className="text-xs font-semibold text-teal-900">
+                  <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 p-6 text-center hover:bg-indigo-50">
+                    <Camera className="mb-2 h-6 w-6 text-indigo-700" />
+                    <span className="text-xs font-semibold text-indigo-950">
                       Capture Live Photo
                     </span>
-                    <span className="mt-0.5 text-[11px] text-teal-700">
+                    <span className="mt-0.5 text-[11px] text-indigo-800">
                       Recommended for Verified badge
                     </span>
                     <input
@@ -615,7 +615,7 @@ export default function NewListingWizardPage() {
                 </div>
 
                 {uploading && (
-                  <div className="text-xs font-medium text-teal-700">
+                  <div className="text-xs font-medium text-indigo-800">
                     Uploading &amp; running duplicate hash check...
                   </div>
                 )}
@@ -666,7 +666,7 @@ export default function NewListingWizardPage() {
                   <div><strong>Instant Visit:</strong> {instantVisitReady ? 'Enabled' : 'Scheduled Only'}</div>
                 </div>
                 {!canPublishAsLandlord && (
-                  <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900">
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
                     Publishing will automatically activate <strong>Landlord mode</strong> on your
                     account — one RoomLelo account works as both Seeker and Landlord.
                   </div>

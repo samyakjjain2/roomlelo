@@ -200,14 +200,14 @@ function InboxContent() {
             </Link>
             <span className="text-slate-300">|</span>
             <h1 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-teal-700" />
+              <ShieldCheck className="h-4 w-4 text-indigo-800" />
               Safe Inbox &amp; Masked Calls
             </h1>
           </div>
           <Link
             href="/"
             aria-label="RoomLelo Home"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
           >
             <Home className="h-4 w-4" />
           </Link>
@@ -231,7 +231,7 @@ function InboxContent() {
             <button
               type="button"
               onClick={() => setTab('chats')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'chats' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'chats' ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-500'
                 }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />
@@ -240,7 +240,7 @@ function InboxContent() {
             <button
               type="button"
               onClick={() => setTab('calls')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'calls' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold ${tab === 'calls' ? 'bg-white text-indigo-800 shadow-sm' : 'text-slate-500'
                 }`}
             >
               <PhoneCall className="h-3.5 w-3.5" />
@@ -266,7 +266,7 @@ function InboxContent() {
                       setActiveThreadId(t.id);
                       setMobileShowChat(true);
                     }}
-                    className={`w-full space-y-1 p-3.5 text-left transition ${active ? 'bg-teal-50' : 'hover:bg-white'
+                    className={`w-full space-y-1 p-3.5 text-left transition ${active ? 'bg-indigo-50' : 'hover:bg-white'
                       }`}
                   >
                     <div className="flex items-center justify-between">
@@ -278,7 +278,7 @@ function InboxContent() {
                         </Badge>
                       )}
                     </div>
-                    <div className="truncate text-[11px] font-medium text-teal-700">
+                    <div className="truncate text-[11px] font-medium text-indigo-800">
                       {t.listingTitle}
                     </div>
                     <div className="truncate text-[11px] text-slate-500">
@@ -354,7 +354,7 @@ function InboxContent() {
 
               {/* Active Masked Call Card */}
               {activeCall && (
-                <div className="flex items-center justify-between border-b border-teal-200 bg-teal-600 px-4 py-2.5 text-xs text-white">
+                <div className="flex items-center justify-between border-b border-indigo-200 bg-indigo-700 px-4 py-2.5 text-xs text-white">
                   <div className="flex items-center gap-2">
                     <PhoneCall className="h-4 w-4 animate-pulse" />
                     <span>
@@ -405,7 +405,7 @@ function InboxContent() {
                       </span>
                       <div
                         className={`max-w-md rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${mine
-                          ? 'rounded-tr-sm bg-teal-600 text-white'
+                          ? 'rounded-tr-sm bg-indigo-700 text-white'
                           : 'rounded-tl-sm border border-slate-200 bg-white text-slate-900'
                           }`}
                       >
@@ -438,7 +438,7 @@ function InboxContent() {
                   aria-label="Type a message"
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about move-in date, rules, parking..."
-                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus:border-[#085f55] focus:bg-white"
+                  className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus:border-[#312e81] focus:bg-white"
                 />
                 <Button type="submit" variant="primary" size="md" disabled={sending || !draft.trim()}>
                   <Send className="h-4 w-4" />

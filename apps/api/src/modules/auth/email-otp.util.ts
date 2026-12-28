@@ -24,9 +24,9 @@ export function isEmailOtpConfigured(): boolean {
 function buildEmailHtml(otp: string, expiresInMin: number): string {
   return `<!DOCTYPE html>
 <html lang="en">
-  <body style="margin:0;padding:0;background:#f6f8f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e1726;">
+  <body style="margin:0;padding:0;background:#f6f7fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e1726;">
     <div style="max-width:480px;margin:32px auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px;">
-      <div style="display:inline-block;background:#0b6e63;color:#ffffff;font-weight:800;font-size:14px;padding:6px 12px;border-radius:10px;letter-spacing:-0.02em;">
+      <div style="display:inline-block;background:#312e81;color:#ffffff;font-weight:800;font-size:14px;padding:6px 12px;border-radius:10px;letter-spacing:-0.02em;">
         RoomLelo · Indore
       </div>
       <h1 style="font-size:20px;margin:20px 0 8px;color:#0f172a;">Your login verification code</h1>

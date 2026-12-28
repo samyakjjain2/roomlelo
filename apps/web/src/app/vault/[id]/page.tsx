@@ -95,7 +95,7 @@ export default function OfferVaultDetailPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-6 text-center">
         <p className="text-sm font-semibold text-slate-900">{loadError}</p>
-        <Link href="/vault" className="text-xs font-semibold text-[#064c44] hover:underline">
+        <Link href="/vault" className="text-xs font-semibold text-[#1e1b4b] hover:underline">
           ← Back to Escrow Vault
         </Link>
       </div>
@@ -132,7 +132,7 @@ export default function OfferVaultDetailPage({
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
         {toast && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-900">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             {toast}
           </div>
         )}
@@ -140,7 +140,7 @@ export default function OfferVaultDetailPage({
         {/* Top Summary */}
         <Card className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-teal-700">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-indigo-800">
               <ShieldCheck className="h-4 w-4" />
               <span className="font-semibold">Listing atomically reserved — double-booking blocked</span>
             </div>
@@ -171,7 +171,7 @@ export default function OfferVaultDetailPage({
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <Lock className="h-4 w-4 text-teal-600" />
+                  <Lock className="h-4 w-4 text-indigo-700" />
                   1. Pay Token into Regulated PA Escrow
                 </span>
                 {offer.pgPaymentId && <Badge tone="verified">Captured</Badge>}
@@ -208,7 +208,7 @@ export default function OfferVaultDetailPage({
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <FileSignature className="h-4 w-4 text-teal-600" />
+                  <FileSignature className="h-4 w-4 text-indigo-700" />
                   2. e-Stamp &amp; Aadhaar e-Sign Agreement
                 </span>
                 {offer.agreement && <Badge tone={offer.agreement.status === 'completed' ? 'verified' : 'live'}>{offer.agreement.status}</Badge>}
@@ -257,10 +257,10 @@ export default function OfferVaultDetailPage({
 
             {/* 3. Move-In OTP & Split Settlement */}
             {(offer.status === 'token_paid_escrow' || offer.status === 'kyc_and_esign') && (
-              <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-2">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
-                    <CheckCircle2 className="h-4 w-4 text-teal-600" />
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
+                    <CheckCircle2 className="h-4 w-4 text-indigo-700" />
                     3. Move-In Handover OTP → Release Escrow
                   </span>
                   {offer.moveInOtp ? (
@@ -403,7 +403,7 @@ export default function OfferVaultDetailPage({
             <Card className="space-y-3 p-5">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900">
-                  <BookCheck className="h-4 w-4 text-teal-600" />
+                  <BookCheck className="h-4 w-4 text-indigo-700" />
                   Immutable Double-Entry Ledger
                 </span>
                 <Badge tone={ledger?.balanced ? 'verified' : 'danger'}>
@@ -434,7 +434,7 @@ export default function OfferVaultDetailPage({
                               className={`rounded px-1.5 py-0.5 font-semibold uppercase ${
                                 e.direction === 'debit'
                                   ? 'bg-amber-100 text-amber-900'
-                                  : 'bg-teal-100 text-teal-900'
+                                  : 'bg-indigo-100 text-indigo-950'
                               }`}
                             >
                               {e.direction}

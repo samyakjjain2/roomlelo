@@ -281,12 +281,12 @@ export function ListingActions({
       )}
 
       <Button size="md" variant="secondary" className="w-full" disabled={startingChat} onClick={() => void handleStartChat()}>
-        <MessageSquare className="h-4 w-4 text-teal-600" />
+        <MessageSquare className="h-4 w-4 text-indigo-700" />
         {startingChat ? 'Opening Chat...' : 'Chat & Safe Call (Masked)'}
       </Button>
 
       {msg && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px] font-medium text-teal-900">
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-medium text-indigo-950">
           {msg}{' '}
           {!user && (
             <Link href="/login" className="underline">
@@ -298,7 +298,7 @@ export function ListingActions({
 
       <Link
         href={`/saved?alertLocality=${encodeURIComponent(locality.split(' ')[0] ?? locality)}&label=${encodeURIComponent(`Similar to ${title.slice(0, 28)}`)}`}
-        className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-[11px] font-medium text-slate-600 hover:border-teal-400 hover:text-teal-700"
+        className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-[11px] font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-800"
       >
         <Bell className="h-3.5 w-3.5" />
         Alert me for similar homes in {locality.split(' ')[0]}
@@ -363,11 +363,11 @@ export function ListingActions({
                     onClick={() => setMode(opt.key)}
                     className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
                       active
-                        ? 'border-teal-600 bg-teal-50/70 ring-2 ring-teal-500/20'
-                        : 'border-slate-200 bg-white hover:border-teal-300'
+                        ? 'border-indigo-700 bg-indigo-50/70 ring-2 ring-indigo-600/20'
+                        : 'border-slate-200 bg-white hover:border-indigo-300'
                     }`}
                   >
-                    <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${active ? 'text-teal-700' : 'text-slate-400'}`} />
+                    <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${active ? 'text-indigo-800' : 'text-slate-400'}`} />
                     <div>
                       <div className="font-semibold text-slate-900">{opt.title}</div>
                       <div className="text-[11px] text-slate-500">{opt.desc}</div>
@@ -386,7 +386,7 @@ export function ListingActions({
                   min={new Date().toISOString().slice(0, 16)}
                   value={scheduledSlot}
                   onChange={(e) => setScheduledSlot(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]"
                 />
               </div>
             )}

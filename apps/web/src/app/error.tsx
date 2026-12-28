@@ -19,7 +19,7 @@ export default function AppError({
   }, [error]);
 
   return (
-    <main className="flex min-h-[70vh] items-center justify-center bg-[#f6f8f7] px-4 py-12">
+    <main className="flex min-h-[70vh] items-center justify-center bg-[#f6f7fb] px-4 py-12">
       <Card className="w-full max-w-md space-y-5 p-8 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
           <AlertTriangle className="h-6 w-6" />

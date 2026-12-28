@@ -4,13 +4,13 @@ import { buttonClasses, Card } from '@roomrenter/ui';
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-[70vh] items-center justify-center bg-[#f6f8f7] px-4 py-12">
+    <main className="flex min-h-[70vh] items-center justify-center bg-[#f6f7fb] px-4 py-12">
       <Card className="w-full max-w-md space-y-5 p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6f4f1] text-[#085f55]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#312e81]">
           <SearchX className="h-6 w-6" />
         </div>
         <div className="space-y-2">
-          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#064c44]">
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#1e1b4b]">
             404 · Not Found
           </p>
           <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-950">

@@ -44,9 +44,9 @@ export function SwipePhotoCarousel({
   if (photos.length === 0) {
     return (
       <div
-        className={`relative flex w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-900 via-slate-800 to-[#0b6e63] px-4 text-center text-white/90 ${heightClass} ${roundedClass}`}
+        className={`relative flex w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-900 via-slate-800 to-[#3730a3] px-4 text-center text-white/90 ${heightClass} ${roundedClass}`}
       >
-        <Home className="h-8 w-8 text-teal-300" />
+        <Home className="h-8 w-8 text-indigo-300" />
         <span className="text-[11px] font-semibold uppercase tracking-widest">
           {bhkLabel}
           {furnishingLabel ? ` · ${furnishingLabel}` : ''}

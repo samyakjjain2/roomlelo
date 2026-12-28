@@ -5,7 +5,7 @@ import { AuthProvider } from '../lib/auth-context';
 import './globals.css';
 
 export const viewport: Viewport = {
-  themeColor: '#085f55',
+  themeColor: '#312e81',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -38,7 +38,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f8f7] text-[#0e1726]">
+      <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f7fb] text-[#0e1726]">
         <AuthProvider>
           <div className="flex-1 pb-16 md:pb-0">{children}</div>
           <footer className="hidden border-t border-slate-900/[0.08] bg-white px-4 py-7 text-xs text-slate-700 md:block">
@@ -52,13 +52,13 @@ export default function RootLayout({
                 </p>
               </div>
               <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium text-slate-700">
-                <Link href="/explore" className="hover:text-[#064c44] hover:underline">Explore</Link>
-                <Link href="/tools/rent-estimator" className="hover:text-[#064c44] hover:underline">Rent Estimator</Link>
-                <Link href="/tools/hra-receipt" className="hover:text-[#064c44] hover:underline">HRA Receipts</Link>
-                <Link href="/landlord" className="hover:text-[#064c44] hover:underline">Landlords</Link>
-                <Link href="/sitemap" className="hover:text-[#064c44] hover:underline">Site Map</Link>
-                <Link href="/privacy" className="hover:text-[#064c44] hover:underline">Privacy &amp; DPDP</Link>
-                <Link href="/terms" className="hover:text-[#064c44] hover:underline">Terms</Link>
+                <Link href="/explore" className="hover:text-[#1e1b4b] hover:underline">Explore</Link>
+                <Link href="/tools/rent-estimator" className="hover:text-[#1e1b4b] hover:underline">Rent Estimator</Link>
+                <Link href="/tools/hra-receipt" className="hover:text-[#1e1b4b] hover:underline">HRA Receipts</Link>
+                <Link href="/landlord" className="hover:text-[#1e1b4b] hover:underline">Landlords</Link>
+                <Link href="/sitemap" className="hover:text-[#1e1b4b] hover:underline">Site Map</Link>
+                <Link href="/privacy" className="hover:text-[#1e1b4b] hover:underline">Privacy &amp; DPDP</Link>
+                <Link href="/terms" className="hover:text-[#1e1b4b] hover:underline">Terms</Link>
               </nav>
             </div>
           </footer>

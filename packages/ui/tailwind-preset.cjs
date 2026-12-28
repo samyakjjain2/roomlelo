@@ -4,15 +4,16 @@ module.exports = {
     extend: {
       colors: {
         brand: {
-          DEFAULT: '#0D9488',
-          strong: '#0F766E',
-          soft: '#CCFBF1',
-          50: '#F0FDFA',
-          100: '#CCFBF1',
-          500: '#14B8A6',
-          600: '#0D9488',
-          700: '#0F766E',
-          800: '#115E59',
+          DEFAULT: '#312E81',
+          strong: '#1E1B4B',
+          soft: '#EEF2FF',
+          50: '#EEF2FF',
+          100: '#E0E7FF',
+          500: '#6366F1',
+          600: '#4F46E5',
+          700: '#4338CA',
+          800: '#3730A3',
+          900: '#312E81',
         },
         accent: {
           DEFAULT: '#F59E0B',

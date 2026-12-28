@@ -83,12 +83,12 @@ const INDORE_METRO_PATH = [
   { lat: 22.6347, lng: 75.8065 },
 ];
 
-// Clean architectural map style keeping street names readable while letting teal/amber pins pop
+// Clean architectural map style keeping street names readable while letting indigo/amber pins pop
 const ROOMLELO_MAP_STYLE = [
   { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
   { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#cfe4f2' }] },
-  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#f3f6f4' }] },
+  { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#f2f4fa' }] },
 ];
 
 function loadGoogleMapsScript(apiKey: string): Promise<GoogleMapsApi> {
@@ -344,14 +344,14 @@ export function GoogleExploreMap({
             btn.type = 'button';
             btn.title = `${cluster.count} homes · From ${formatPinPrice(cluster.minRentPaise)}`;
             btn.className =
-              'flex flex-col items-center rounded-2xl border-2 border-white bg-[#085f55] px-3 py-1.5 text-white shadow-lg transition-transform hover:scale-110 cursor-pointer';
+              'flex flex-col items-center rounded-2xl border-2 border-white bg-[#312e81] px-3 py-1.5 text-white shadow-lg transition-transform hover:scale-110 cursor-pointer';
 
             const countSpan = document.createElement('span');
             countSpan.className = 'text-xs font-bold leading-none tabular-nums';
             countSpan.textContent = `${cluster.count} homes`;
 
             const priceSpan = document.createElement('span');
-            priceSpan.className = 'mt-0.5 text-[10px] font-medium text-teal-100 tabular-nums';
+            priceSpan.className = 'mt-0.5 text-[10px] font-medium text-indigo-100 tabular-nums';
             priceSpan.textContent = `from ${formatPinPrice(cluster.minRentPaise)}`;
 
             btn.appendChild(countSpan);
@@ -377,7 +377,7 @@ export function GoogleExploreMap({
             btn.type = 'button';
             btn.className = active
               ? 'inline-flex items-center gap-1 rounded-full border border-amber-600 bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 shadow-md ring-4 ring-amber-400/30 tabular-nums cursor-pointer'
-              : 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 shadow-md hover:border-[#085f55] tabular-nums cursor-pointer';
+              : 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 shadow-md hover:border-[#312e81] tabular-nums cursor-pointer';
 
             if (pin.instantVisitReady) {
               const bolt = document.createElement('span');
@@ -425,11 +425,11 @@ export function GoogleExploreMap({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#eef3f1]">
+    <div className="relative h-full w-full overflow-hidden bg-[#edf0f8]">
       <div ref={containerRef} className="h-full w-full" aria-label="Google Map of Indore listings" />
 
       {!mapReady && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#eef3f1]/80 text-xs font-semibold text-slate-700">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#edf0f8]/80 text-xs font-semibold text-slate-700">
           Loading Google Maps...
         </div>
       )}
@@ -464,7 +464,7 @@ export function GoogleExploreMap({
         <button
           type="button"
           onClick={resetIndore}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#064c44] shadow-sm hover:bg-[#e6f4f1]"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#1e1b4b] shadow-sm hover:bg-[#eef2ff]"
           title="Reset to Indore Overview"
           aria-label="Reset map view"
         >

@@ -64,7 +64,7 @@ export default function MyVisitsPage() {
           <Link
             href="/"
             aria-label="RoomLelo Home"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
           >
             <Home className="h-4 w-4" />
           </Link>
@@ -104,7 +104,7 @@ export default function MyVisitsPage() {
           <div className="space-y-3">
             {visits.map((v) => (
               <Link key={v.id} href={`/visits/${v.id}`}>
-                <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md sm:flex-row sm:items-center">
+                <Card className="flex flex-col justify-between gap-3 p-4 transition hover:border-indigo-300 hover:shadow-md sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={statusTone(v.status)}>{v.status.replaceAll('_', ' ')}</Badge>

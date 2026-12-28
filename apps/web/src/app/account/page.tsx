@@ -146,7 +146,7 @@ export default function AccountPage() {
 
   if (!ready || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f8f7] text-sm text-slate-600">
+      <div className="flex min-h-screen items-center justify-center bg-[#f6f7fb] text-sm text-slate-600">
         Loading your account...
       </div>
     );
@@ -184,8 +184,8 @@ export default function AccountPage() {
           : 'Signed In';
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7]">
-      <header className="sticky top-0 z-20 border-b border-slate-900/[0.06] bg-[#f6f8f7]/85 backdrop-blur-md">
+    <div className="min-h-screen bg-[#f6f7fb]">
+      <header className="sticky top-0 z-20 border-b border-slate-900/[0.06] bg-[#f6f7fb]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
@@ -197,7 +197,7 @@ export default function AccountPage() {
             </Link>
             <span className="text-slate-400">|</span>
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#085f55] text-white shadow-sm">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white shadow-sm">
                 <Home className="h-4 w-4" />
               </div>
               <span className="font-display text-sm font-extrabold tracking-[-0.02em] text-slate-950">
@@ -218,7 +218,7 @@ export default function AccountPage() {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         {statusMsg && (
-          <div className="rounded-xl border border-[#085f55]/25 bg-[#e6f4f1] px-4 py-3 text-xs font-semibold text-[#064c44]">
+          <div className="rounded-xl border border-[#312e81]/25 bg-[#eef2ff] px-4 py-3 text-xs font-semibold text-[#1e1b4b]">
             {statusMsg}
           </div>
         )}
@@ -246,7 +246,7 @@ export default function AccountPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral">
-                <UserCheck className="h-3.5 w-3.5 text-[#064c44]" />
+                <UserCheck className="h-3.5 w-3.5 text-[#1e1b4b]" />
                 Mode: {ROLE_LABELS[user.activeRole] ?? user.activeRole}
               </Badge>
             </div>
@@ -304,18 +304,18 @@ export default function AccountPage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group flex items-start justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#f9fbfa] p-3 transition hover:border-[#085f55]/40 hover:bg-white"
+                    className="group flex items-start justify-between gap-2 rounded-xl border border-slate-200/80 bg-[#f7f8fc] p-3 transition hover:border-[#312e81]/40 hover:bg-white"
                   >
                     <div className="flex items-start gap-2.5">
-                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#064c44]" />
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#1e1b4b]" />
                       <div>
-                        <div className="text-xs font-bold text-slate-900 group-hover:text-[#064c44]">
+                        <div className="text-xs font-bold text-slate-900 group-hover:text-[#1e1b4b]">
                           {item.label}
                         </div>
                         <div className="text-[11px] text-slate-600">{item.desc}</div>
                       </div>
                     </div>
-                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-[#064c44]" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-[#1e1b4b]" />
                   </Link>
                 );
               })}
@@ -328,7 +328,7 @@ export default function AccountPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#064c44]" />
+                <ShieldCheck className="h-4 w-4 text-[#1e1b4b]" />
                 <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
                   Privacy &amp; Data Preferences
                 </h2>
@@ -337,7 +337,7 @@ export default function AccountPage() {
                 Manage how RoomLelo uses your data under India&apos;s DPDP Act 2023.
               </p>
             </div>
-            <Link href="/privacy" className="text-xs font-semibold text-[#064c44] hover:underline">
+            <Link href="/privacy" className="text-xs font-semibold text-[#1e1b4b] hover:underline">
               Read Privacy Notice →
             </Link>
           </div>
@@ -350,12 +350,12 @@ export default function AccountPage() {
               return (
                 <div
                   key={p.key}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#f9fbfa] p-4"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#f7f8fc] p-4"
                 >
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       {isRequired || isGranted ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#064c44]" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#1e1b4b]" />
                       ) : (
                         <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-slate-600" />
                       )}
@@ -363,7 +363,7 @@ export default function AccountPage() {
                     </div>
                     <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{p.desc}</p>
                     {isOnDemand && !isGranted && p.whenNeeded && (
-                      <p className="mt-1 text-[11px] font-semibold text-[#064c44]">
+                      <p className="mt-1 text-[11px] font-semibold text-[#1e1b4b]">
                         {p.whenNeeded}
                       </p>
                     )}

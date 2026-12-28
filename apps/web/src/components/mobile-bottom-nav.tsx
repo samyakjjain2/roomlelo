@@ -34,7 +34,7 @@ export function MobileBottomNav() {
               key={item.href}
               href={item.href}
               className={`flex h-full flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
-                active ? 'text-[#085f55]' : 'text-slate-600 hover:text-slate-900'
+                active ? 'text-[#312e81]' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />

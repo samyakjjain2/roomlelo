@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-12 space-y-8">
       <div className="space-y-2">
-        <Link href="/" className="text-sm font-semibold text-teal-700 hover:underline">
+        <Link href="/" className="text-sm font-semibold text-indigo-800 hover:underline">
           ← Back to RoomLelo
         </Link>
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
@@ -67,7 +67,7 @@ export default function PrivacyPage() {
         <p>
           Under the Digital Personal Data Protection Act, 2023, you may view or withdraw optional
           consents at any time from your{' '}
-          <Link href="/account" className="text-teal-700 font-semibold hover:underline">
+          <Link href="/account" className="text-indigo-800 font-semibold hover:underline">
             Account &amp; Consents
           </Link>{' '}
           page, or request correction/deletion of your account data.

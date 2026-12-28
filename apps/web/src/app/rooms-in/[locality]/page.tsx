@@ -92,7 +92,7 @@ export default async function LocalitySeoPage({
             </Link>
           </div>
           <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-sm font-bold text-slate-900">RoomLelo</span>
@@ -101,7 +101,7 @@ export default async function LocalitySeoPage({
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-teal-700 to-emerald-600 p-6 text-white sm:flex-row sm:items-center sm:p-8">
+        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-indigo-800 to-emerald-600 p-6 text-white sm:flex-row sm:items-center sm:p-8">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-xs font-medium">
               <MapPin className="h-3.5 w-3.5" />
@@ -110,7 +110,7 @@ export default async function LocalitySeoPage({
             <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
               Verified Rooms &amp; Flats in {data.name}
             </h1>
-            <p className="text-sm text-teal-50/90">
+            <p className="text-sm text-indigo-50/90">
               Live freshness-checked homes with true monthly cost breakdowns and instant visits.
             </p>
           </div>
@@ -169,11 +169,11 @@ export default async function LocalitySeoPage({
                   <div key={axis} className="space-y-1">
                     <div className="flex justify-between font-medium text-slate-700">
                       <span>{axis}</span>
-                      <span className="font-bold text-[#064c44] tabular-nums">{val.toFixed(1)} / 5</span>
+                      <span className="font-bold text-[#1e1b4b] tabular-nums">{val.toFixed(1)} / 5</span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
                       <div
-                        className={`h-full rounded-full ${val >= 4.0 ? 'bg-[#085f55]' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
+                        className={`h-full rounded-full ${val >= 4.0 ? 'bg-[#312e81]' : val >= 3.3 ? 'bg-amber-500' : 'bg-orange-500'}`}
                         style={{ width: `${(val / 5) * 100}%` }}
                       />
                     </div>
@@ -201,7 +201,7 @@ export default async function LocalitySeoPage({
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-500"
+                        className="h-full rounded-full bg-gradient-to-r from-indigo-700 to-emerald-500"
                         style={{ width: `${Math.max(12, Math.round((b.median / maxMedian) * 100))}%` }}
                       />
                     </div>
@@ -209,7 +209,7 @@ export default async function LocalitySeoPage({
                 ))
               )}
             </div>
-            <Link href="/tools/rent-estimator" className="inline-block pt-1 text-xs font-semibold text-teal-700 hover:underline">
+            <Link href="/tools/rent-estimator" className="inline-block pt-1 text-xs font-semibold text-indigo-800 hover:underline">
               Check if a rent quote is fair →
             </Link>
           </Card>
@@ -228,7 +228,7 @@ export default async function LocalitySeoPage({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.listings.map((item) => (
             <Link key={item.id} href={`/listings/${item.slug}`}>
-              <Card className="flex h-full flex-col justify-between gap-3 p-4 transition hover:border-teal-300 hover:shadow-md">
+              <Card className="flex h-full flex-col justify-between gap-3 p-4 transition hover:border-indigo-300 hover:shadow-md">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <Badge tone={item.verificationTier === 'unverified' ? 'neutral' : 'verified'}>
@@ -259,7 +259,7 @@ export default async function LocalitySeoPage({
                       {formatInrFromPaise(item.rentMonthlyPaise + item.maintenancePaise)}/mo {item.electricityBasis === 'included_in_rent' ? '(incl. electricity)' : '+ electricity'}
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-teal-700">View →</span>
+                  <span className="text-xs font-semibold text-indigo-800">View →</span>
                 </div>
               </Card>
             </Link>
@@ -277,7 +277,7 @@ export default async function LocalitySeoPage({
               <Link
                 key={sib.slug}
                 href={`/rooms-in/${sib.slug}`}
-                className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800"
+                className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-900"
               >
                 {sib.name} ({sib.count})
               </Link>

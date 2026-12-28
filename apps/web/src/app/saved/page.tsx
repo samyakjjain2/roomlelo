@@ -161,7 +161,7 @@ function SavedContent() {
             </span>
           </div>
           <Link href="/" aria-label="RoomLelo Home" className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
               <Home className="h-4 w-4" />
             </div>
           </Link>
@@ -170,14 +170,14 @@ function SavedContent() {
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {toast && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-900">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             {toast}
           </div>
         )}
 
         {/* Side-by-Side Compare Matrix (MagicBricks P1 Pack) */}
         {compareItems.length >= 2 && (
-          <Card className="space-y-3 overflow-x-auto border-teal-200 p-5">
+          <Card className="space-y-3 overflow-x-auto border-indigo-200 p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-base font-bold text-slate-900">
                 Side-by-Side Comparison ({compareItems.length} Homes)
@@ -292,7 +292,7 @@ function SavedContent() {
                       </div>
                       <Link
                         href={`/listings/${item.slug}`}
-                        className="block font-display text-sm font-bold text-slate-900 hover:text-teal-700"
+                        className="block font-display text-sm font-bold text-slate-900 hover:text-indigo-800"
                       >
                         {item.title}
                       </Link>
@@ -336,7 +336,7 @@ function SavedContent() {
           <section className="space-y-4">
             <Card className="space-y-4 p-5">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-teal-600" />
+                <Bell className="h-4 w-4 text-indigo-700" />
                 <h2 className="font-display text-base font-bold text-slate-900">
                   New-Listing Alert
                 </h2>
@@ -352,7 +352,7 @@ function SavedContent() {
                       setLabelDirty(e.target.value.trim().length > 0);
                     }}
                     placeholder={`e.g. New homes in ${locality}`}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#085f55]"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]"
                   />
                 </div>
                 <div>
@@ -382,7 +382,7 @@ function SavedContent() {
                     step={2000}
                     value={maxRent}
                     onChange={(e) => setMaxRent(Number(e.target.value))}
-                    className="w-full accent-teal-700"
+                    className="w-full accent-indigo-800"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -404,11 +404,11 @@ function SavedContent() {
                   })}
                 </div>
                 <label className="flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={instantOnly} onChange={(e) => setInstantOnly(e.target.checked)} className="accent-teal-600" />
+                  <input type="checkbox" checked={instantOnly} onChange={(e) => setInstantOnly(e.target.checked)} className="accent-indigo-700" />
                   Instant Visit Ready only
                 </label>
                 <label className="flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={notifyWhatsapp} onChange={(e) => setNotifyWhatsapp(e.target.checked)} className="accent-teal-600" />
+                  <input type="checkbox" checked={notifyWhatsapp} onChange={(e) => setNotifyWhatsapp(e.target.checked)} className="accent-indigo-700" />
                   Notify instantly on WhatsApp
                 </label>
                 <Button type="submit" size="sm" variant="primary" className="w-full">

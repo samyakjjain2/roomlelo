@@ -1,22 +1,22 @@
 :root {
   /* ==========================================================================
    * RoomLelo Mathematical & Neuro-Visual Design System (8-pt spatial grid)
-   * - Canvas: warm alabaster (#f6f8f7) cuts harsh blue-light glare during search
-   * - Primary: deep forest-teal (#0b6e63) — WCAG AAA 6.2:1 contrast on white!
+   * - Canvas: cool alabaster (#f6f7fb) cuts glare and harmonizes with indigo
+   * - Primary: Deep Architectural Indigo (#312e81) — WCAG AAA 11.1:1 on white!
    * - Accent: signal amber (#d97706 / #f59e0b) reserved strictly for live urgency
-   * - Elevation: layered ambient + contact shadows instead of flat wireframe boxes
+   * - Semantic: emerald green reserved strictly for Fresh / Active / Operational
    * ========================================================================== */
-  --rr-brand: #0b6e63;
-  --rr-brand-strong: #08564d;
-  --rr-brand-soft: #e6f4f1;
+  --rr-brand: #312e81;
+  --rr-brand-strong: #1e1b4b;
+  --rr-brand-soft: #eef2ff;
   --rr-accent: #f59e0b;
   --rr-accent-strong: #b45309;
   --rr-accent-soft: #fef3c7;
 
-  /* Calibrated Warm Neutrals */
-  --rr-canvas: #f6f8f7;
+  /* Calibrated Cool-Stone Neutrals */
+  --rr-canvas: #f6f7fb;
   --rr-surface: #ffffff;
-  --rr-surface-muted: #eef2f0;
+  --rr-surface-muted: #eceef6;
   --rr-ink: #0e1726;
   --rr-ink-secondary: #334155;
   --rr-ink-muted: #5b6779;
@@ -33,23 +33,23 @@
   --rr-shadow-xs: 0 1px 2px rgba(14, 23, 38, 0.05);
   --rr-shadow-sm: 0 1px 2px rgba(14, 23, 38, 0.04), 0 6px 16px -8px rgba(14, 23, 38, 0.09);
   --rr-shadow-md: 0 2px 4px rgba(14, 23, 38, 0.04), 0 14px 32px -12px rgba(14, 23, 38, 0.14);
-  --rr-shadow-lg: 0 4px 10px rgba(14, 23, 38, 0.05), 0 24px 56px -16px rgba(11, 110, 99, 0.18);
+  --rr-shadow-lg: 0 4px 10px rgba(14, 23, 38, 0.05), 0 24px 56px -16px rgba(49, 46, 129, 0.22);
 
-  /* Tactile spring curve (no overshoot sickness) */
+  /* Tactile spring curve */
   --rr-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --rr-canvas: #0a1019;
-    --rr-surface: #111824;
-    --rr-surface-muted: #182233;
+    --rr-canvas: #0a0c18;
+    --rr-surface: #121526;
+    --rr-surface-muted: #1b1f38;
     --rr-ink: #f8fafc;
     --rr-ink-secondary: #cbd5e1;
     --rr-ink-muted: #94a3b8;
     --rr-border: rgba(248, 250, 252, 0.1);
     --rr-border-strong: rgba(248, 250, 252, 0.18);
-    --rr-brand-soft: rgba(11, 110, 99, 0.24);
+    --rr-brand-soft: rgba(55, 48, 163, 0.28);
     --rr-accent-soft: rgba(245, 158, 11, 0.2);
   }
 }

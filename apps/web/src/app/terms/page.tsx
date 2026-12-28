@@ -25,7 +25,7 @@ const TOC = [
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#f6f8f7] px-4 py-8 sm:px-6">
+    <div className="min-h-screen bg-[#f6f7fb] px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-4xl space-y-8">
         <header className="flex items-center justify-between">
           <Link
@@ -36,7 +36,7 @@ export default function TermsPage() {
             Back to RoomLelo
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#085f55] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white">
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-sm font-extrabold text-slate-950">RoomLelo</span>
@@ -44,7 +44,7 @@ export default function TermsPage() {
         </header>
 
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#085f55]/25 bg-[#e6f4f1] px-3 py-1 text-xs font-semibold text-[#064c44]">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#312e81]/25 bg-[#eef2ff] px-3 py-1 text-xs font-semibold text-[#1e1b4b]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Indore Pilot · Landlord &amp; Tenant Agreement
           </div>
@@ -78,7 +78,7 @@ export default function TermsPage() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="font-medium text-[#064c44] underline-offset-2 hover:underline"
+                className="font-medium text-[#1e1b4b] underline-offset-2 hover:underline"
               >
                 {item.label}
               </a>
@@ -101,7 +101,7 @@ export default function TermsPage() {
               RoomLelo does not own, manage, lease, or sub-lease listed properties and is not a
               party to the rental/leave-and-license agreement executed between a Landlord and a
               Tenant. By accessing or using RoomLelo, you agree to these Terms and our{' '}
-              <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+              <Link href="/privacy" className="font-semibold text-[#1e1b4b] hover:underline">
                 Privacy Policy (DPDP Act 2023)
               </Link>
               .
@@ -281,11 +281,11 @@ export default function TermsPage() {
               <li>
                 <strong>Documentation Help:</strong> RoomLelo provides free browser-based utilities
                 (such as the{' '}
-                <Link href="/tools/hra-receipt" className="font-semibold text-[#064c44] hover:underline">
+                <Link href="/tools/hra-receipt" className="font-semibold text-[#1e1b4b] hover:underline">
                   HRA Rent Receipt Generator
                 </Link>{' '}
                 updated for the Income-tax Act, 2025 &amp; Form 124, and the{' '}
-                <Link href="/tools/rent-estimator" className="font-semibold text-[#064c44] hover:underline">
+                <Link href="/tools/rent-estimator" className="font-semibold text-[#1e1b4b] hover:underline">
                   Fair Rent Estimator
                 </Link>
                 ). These tools are informational and do not constitute legal or tax advice.
@@ -359,7 +359,7 @@ export default function TermsPage() {
           </h2>
           <p>
             Email:{' '}
-            <a href="mailto:grievance@roomlelo.in" className="font-semibold text-[#064c44] hover:underline">
+            <a href="mailto:grievance@roomlelo.in" className="font-semibold text-[#1e1b4b] hover:underline">
               grievance@roomlelo.in
             </a>{' '}
             · Location: Indore, Madhya Pradesh, India
@@ -367,7 +367,7 @@ export default function TermsPage() {
           <p className="text-xs text-slate-600">
             Response SLA: Acknowledgement within 48 hours · Resolution target within 15 business
             days. See also our{' '}
-            <Link href="/privacy" className="font-semibold text-[#064c44] hover:underline">
+            <Link href="/privacy" className="font-semibold text-[#1e1b4b] hover:underline">
               Privacy Policy (DPDP Act 2023)
             </Link>
             .

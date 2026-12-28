@@ -124,7 +124,7 @@ export default function LiveVisitTrackerPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-6 text-center">
         <p className="text-sm font-semibold text-slate-900">{loadError}</p>
-        <Link href="/visits" className="text-xs font-semibold text-[#064c44] hover:underline">
+        <Link href="/visits" className="text-xs font-semibold text-[#1e1b4b] hover:underline">
           ← Back to My Visits
         </Link>
       </div>
@@ -170,18 +170,18 @@ export default function LiveVisitTrackerPage({
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
         {toast && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-medium text-indigo-950">
             {toast}
           </div>
         )}
 
         {/* Uber-Style Live Route Visual */}
         <Card className="overflow-hidden">
-          <div className="relative flex h-56 flex-col justify-between bg-[#e9f2ef] p-5 sm:h-64">
+          <div className="relative flex h-56 flex-col justify-between bg-[#e8ebf7] p-5 sm:h-64">
             <svg className="pointer-events-none absolute inset-0 h-full w-full">
               <defs>
                 <pattern id="track-grid" width="36" height="36" patternUnits="userSpaceOnUse">
-                  <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#d4e2dd" strokeWidth="1" />
+                  <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#d5d9ec" strokeWidth="1" />
                 </pattern>
               </defs>
               <rect width="100%" height="100%" fill="url(#track-grid)" />
@@ -191,7 +191,7 @@ export default function LiveVisitTrackerPage({
                 y1="52%"
                 x2="85%"
                 y2="52%"
-                stroke="#0d9488"
+                stroke="#4338ca"
                 strokeWidth="4"
                 strokeDasharray="8 8"
                 strokeLinecap="round"
@@ -230,10 +230,10 @@ export default function LiveVisitTrackerPage({
               {/* Property Destination Pin */}
               <div style={{ left: '85%' }} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2">
                 <div className="flex flex-col items-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-teal-600 text-white shadow-lg">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-indigo-700 text-white shadow-lg">
                     <Home className="h-5 w-5" />
                   </div>
-                  <span className="mt-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-teal-800 shadow">
+                  <span className="mt-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-indigo-900 shadow">
                     {visit.propertyName}
                   </span>
                 </div>
@@ -242,7 +242,7 @@ export default function LiveVisitTrackerPage({
 
             <div className="relative z-10 flex items-center justify-between text-[11px] font-medium text-slate-600">
               <span className="flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-teal-600" />
+                <MapPin className="h-3.5 w-3.5 text-indigo-700" />
                 {visit.locality}
               </span>
               <span className="tabular-nums">{formatInrFromPaise(visit.rentMonthlyPaise)}/mo</span>
@@ -255,12 +255,12 @@ export default function LiveVisitTrackerPage({
               {TIMELINE_STEPS.map((s, idx) => (
                 <div key={s.key} className="text-center">
                   <div
-                    className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${idx <= currentIdx ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-500'
+                    className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${idx <= currentIdx ? 'bg-indigo-700 text-white' : 'bg-slate-200 text-slate-500'
                       }`}
                   >
                     {idx < currentIdx ? '✓' : idx + 1}
                   </div>
-                  <div className={`text-[10px] font-semibold ${idx <= currentIdx ? 'text-teal-800' : 'text-slate-400'}`}>
+                  <div className={`text-[10px] font-semibold ${idx <= currentIdx ? 'text-indigo-900' : 'text-slate-400'}`}>
                     {s.label}
                   </div>
                 </div>
@@ -274,7 +274,7 @@ export default function LiveVisitTrackerPage({
           <Card className="space-y-3 p-5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                <ShieldCheck className="h-4 w-4 text-teal-600" />
+                <ShieldCheck className="h-4 w-4 text-indigo-700" />
                 4-Digit Entry OTP
               </span>
               <Badge tone="verified">Seeker Only</Badge>
@@ -329,8 +329,8 @@ export default function LiveVisitTrackerPage({
             </h2>
             <p className="text-[11px] text-slate-500">
               Walk through the entire Uber-style dispatch here — or open{' '}
-              <Link href="/landlord" className="font-semibold text-teal-700 underline">/landlord</Link> and{' '}
-              <Link href="/captain" className="font-semibold text-teal-700 underline">/captain</Link> in separate tabs!
+              <Link href="/landlord" className="font-semibold text-indigo-800 underline">/landlord</Link> and{' '}
+              <Link href="/captain" className="font-semibold text-indigo-800 underline">/captain</Link> in separate tabs!
             </p>
 
             {visit.status === 'requested' && (
@@ -400,7 +400,7 @@ export default function LiveVisitTrackerPage({
                     </Button>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px] text-teal-900">
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-950">
                     Waiting for your assigned Visit Captain&apos;s live GPS updates. Check-in unlocks automatically within 100m.
                   </div>
                 )}
@@ -411,7 +411,7 @@ export default function LiveVisitTrackerPage({
                     value={otpInput}
                     onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder={visit.entryOtp ?? '4-digit OTP'}
-                    className="w-32 rounded-xl border border-slate-300 px-3 py-2 text-center font-mono text-sm font-bold focus:border-[#085f55]"
+                    className="w-32 rounded-xl border border-slate-300 px-3 py-2 text-center font-mono text-sm font-bold focus:border-[#312e81]"
                   />
                   <Button
                     variant="primary"
