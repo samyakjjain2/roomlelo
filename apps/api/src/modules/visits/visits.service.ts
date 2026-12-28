@@ -382,6 +382,12 @@ export class VisitsService implements OnModuleInit {
     const otpPlain = String(randomInt(1000, 10000));
     const otpHash = hmacOtpHex(otpPlain, `visit:${id}`);
     const start = input.scheduledStart ? new Date(input.scheduledStart) : new Date(Date.now() + 25 * 60000);
+    if (!Number.isFinite(start.getTime())) {
+      throw new BadRequestException({
+        code: 'INVALID_SCHEDULED_START',
+        message: 'Preferred visit time must be a valid ISO date/time.',
+      });
+    }
     const end = new Date(start.getTime() + 45 * 60000);
     const nowIso = new Date().toISOString();
 
@@ -694,6 +700,10 @@ export class VisitsService implements OnModuleInit {
     }
     if (d.status !== 'offered') {
       throw new BadRequestException({ code: 'DISPATCH_ALREADY_HANDLED', message: 'Offer already responded' });
+    }
+    if (d.expiresAt && new Date(d.expiresAt).getTime() < Date.now()) {
+      d.status = 'expired';
+      throw new BadRequestException({ code: 'DISPATCH_EXPIRED', message: 'Dispatch offer has expired.' });
     }
 
     const visit = this.getInternal(d.visitRequestId);

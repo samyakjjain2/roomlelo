@@ -76,6 +76,7 @@ export class HealthService {
     const start = Date.now();
     const redis = new Redis(url, {
       connectTimeout: 1200,
+      commandTimeout: 1200,
       maxRetriesPerRequest: 0,
       lazyConnect: true,
       retryStrategy: () => null,
@@ -103,7 +104,8 @@ export class HealthService {
     if (!host) {
       return { status: 'down', detail: 'not configured' };
     }
-    const port = this.config.get<string>('TYPESENSE_PORT') ?? '8108';
+    const rawPort = this.config.get<string>('TYPESENSE_PORT')?.trim();
+    const port = rawPort && /^\d+$/.test(rawPort) ? rawPort : '8108';
     const rawProto = (this.config.get<string>('TYPESENSE_PROTOCOL') ?? 'http').toLowerCase();
     const protocol = rawProto === 'https' ? 'https' : 'http';
     const apiKey = this.config.get<string>('TYPESENSE_API_KEY')?.trim();

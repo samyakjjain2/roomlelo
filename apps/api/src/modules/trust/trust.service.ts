@@ -297,10 +297,16 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
 
     if (this.db.isConnected) {
       const dbResolverId = UUID_RE.test(adminId) ? adminId : null;
-      await this.db.query(
-        `UPDATE reports_flags SET status = $2, resolved_by = $3, resolved_at = $4 WHERE id = $1`,
+      const upd = await this.db.query(
+        `UPDATE reports_flags SET status = $2, resolved_by = $3, resolved_at = $4 WHERE id = $1 AND status = 'open'`,
         [report.id, nextStatus, dbResolverId, resolvedAt],
       );
+      if (upd.rowCount === 0) {
+        throw new ConflictException({
+          code: 'REPORT_ALREADY_RESOLVED',
+          message: 'Report was already resolved by another reviewer.',
+        });
+      }
     }
 
     report.status = nextStatus;
@@ -373,7 +379,9 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
       if (item.status !== 'active_verified' && item.status !== 'stale_warning') continue;
       checked += 1;
 
-      const last = item.lastConfirmedAt ? new Date(item.lastConfirmedAt).getTime() : 0;
+      if (!item.lastConfirmedAt) continue;
+      const last = new Date(item.lastConfirmedAt).getTime();
+      if (!Number.isFinite(last)) continue;
       const ageDays = (Date.now() - last) / (86400 * 1000);
 
       if (ageDays >= 9) {

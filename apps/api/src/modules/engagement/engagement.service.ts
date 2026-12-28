@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import type {
   CreateSearchAlertRequest,
   ListingSummary,
@@ -94,7 +94,7 @@ export class EngagementService implements OnModuleInit {
           saved = false;
         } else {
           if (!isSaveable) {
-            throw new NotFoundException({
+            throw new ConflictException({
               code: 'LISTING_UNAVAILABLE',
               message: 'Only active listings can be shortlisted.',
             });
@@ -120,7 +120,7 @@ export class EngagementService implements OnModuleInit {
       saved = false;
     } else {
       if (!isSaveable) {
-        throw new NotFoundException({
+        throw new ConflictException({
           code: 'LISTING_UNAVAILABLE',
           message: 'Only active listings can be shortlisted.',
         });
@@ -149,7 +149,10 @@ export class EngagementService implements OnModuleInit {
     const results: ListingSummary[] = [];
     for (const id of ids) {
       try {
-        results.push(this.inventory.findByIdOrSlug(id));
+        const listing = this.inventory.findByIdOrSlug(id);
+        if (listing.status === 'active_verified' || listing.status === 'stale_warning') {
+          results.push(listing);
+        }
       } catch {
         // Skip deleted listings safely
       }

@@ -302,6 +302,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       const otpHash = hmacOtpHex(otpPlain, `offer:${offerId}`);
       const nowIso = new Date().toISOString();
       const moveInDate = input.moveInDate ?? new Date(Date.now() + 7 * 86400 * 1000).toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(moveInDate) || !Number.isFinite(Date.parse(`${moveInDate}T00:00:00Z`))) {
+        throw new BadRequestException({
+          code: 'INVALID_MOVE_IN_DATE',
+          message: 'moveInDate must be a valid YYYY-MM-DD date.',
+        });
+      }
       const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
       const { orderId: pgOrderId } = await createRazorpayOrder({
         offerId,
@@ -855,6 +861,11 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         await client.query(
           `UPDATE offers SET status = 'settled', move_in_confirmed_at = NOW() WHERE id = $1`,
           [offer.id],
+        );
+        // Unlock direct phone/email sharing in the chat thread once booking settles
+        await client.query(
+          `UPDATE chat_threads SET contact_unlocked = TRUE WHERE listing_id = $1 AND seeker_id = $2`,
+          [offer.listingId, offer.seekerId],
         );
 
         return {

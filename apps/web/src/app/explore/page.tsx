@@ -42,6 +42,7 @@ const BHK_CHIPS: Array<{ key: BhkType | 'all'; label: string }> = [
   { key: '1bhk', label: '1BHK' },
   { key: '2bhk', label: '2BHK' },
   { key: '3bhk', label: '3BHK' },
+  { key: '4bhk_plus', label: '4BHK+' },
 ];
 
 const VALID_BHK = new Set<string>(['private_room', '1rk', '1bhk', '2bhk', '3bhk', '4bhk_plus']);
@@ -104,6 +105,7 @@ function ExploreContent() {
   const [searchData, setSearchData] = useState<SearchListingsResponse | null>(null);
   const [mapData, setMapData] = useState<MapClustersResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<ListingSummary | null>(null);
@@ -183,6 +185,7 @@ function ExploreContent() {
     const timer = setTimeout(() => {
       void (async () => {
         setLoading(true);
+        setFetchError(false);
         try {
           const listQs = buildQueryString(searchByMap);
           const mapQs = `${buildQueryString(false)}&zoom=${viewport.zoom}`;
@@ -190,11 +193,15 @@ function ExploreContent() {
             fetch(`${API_BASE}/api/v1/search/listings?${listQs}`, { signal: controller.signal }),
             fetch(`${API_BASE}/api/v1/search/map-clusters?${mapQs}`, { signal: controller.signal }),
           ]);
-          if (listRes.ok) setSearchData((await listRes.json()) as SearchListingsResponse);
+          if (listRes.ok) {
+            setSearchData((await listRes.json()) as SearchListingsResponse);
+          } else {
+            setFetchError(true);
+          }
           if (mapRes.ok) setMapData((await mapRes.json()) as MapClustersResponse);
         } catch (err) {
           if ((err as { name?: string })?.name !== 'AbortError') {
-            // Keep last valid results on transient network errors
+            setFetchError(true);
           }
         } finally {
           if (!controller.signal.aborted) setLoading(false);
@@ -344,7 +351,7 @@ function ExploreContent() {
                     key={s.name}
                     type="button"
                     onMouseDown={() => {
-                      setQuery(s.name.split(' ')[0] ?? s.name);
+                      setQuery(s.name);
                       setViewport((vp) => ({ ...vp, centerLat: s.lat, centerLng: s.lng, zoom: 14 }));
                       setShowSuggestions(false);
                     }}
@@ -479,6 +486,11 @@ function ExploreContent() {
                       </Link>
                     ))}
                   </div>
+                </div>
+              )}
+              {fetchError && !loading && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-900">
+                  Could not load live listings right now. Please try again in a moment.
                 </div>
               )}
               {searchData?.items.map((item) => {

@@ -30,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let localitySlugs = [...INDORE_LOCALITY_SLUGS];
   try {
     const locRes = await fetch(`${API_BASE}/api/v1/localities`, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(8000),
       cache: 'no-store',
     });
     if (locRes.ok) {
@@ -54,7 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Include every verified active listing
   try {
     const listRes = await fetch(`${API_BASE}/api/v1/listings`, {
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(8000),
       cache: 'no-store',
     });
     if (listRes.ok) {

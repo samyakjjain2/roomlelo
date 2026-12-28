@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isIP as netIsIp } from 'node:net';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
@@ -391,8 +392,8 @@ export class AuthStore implements OnModuleInit {
     userAgent?: string;
   }): Promise<ConsentRecord> {
     if (this.mode === 'postgres' && this.pool) {
-      const firstIp = input.ipAddress?.split(',')[0]?.trim() ?? '';
-      const validIp = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]+)$/.test(firstIp) ? firstIp : null;
+      const firstIp = input.ipAddress?.split(',')[0]?.trim().replace(/^::ffff:/i, '') ?? '';
+      const validIp = netIsIp(firstIp) ? firstIp : null;
       const res = await this.pool.query<{
         id: string;
         user_id: string;
@@ -572,6 +573,25 @@ export class AuthStore implements OnModuleInit {
     if (!rec) return null;
     rec.attempts += 1;
     return rec;
+  }
+
+  async invalidateOtpChallenge(phoneE164: string): Promise<void> {
+    // Expire the active OTP hash WITHOUT deleting the row so send_count / window_start rate limits survive
+    if (this.mode === 'postgres' && this.pool) {
+      await this.pool.query(
+        `UPDATE otp_challenges
+         SET otp_hash = '', expires_at = to_timestamp(0), attempts = 0, updated_at = NOW()
+         WHERE phone_e164 = $1`,
+        [phoneE164],
+      );
+      return;
+    }
+    const rec = this.memOtpChallenges.get(phoneE164);
+    if (rec) {
+      rec.otpHash = '';
+      rec.expiresAt = 0;
+      rec.attempts = 0;
+    }
   }
 
   async deleteOtpChallenge(phoneE164: string): Promise<void> {

@@ -9,7 +9,7 @@ import type {
   SearchListingsResponse,
   SearchSort,
 } from '@roomrenter/contracts';
-import { computeH3Indices } from '@roomrenter/geo-utils';
+import { computeH3Indices, normalizeLocalityHubName } from '@roomrenter/geo-utils';
 import { InventoryStore } from '../inventory/inventory.store';
 
 export interface SearchFilterInput {
@@ -37,9 +37,7 @@ export interface SearchFilterInput {
 }
 
 function hubName(locality: string): string {
-  const lower = locality.toLowerCase();
-  if (lower.includes('palasia')) return 'Palasia';
-  return locality.trim();
+  return normalizeLocalityHubName(locality);
 }
 
 function toLocalitySlug(name: string): string {

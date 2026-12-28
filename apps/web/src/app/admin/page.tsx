@@ -71,28 +71,36 @@ export default function AdminConsolePage() {
 
   const load = useCallback(async () => {
     setError(null);
-    const res = await apiFetch('/api/v1/admin/overview');
-    if (res.status === 403) {
-      setError('Admin or Trust & Safety role required. Add your email to ADMIN_EMAILS (or phone to ADMIN_PHONES) on Render and sign in again.');
-      return;
-    }
-    if (res.ok) {
-      setData((await res.json()) as AdminOverviewResponse);
-    }
-    const fRes = await apiFetch('/api/v1/admin/funnel?days=30');
-    if (fRes.ok) {
-      setFunnel((await fRes.json()) as FunnelResponse);
-    }
-    const iRes = await apiFetch('/api/v1/admin/integrations');
-    if (iRes.ok) {
-      setIntegrations((await iRes.json()) as IntegrationsStatus);
+    try {
+      const res = await apiFetch('/api/v1/admin/overview');
+      if (res.status === 403) {
+        setError('Admin or Trust & Safety role required. Add your email to ADMIN_EMAILS (or phone to ADMIN_PHONES) on Render and sign in again.');
+        return;
+      }
+      if (res.ok) {
+        setData((await res.json()) as AdminOverviewResponse);
+      } else {
+        setError('Could not load admin overview right now. Please retry.');
+      }
+      const [fRes, iRes] = await Promise.all([
+        apiFetch('/api/v1/admin/funnel?days=30').catch(() => null),
+        apiFetch('/api/v1/admin/integrations').catch(() => null),
+      ]);
+      if (fRes?.ok) {
+        setFunnel((await fRes.json()) as FunnelResponse);
+      }
+      if (iRes?.ok) {
+        setIntegrations((await iRes.json()) as IntegrationsStatus);
+      }
+    } catch {
+      setError('Network error loading admin console. Please retry.');
     }
   }, [apiFetch]);
 
   useEffect(() => {
     if (!ready) return;
     if (!user) {
-      router.replace('/login');
+      router.replace('/login?next=/admin');
       return;
     }
     if (isAdmin) void load();
@@ -108,7 +116,7 @@ export default function AdminConsolePage() {
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!res.ok) {
-        const b = (await res.json()) as { message?: string };
+        const b = (await res.json().catch(() => ({}))) as { message?: string };
         throw new Error(b.message ?? 'Action failed');
       }
       if (note) setToast(note);
@@ -136,6 +144,8 @@ export default function AdminConsolePage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Freshness sweep failed.');
       }
+    } catch {
+      setToast('Network error running freshness sweep.');
     } finally {
       setBusy(false);
     }

@@ -47,9 +47,8 @@ async function fetchListing(slug: string): Promise<ListingSummary | null> {
 
 async function fetchSimilar(locality: string, excludeId: string): Promise<ListingSummary[]> {
   try {
-    const hub = locality.split(' ')[0] ?? locality;
     const res = await fetch(
-      `${API_BASE}/api/v1/search/listings?q=${encodeURIComponent(hub)}&limit=4`,
+      `${API_BASE}/api/v1/search/listings?q=${encodeURIComponent(locality)}&limit=4`,
       { cache: 'no-store' },
     );
     if (!res.ok) return [];

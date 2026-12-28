@@ -17,8 +17,10 @@ function parseFiniteNum(val?: string): number | undefined {
 
 function parseBbox(val?: string) {
   if (!val) return undefined;
-  const parts = val.split(',').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return undefined;
+  const rawParts = val.split(',').map((s) => s.trim());
+  if (rawParts.length !== 4 || rawParts.some((s) => s === '')) return undefined;
+  const parts = rawParts.map(Number);
+  if (parts.some((n) => !Number.isFinite(n))) return undefined;
   const [swLng, swLat, neLng, neLat] = parts as [number, number, number, number];
   if (
     swLng < -180 || swLng > 180 ||

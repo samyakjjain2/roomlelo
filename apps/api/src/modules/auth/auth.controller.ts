@@ -214,6 +214,14 @@ export class AuthController {
     @Req() req: RequestMeta,
     @Res({ passthrough: true }) res: ResponseMeta,
   ) {
+    const rawBodyToken =
+      body && typeof body === 'object' ? (body as { refreshToken?: unknown }).refreshToken : undefined;
+    if (rawBodyToken !== undefined && (typeof rawBodyToken !== 'string' || rawBodyToken.length < 16)) {
+      throw new UnauthorizedException({
+        code: 'REFRESH_INVALID',
+        message: 'Provided refresh token format is invalid.',
+      });
+    }
     const parsed = RefreshTokenRequestSchema.safeParse(body ?? {});
     const token = parsed.success ? parsed.data.refreshToken : readCookie(req, REFRESH_COOKIE_NAME);
     if (!token) {
@@ -236,11 +244,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: ResponseMeta,
   ) {
     const parsed = RefreshTokenRequestSchema.safeParse(body ?? {});
-    const token = parsed.success ? parsed.data.refreshToken : readCookie(req, REFRESH_COOKIE_NAME);
+    const bodyToken = parsed.success ? parsed.data.refreshToken : undefined;
+    const cookieToken = readCookie(req, REFRESH_COOKIE_NAME);
     clearRefreshCookie(res);
-    if (token) {
-      await this.authService.logout(token);
-    }
+    if (bodyToken) await this.authService.logout(bodyToken);
+    if (cookieToken && cookieToken !== bodyToken) await this.authService.logout(cookieToken);
     return { ok: true };
   }
 

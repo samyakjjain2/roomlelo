@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -162,19 +163,23 @@ export class InventoryController {
   @ApiOperation({ summary: 'Approve pending listing to active_verified (admin in prod; dev fast-track enabled)' })
   approve(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
     if (process.env.NODE_ENV === 'production' && !isAdminUser(user)) {
-      throw new BadRequestException({
+      throw new ForbiddenException({
         code: 'APPROVAL_REQUIRES_ADMIN',
         message: 'Only Trust & Safety admins can approve listings in production.',
       });
     }
-    if (!isAdminUser(user)) {
-      const listing = this.store.findByIdOrSlug(id);
-      if (listing.ownerId !== user.sub) {
-        throw new BadRequestException({
-          code: 'APPROVAL_FORBIDDEN',
-          message: 'You can only approve your own listing in development mode.',
-        });
-      }
+    const listing = this.store.findByIdOrSlug(id);
+    if (!isAdminUser(user) && listing.ownerId !== user.sub) {
+      throw new ForbiddenException({
+        code: 'APPROVAL_FORBIDDEN',
+        message: 'You can only approve your own listing in development mode.',
+      });
+    }
+    if (listing.status === 'reserved' || listing.status === 'occupied') {
+      throw new BadRequestException({
+        code: 'INVALID_APPROVAL_STATE',
+        message: `Cannot approve listing while status is "${listing.status}".`,
+      });
     }
     return this.store.approve(id);
   }

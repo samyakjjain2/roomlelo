@@ -162,8 +162,8 @@ export class AuthService {
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthSessionResponse> {
     const challenge = await this.store.getAndIncrementOtpChallenge(input.phoneE164);
-    if (!challenge || challenge.expiresAt < Date.now()) {
-      await this.store.deleteOtpChallenge(input.phoneE164);
+    if (!challenge || !challenge.otpHash || challenge.expiresAt < Date.now()) {
+      if (challenge) await this.store.invalidateOtpChallenge(input.phoneE164);
       throw new BadRequestException({
         code: 'OTP_EXPIRED',
         message: 'OTP expired or not requested. Please resend OTP.',
@@ -171,7 +171,7 @@ export class AuthService {
     }
 
     if (challenge.attempts > OTP_MAX_ATTEMPTS) {
-      await this.store.deleteOtpChallenge(input.phoneE164);
+      await this.store.invalidateOtpChallenge(input.phoneE164);
       throw new BadRequestException({
         code: 'OTP_MAX_ATTEMPTS',
         message: 'Too many invalid attempts. Please request a new OTP.',
@@ -186,7 +186,7 @@ export class AuthService {
       });
     }
 
-    await this.store.deleteOtpChallenge(input.phoneE164);
+    await this.store.invalidateOtpChallenge(input.phoneE164);
 
     const user = await this.store.findOrCreateByPhone(input.phoneE164, input.fullName);
 
@@ -285,8 +285,8 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     const challengeKey = `email:${email}`;
     const challenge = await this.store.getAndIncrementOtpChallenge(challengeKey);
-    if (!challenge || challenge.expiresAt < Date.now()) {
-      await this.store.deleteOtpChallenge(challengeKey);
+    if (!challenge || !challenge.otpHash || challenge.expiresAt < Date.now()) {
+      if (challenge) await this.store.invalidateOtpChallenge(challengeKey);
       throw new BadRequestException({
         code: 'OTP_EXPIRED',
         message: 'OTP expired or not requested. Please resend OTP.',
@@ -294,7 +294,7 @@ export class AuthService {
     }
 
     if (challenge.attempts > OTP_MAX_ATTEMPTS) {
-      await this.store.deleteOtpChallenge(challengeKey);
+      await this.store.invalidateOtpChallenge(challengeKey);
       throw new BadRequestException({
         code: 'OTP_MAX_ATTEMPTS',
         message: 'Too many invalid attempts. Please request a new OTP.',
@@ -309,7 +309,7 @@ export class AuthService {
       });
     }
 
-    await this.store.deleteOtpChallenge(challengeKey);
+    await this.store.invalidateOtpChallenge(challengeKey);
 
     const user = await this.store.findOrCreateByEmail(email, input.fullName);
 

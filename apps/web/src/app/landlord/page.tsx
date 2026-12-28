@@ -387,7 +387,7 @@ export default function LandlordDashboardPage() {
             {/* Listings */}
             <div className="grid gap-4 md:grid-cols-2">
               {filteredItems.map((item) => {
-                const thumb = item.media[0]?.url;
+                const thumb = item.media.find((m) => m.kind !== 'video_walkthrough')?.url;
                 const freshnessColor =
                   item.freshnessScore >= 80
                     ? 'bg-emerald-500'

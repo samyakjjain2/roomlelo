@@ -63,6 +63,7 @@ export default function CaptainAppPage() {
       router.replace('/login');
       return;
     }
+    if (roleDenied) return;
     void fetch(`${API_BASE}/api/v1/health`)
       .then((r) => (r.ok ? r.json() : null))
       .then((h: { devHelpersEnabled?: boolean } | null) => {
@@ -70,7 +71,6 @@ export default function CaptainAppPage() {
       })
       .catch(() => undefined);
     void loadDash();
-    if (roleDenied) return;
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || !document.hidden) {
         void loadDash();
@@ -101,6 +101,8 @@ export default function CaptainAppPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not update duty status.');
       }
+    } catch {
+      setToast('Network error updating duty status.');
     } finally {
       setBusy(false);
     }

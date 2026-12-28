@@ -16,6 +16,7 @@ const fetchLocality = cache(async (slug: string): Promise<LocalityPageResponse |
   try {
     const res = await fetch(`${API_BASE}/api/v1/localities/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
     return (await res.json()) as LocalityPageResponse;
