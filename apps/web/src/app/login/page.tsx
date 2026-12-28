@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Home } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Home, RefreshCw } from 'lucide-react';
 import { Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
@@ -16,6 +16,8 @@ interface GoogleIdentityApi {
         client_id: string;
         callback: (response: { credential?: string }) => void;
         auto_select?: boolean;
+        ux_mode?: 'popup' | 'redirect';
+        context?: 'signin' | 'signup' | 'use';
       }) => void;
       renderButton: (
         parent: HTMLElement,
@@ -33,6 +35,14 @@ interface GoogleIdentityApi {
   };
 }
 
+function detectInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /\b(Instagram|FBAN|FBAV|FB_IAB|Line|Twitter|Snapchat|MicroMessenger|WebView)\b|;\s*wv\)/i.test(
+    ua,
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { user, loginWithGoogle } = useAuth();
@@ -40,13 +50,16 @@ export default function LoginPage() {
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const consentsRef = useRef({ core: true, marketing: false });
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleLoaded, setGoogleLoaded] = useState(false);
+  const [googleStalled, setGoogleStalled] = useState(false);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
   const [coreConsent, setCoreConsent] = useState(true);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const [safeNext, setSafeNext] = useState('/account');
 
   useEffect(() => {
+    setIsInAppBrowser(detectInAppBrowser());
     const raw = new URLSearchParams(window.location.search).get('next') ?? '';
     if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) {
       setSafeNext(raw);
@@ -64,14 +77,18 @@ export default function LoginPage() {
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || user) return;
     let cancelled = false;
+    let pollTimer: number | undefined;
+    let stallTimer: number | undefined;
 
-    const renderGoogleButton = () => {
-      if (cancelled || !googleBtnRef.current) return;
+    const renderGoogleButton = (): boolean => {
+      if (cancelled || !googleBtnRef.current) return false;
       const gsi = (window as unknown as { google?: GoogleIdentityApi }).google;
-      if (!gsi?.accounts?.id) return;
+      if (!gsi?.accounts?.id) return false;
 
       gsi.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
+        ux_mode: 'popup',
+        context: 'signin',
         callback: (response) => {
           const credential = response?.credential;
           if (!credential) {
@@ -101,55 +118,93 @@ export default function LoginPage() {
         },
       });
 
+      const containerWidth = googleBtnRef.current.clientWidth || 280;
+      const buttonWidth = Math.min(356, Math.max(200, containerWidth));
+
       googleBtnRef.current.innerHTML = '';
       gsi.accounts.id.renderButton(googleBtnRef.current, {
         theme: 'outline',
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
-        width: Math.min(356, Math.max(260, googleBtnRef.current.clientWidth || 340)),
+        width: buttonWidth,
         logo_alignment: 'left',
       });
+      setGoogleLoaded(true);
+      setGoogleStalled(false);
+      if (stallTimer) window.clearTimeout(stallTimer);
+      return true;
     };
 
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    if ((window as unknown as { google?: GoogleIdentityApi }).google?.accounts?.id) {
-      renderGoogleButton();
-    } else if (existingScript) {
-      existingScript.addEventListener('load', renderGoogleButton);
-      return () => {
-        cancelled = true;
-        existingScript.removeEventListener('load', renderGoogleButton);
-      };
-    } else {
+    const startPolling = () => {
+      let tries = 0;
+      pollTimer = window.setInterval(() => {
+        tries += 1;
+        if (renderGoogleButton() || tries >= 25) {
+          if (pollTimer) window.clearInterval(pollTimer);
+        }
+      }, 250);
+    };
+
+    stallTimer = window.setTimeout(() => {
+      if (!cancelled && !(window as unknown as { google?: GoogleIdentityApi }).google?.accounts?.id) {
+        setGoogleStalled(true);
+      }
+    }, 6500);
+
+    const onScriptError = () => {
+      if (!cancelled) {
+        setGoogleStalled(true);
+        setError('Could not load Google Sign-In. Please disable ad blockers or check your connection.');
+      }
+    };
+
+    if (!renderGoogleButton()) {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        'script[src="https://accounts.google.com/gsi/client"]',
+      );
+      if (existingScript) {
+        existingScript.addEventListener('load', renderGoogleButton);
+        existingScript.addEventListener('error', onScriptError);
+        // Handle race condition where script finished loading before listeners attached
+        startPolling();
+        return () => {
+          cancelled = true;
+          if (pollTimer) window.clearInterval(pollTimer);
+          if (stallTimer) window.clearTimeout(stallTimer);
+          existingScript.removeEventListener('load', renderGoogleButton);
+          existingScript.removeEventListener('error', onScriptError);
+        };
+      }
+
       const script = document.createElement('script');
       script.src = 'https://accounts.google.com/gsi/client';
       script.async = true;
       script.defer = true;
       script.addEventListener('load', renderGoogleButton);
-      script.addEventListener('error', () => {
-        if (!cancelled) {
-          setError('Could not load Google Sign-In. Please disable ad blockers or check your connection.');
-        }
-      });
+      script.addEventListener('error', onScriptError);
       document.head.appendChild(script);
+      startPolling();
       return () => {
         cancelled = true;
+        if (pollTimer) window.clearInterval(pollTimer);
+        if (stallTimer) window.clearTimeout(stallTimer);
         script.removeEventListener('load', renderGoogleButton);
+        script.removeEventListener('error', onScriptError);
       };
     }
 
     return () => {
       cancelled = true;
+      if (pollTimer) window.clearInterval(pollTimer);
+      if (stallTimer) window.clearTimeout(stallTimer);
     };
   }, [loginWithGoogle, user]);
 
   return (
-    <div className="rl-hero-surface flex min-h-screen flex-col justify-center px-4 py-10">
+    <div className="rl-hero-surface flex min-h-screen flex-col justify-center px-3 py-8 sm:px-4 sm:py-10">
       <div className="mx-auto w-full max-w-[420px] space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-1">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-950"
@@ -167,9 +222,9 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <Card className="rounded-[24px] p-7 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(8,95,85,0.2)] sm:p-9">
-          <div className="mb-7 text-center">
-            <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight text-slate-950">
+        <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(8,95,85,0.2)] sm:p-9">
+          <div className="mb-6 text-center sm:mb-7">
+            <h1 className="font-display text-[24px] font-bold leading-tight tracking-tight text-slate-950 sm:text-[26px]">
               Sign in to RoomLelo
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -179,6 +234,16 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {isInAppBrowser && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+              <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p>
+                Google blocks sign-in inside in-app browsers. Tap the menu (⋮ / Share) and choose{' '}
+                <strong>Open in Chrome</strong> or <strong>Safari</strong>.
+              </p>
+            </div>
+          )}
+
           {error && (
             <div className="mb-4 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900">
               {error}
@@ -187,11 +252,24 @@ export default function LoginPage() {
 
           {GOOGLE_CLIENT_ID ? (
             <div className="space-y-5">
-              <div className="flex min-h-[44px] flex-col items-center justify-center">
+              <div className="flex min-h-[46px] flex-col items-center justify-center overflow-hidden">
                 <div
                   ref={googleBtnRef}
                   className={`flex w-full justify-center ${googleBusy ? 'pointer-events-none opacity-60' : ''}`}
                 />
+                {!googleLoaded && !googleStalled && (
+                  <p className="text-xs text-slate-500">Loading Google Sign-In...</p>
+                )}
+                {googleStalled && !googleLoaded && (
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Tap to reload Sign-In
+                  </button>
+                )}
                 {googleBusy && (
                   <p className="mt-2.5 text-xs font-semibold text-[#064c44]">
                     Signing you in with Google...
