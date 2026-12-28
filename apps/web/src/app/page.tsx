@@ -31,13 +31,13 @@ import { useAuth } from '../lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
-const HERO_TABS: Array<{ key: BhkType | 'all'; label: string }> = [
-  { key: 'all', label: 'All Homes' },
-  { key: 'private_room', label: 'Private Room' },
-  { key: '1rk', label: '1RK' },
-  { key: '1bhk', label: '1BHK' },
-  { key: '2bhk', label: '2BHK' },
-  { key: '3bhk', label: '3BHK+' },
+const HERO_TABS: Array<{ key: BhkType | 'all'; label: string; shortLabel: string }> = [
+  { key: 'all', label: 'All Homes', shortLabel: 'All' },
+  { key: 'private_room', label: 'Private Room', shortLabel: 'Room' },
+  { key: '1rk', label: '1RK', shortLabel: '1RK' },
+  { key: '1bhk', label: '1BHK', shortLabel: '1BHK' },
+  { key: '2bhk', label: '2BHK', shortLabel: '2BHK' },
+  { key: '3bhk', label: '3BHK+', shortLabel: '3BHK+' },
 ];
 
 const TRUST_GUARANTEES = [
@@ -198,46 +198,52 @@ export default function HomePage() {
       </header>
 
       {/* Architectural Alabaster Hero — High Trust, Zero Visual Noise */}
-      <section className="rl-hero-surface border-b border-slate-900/[0.06] px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16">
+      <section className="rl-hero-surface border-b border-slate-900/[0.06] px-4 pb-10 pt-8 sm:px-6 sm:pb-20 sm:pt-16">
         <div className="mx-auto max-w-4xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#0b6e63]/20 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-[#08564d] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur">
-            <span className="h-2 w-2 rounded-full bg-[#0b6e63]" />
-            Verified Private Rooms &amp; Whole Flats · Indore Pilot
+          <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#0b6e63]/20 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#08564d] shadow-[0_1px_2px_rgba(14,23,38,0.04)] backdrop-blur sm:text-xs">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#0b6e63]" />
+            <span className="sm:hidden">Rooms &amp; Flats · Indore Pilot</span>
+            <span className="hidden sm:inline">Verified Private Rooms &amp; Whole Flats · Indore Pilot</span>
           </div>
 
-          <h1 className="mx-auto mt-6 max-w-3xl font-display text-[36px] font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:text-[54px]">
+          <h1 className="mx-auto mt-4 max-w-3xl font-display text-[32px] font-extrabold leading-[1.08] tracking-[-0.035em] text-slate-950 sm:mt-6 sm:text-[54px]">
             Rent with calm,{' '}
             <span className="text-[#0b6e63]">not broker chaos.</span>
           </h1>
 
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-slate-600 sm:text-[17px]">
-            True monthly cost upfront, live availability checks, and guided 30-minute visits — built for Indore students, IT pros, and families.
+          <p className="mx-auto mt-3 max-w-xl text-[14px] leading-relaxed text-slate-600 sm:mt-4 sm:text-[17px]">
+            <span className="sm:hidden">True cost upfront, fresh listings, and guided 30-min visits across Indore.</span>
+            <span className="hidden sm:inline">True monthly cost upfront, live availability checks, and guided 30-minute visits — built for Indore students, IT pros, and families.</span>
           </p>
 
           {/* Elevated Command Search Box (Nested 8-pt Radius Math: 24 outer, 14 inner) */}
           <form
             onSubmit={handleSearch}
-            className="mx-auto mt-8 max-w-3xl space-y-3.5 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.22)] sm:p-5"
+            className="mx-auto mt-6 max-w-3xl space-y-3 rounded-[24px] border border-slate-900/[0.09] bg-white p-3.5 text-left shadow-[0_4px_10px_rgba(14,23,38,0.04),0_26px_60px_-20px_rgba(11,110,99,0.22)] sm:mt-8 sm:space-y-3.5 sm:p-5"
           >
             {/* Chunk 1: Home Type */}
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-              {HERO_TABS.map((t) => (
-                <Chip key={t.key} active={bhk === t.key} onClick={() => setBhk(t.key)}>
-                  {t.label}
-                </Chip>
-              ))}
+            <div className="relative">
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 pr-6">
+                {HERO_TABS.map((t) => (
+                  <Chip key={t.key} active={bhk === t.key} onClick={() => setBhk(t.key)}>
+                    <span className="sm:hidden">{t.shortLabel}</span>
+                    <span className="hidden sm:inline">{t.label}</span>
+                  </Chip>
+                ))}
+              </div>
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent sm:hidden" />
             </div>
 
             {/* Chunk 2: Dominant Location Input + Single Primary Action */}
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f8faf9] px-4 py-3 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10">
-                <Search className="mr-3 h-[18px] w-[18px] shrink-0 text-slate-400" />
+              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f8faf9] px-3.5 py-2.5 transition-all focus-within:border-[#0b6e63] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0b6e63]/10 sm:px-4 sm:py-3">
+                <Search className="mr-2.5 h-[18px] w-[18px] shrink-0 text-slate-400 sm:mr-3" />
                 <input
                   value={query}
                   aria-label="Search Indore locality"
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search Vijay Nagar, Palasia, Bhawarkua, Saket Nagar..."
-                  className="w-full bg-transparent text-[15px] font-medium text-slate-900 placeholder:text-slate-600 focus-visible:outline-none"
+                  placeholder="Search Vijay Nagar, Palasia..."
+                  className="w-full bg-transparent text-[14px] font-medium text-slate-900 placeholder:text-slate-600 focus-visible:outline-none sm:text-[15px]"
                 />
               </div>
               <Button type="submit" size="lg" variant="primary" className="shrink-0 sm:px-7">
@@ -246,32 +252,34 @@ export default function HomePage() {
               </Button>
             </div>
 
-            {/* Chunk 3: Budget Anchors + Von Restorff Amber Instant Visit Pill */}
-            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-              <span className="font-semibold text-slate-500">Budget:</span>
-              {[
-                { label: '≤ ₹10k', value: 10000 },
-                { label: '≤ ₹15k', value: 15000 },
-                { label: '≤ ₹25k', value: 25000 },
-                { label: '≤ ₹40k', value: 40000 },
-              ].map((b) => (
-                <button
-                  key={b.value}
-                  type="button"
-                  onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
-                  className={`rounded-full border px-3 py-1 font-semibold tabular-nums transition-all ${
-                    maxRent === b.value
-                      ? 'border-[#0b6e63] bg-[#e6f4f1] text-[#08564d]'
-                      : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#0b6e63]/40'
-                  }`}
-                >
-                  {b.label}
-                </button>
-              ))}
+            {/* Chunk 3: Budget Anchors (clean single row on mobile) + Instant Visit Pill */}
+            <div className="flex flex-col gap-2 pt-0.5 text-xs sm:flex-row sm:items-center">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <span className="shrink-0 font-semibold text-slate-500">Budget:</span>
+                {[
+                  { label: '≤ ₹10k', value: 10000 },
+                  { label: '≤ ₹15k', value: 15000 },
+                  { label: '≤ ₹25k', value: 25000 },
+                  { label: '≤ ₹40k', value: 40000 },
+                ].map((b) => (
+                  <button
+                    key={b.value}
+                    type="button"
+                    onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 font-semibold tabular-nums transition-all sm:px-3 ${
+                      maxRent === b.value
+                        ? 'border-[#0b6e63] bg-[#e6f4f1] text-[#08564d]'
+                        : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#0b6e63]/40'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setInstantOnly((v) => !v)}
-                className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 font-bold transition-all ${
+                className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 font-bold transition-all sm:ml-auto sm:w-auto sm:py-1 ${
                   instantOnly
                     ? 'border-amber-500 bg-amber-400 text-slate-950 shadow-sm'
                     : 'border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100'

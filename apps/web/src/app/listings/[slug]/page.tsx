@@ -378,7 +378,7 @@ export default async function ListingDetailPage({
           </div>
 
           {/* Right Sticky True Monthly Cost Card */}
-          <div className="space-y-4">
+          <div id="listing-actions-card" className="scroll-mt-20 space-y-4">
             <Card className="sticky top-24 space-y-4 p-5">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -462,6 +462,25 @@ export default async function ListingDetailPage({
           </section>
         )}
       </main>
+
+      {/* Sticky Mobile Action Bar (sits cleanly above MobileBottomNav) */}
+      <div className="fixed bottom-16 inset-x-0 z-30 border-t border-slate-900/10 bg-white/95 px-4 py-2.5 shadow-[0_-8px_24px_-12px_rgba(14,23,38,0.16)] backdrop-blur-md lg:hidden md:bottom-0">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="min-w-0 tabular-nums">
+            <div className="truncate font-display text-base font-extrabold text-slate-950">
+              {formatInrFromPaise(trueMonthlyPaise)}
+              <span className="text-[11px] font-medium text-slate-600"> / mo</span>
+            </div>
+            <div className="truncate text-[10px] font-medium text-slate-600">{electricityLabel}</div>
+          </div>
+          <a
+            href="#listing-actions-card"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#085f55] px-4 py-2.5 text-xs font-bold text-white shadow-sm"
+          >
+            {item.instantVisitReady ? 'Visit / Chat' : 'Schedule / Chat'}
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

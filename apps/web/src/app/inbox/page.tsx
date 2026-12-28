@@ -29,6 +29,7 @@ function InboxContent() {
   const { user, accessToken, ready, apiFetch } = useAuth();
 
   const [tab, setTab] = useState<'chats' | 'calls'>('chats');
+  const [mobileShowChat, setMobileShowChat] = useState(() => Boolean(searchParams.get('thread')));
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(
     searchParams.get('thread'),
@@ -189,7 +190,7 @@ function InboxContent() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50">
+    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-slate-50 md:h-[100dvh]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
@@ -221,7 +222,11 @@ function InboxContent() {
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 overflow-hidden border-x border-slate-200 bg-white lg:grid-cols-[320px_1fr]">
         {/* Left Sidebar */}
-        <aside className="flex flex-col overflow-y-auto border-r border-slate-200 bg-slate-50/70">
+        <aside
+          className={`flex flex-col overflow-y-auto border-r border-slate-200 bg-slate-50/70 ${
+            mobileShowChat ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
           <div className="flex gap-1 border-b border-slate-200 p-2.5">
             <button
               type="button"
@@ -257,7 +262,10 @@ function InboxContent() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setActiveThreadId(t.id)}
+                    onClick={() => {
+                      setActiveThreadId(t.id);
+                      setMobileShowChat(true);
+                    }}
                     className={`w-full space-y-1 p-3.5 text-left transition ${active ? 'bg-teal-50' : 'hover:bg-white'
                       }`}
                   >
@@ -306,7 +314,11 @@ function InboxContent() {
         </aside>
 
         {/* Right Chat Room */}
-        <main className="flex flex-col overflow-hidden">
+        <main
+          className={`flex flex-col overflow-hidden ${
+            mobileShowChat ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           {!activeThread ? (
             <div className="flex flex-1 items-center justify-center p-8 text-sm text-slate-500">
               Select a conversation to start chatting securely.
@@ -314,18 +326,29 @@ function InboxContent() {
           ) : (
             <>
               {/* Thread Header */}
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
-                <div className="min-w-0">
-                  <div className="truncate font-display text-sm font-bold text-slate-900">
-                    {activeThread.listingTitle}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {activeThread.locality} · Anti-Leakage Masking Active
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:gap-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Back to chats"
+                    onClick={() => setMobileShowChat(false)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-sm font-bold text-slate-900">
+                      {activeThread.listingTitle}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-500">
+                      {activeThread.locality} · Anti-Leakage Masking Active
+                    </div>
                   </div>
                 </div>
-                <Button size="sm" variant="primary" onClick={() => void handleSafeCall()}>
+                <Button size="sm" variant="primary" className="shrink-0" onClick={() => void handleSafeCall()}>
                   <PhoneCall className="h-3.5 w-3.5" />
-                  Safe Call (Masked)
+                  <span className="hidden sm:inline">Safe Call (Masked)</span>
+                  <span className="sm:hidden">Call</span>
                 </Button>
               </div>
 

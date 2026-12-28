@@ -1,0 +1,24 @@
+{
+  "name": "RoomLelo — Verified Rooms & Flats",
+  "short_name": "RoomLelo",
+  "description": "Find private rooms and whole flats in Indore with transparent monthly costs and masked pre-booking chat.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#085f55",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

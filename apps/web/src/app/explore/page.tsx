@@ -88,6 +88,7 @@ function ExploreContent() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [sort, setSort] = useState<SearchSort>('recommended');
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
   // Map Viewport State (centered on Indore, Madhya Pradesh)
   const [viewport, setViewport] = useState<MapViewport>({
@@ -295,7 +296,7 @@ function ExploreContent() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8f7]">
+    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-[#f6f8f7] md:h-[100dvh]">
       {/* Top Search Header */}
       <header className="z-30 border-b border-slate-900/[0.07] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
@@ -413,9 +414,13 @@ function ExploreContent() {
       </header>
 
       {/* Main Split View: Card Grid + Interactive Map */}
-      <div className="grid flex-1 overflow-hidden lg:grid-cols-[minmax(440px,46%)_1fr]">
+      <div className="relative grid flex-1 overflow-hidden lg:grid-cols-[minmax(440px,46%)_1fr]">
         {/* Left: Ranked Cards */}
-        <section className="overflow-y-auto border-r border-slate-200 bg-slate-50 p-4">
+        <section
+          className={`overflow-y-auto border-r border-slate-200 bg-slate-50 p-4 pb-20 lg:pb-4 ${
+            mobileView === 'map' ? 'hidden lg:block' : 'block'
+          }`}
+        >
           <h1 className="sr-only">Explore Verified Rooms and Flats in Indore</h1>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="font-semibold text-slate-800 tabular-nums">
@@ -614,7 +619,11 @@ function ExploreContent() {
         </section>
 
         {/* Right: Interactive H3 Map */}
-        <section className="relative hidden lg:block">
+        <section
+          className={`relative ${
+            mobileView === 'map' ? 'block h-full w-full' : 'hidden lg:block'
+          }`}
+        >
           <InteractiveMap
             mode={mapData?.mode ?? 'clusters'}
             clusters={mapData?.clusters ?? []}
@@ -629,6 +638,30 @@ function ExploreContent() {
             onSelectPin={handleSelectPin}
           />
         </section>
+
+        {/* Mobile Floating Map / List Toggle */}
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2 lg:hidden md:bottom-6">
+          <div className="pointer-events-auto inline-flex items-center rounded-full border border-slate-900/15 bg-slate-950 p-1 text-xs font-bold text-white shadow-xl">
+            <button
+              type="button"
+              onClick={() => setMobileView('list')}
+              className={`rounded-full px-4 py-1.5 transition ${
+                mobileView === 'list' ? 'bg-white text-slate-950' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView('map')}
+              className={`rounded-full px-4 py-1.5 transition ${
+                mobileView === 'map' ? 'bg-white text-slate-950' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              Map
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Filter Drawer Modal */}

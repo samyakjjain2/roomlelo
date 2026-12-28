@@ -1,12 +1,26 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { MobileBottomNav } from '../components/mobile-bottom-nav';
 import { AuthProvider } from '../lib/auth-context';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#085f55',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: 'RoomLelo — Verified Rooms & Flats, On Demand',
   description:
     'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'RoomLelo',
+    statusBarStyle: 'default',
+  },
 };
 
 export default function RootLayout({
@@ -26,8 +40,8 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased min-h-screen flex flex-col bg-[#f6f8f7] text-[#0e1726]">
         <AuthProvider>
-          <div className="flex-1">{children}</div>
-          <footer className="border-t border-slate-900/[0.08] bg-white px-4 py-7 text-xs text-slate-700">
+          <div className="flex-1 pb-16 md:pb-0">{children}</div>
+          <footer className="hidden border-t border-slate-900/[0.08] bg-white px-4 py-7 text-xs text-slate-700 md:block">
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:px-2">
               <div className="flex flex-col items-center gap-1 sm:items-start">
                 <p className="font-display text-sm font-bold tracking-[-0.02em] text-slate-950">
@@ -48,6 +62,7 @@ export default function RootLayout({
               </nav>
             </div>
           </footer>
+          <MobileBottomNav />
         </AuthProvider>
       </body>
     </html>
