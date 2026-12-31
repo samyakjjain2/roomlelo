@@ -70,7 +70,7 @@ export function mapExceptionToResponse(exception: unknown): {
 
   // Gracefully map common PostgreSQL error codes instead of leaking raw DB failures as 500
   const pgCode = (exception as { code?: unknown } | null)?.code;
-  if (pgCode === '22P02' || pgCode === '22007' || pgCode === '22003') {
+  if (pgCode === '22P02' || pgCode === '22007' || pgCode === '22008' || pgCode === '22003') {
     return {
       status: HttpStatus.BAD_REQUEST,
       code: 'INVALID_INPUT_FORMAT',

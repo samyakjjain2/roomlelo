@@ -61,7 +61,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshInFlightRef = useRef<Promise<AuthSessionResponse> | null>(null);
 
   const persist = useCallback((next: PersistedSession | null, bumpEpoch = false) => {
-    if (bumpEpoch) authEpochRef.current += 1;
+    if (bumpEpoch) {
+      authEpochRef.current += 1;
+      refreshInFlightRef.current = null;
+    }
     sessionRef.current = next;
     setSession(next);
     if (typeof window === 'undefined') return;
@@ -296,7 +299,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
-      if (res.status !== 401 || !current?.refreshToken || path.startsWith('/api/v1/auth/')) {
+      const isPublicAuthPath =
+        path.startsWith('/api/v1/auth/otp/') ||
+        path.startsWith('/api/v1/auth/email-otp/') ||
+        path === '/api/v1/auth/google' ||
+        path === '/api/v1/auth/refresh' ||
+        path === '/api/v1/auth/logout';
+      if (res.status !== 401 || !current?.refreshToken || isPublicAuthPath) {
         return res;
       }
 
@@ -321,18 +330,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const switchRole = useCallback(
     async (role: UserRole, enableIfMissing = false): Promise<AuthSessionResponse> => {
+      const startEpoch = authEpochRef.current;
       const res = await apiFetch('/api/v1/auth/switch-role', {
         method: 'POST',
         body: JSON.stringify({ role, enableIfMissing }),
       });
       if (!res.ok) throw new Error(await parseError(res));
       const data = (await res.json()) as AuthSessionResponse;
-      persist({
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken,
-        storageMode: data.storageMode,
-        user: data.user,
-      });
+      if (authEpochRef.current === startEpoch) {
+        persist({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          storageMode: data.storageMode,
+          user: data.user,
+        });
+      }
       return data;
     },
     [apiFetch, persist],

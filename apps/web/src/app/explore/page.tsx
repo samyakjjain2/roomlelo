@@ -242,7 +242,17 @@ function ExploreContent() {
       const el = cardRefs.current[id];
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       const found = searchData?.items.find((x) => x.id === id);
-      if (found) setPreviewItem(found);
+      if (found) {
+        setPreviewItem(found);
+        return;
+      }
+      // Pins beyond the first 20 search results still open cleanly by fetching the listing card
+      void fetch(`${API_BASE}/api/v1/listings/${encodeURIComponent(id)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((item: ListingSummary | null) => {
+          if (item && item.id === id) setPreviewItem(item);
+        })
+        .catch(() => undefined);
     },
     [searchData?.items],
   );

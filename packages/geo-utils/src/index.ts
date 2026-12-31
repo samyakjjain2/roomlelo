@@ -75,15 +75,16 @@ export function formatInrFromPaise(paise: number, showDecimals = false): string 
  * Short price pin label for map markers (e.g., 1250000 -> "₹12.5k", 3800000 -> "₹38k").
  */
 export function formatPinPrice(paise: number): string {
-  const rupees = paise / 100;
-  if (rupees >= 100000) {
-    return `₹${(rupees / 100000).toFixed(rupees % 100000 === 0 ? 0 : 1)}L`;
+  const rupees = Math.round(paise / 100);
+  if (rupees >= 99950) {
+    const lakhs = (rupees / 100000).toFixed(1).replace(/\.0$/, '');
+    return `₹${lakhs}L`;
   }
   if (rupees >= 1000) {
-    const k = rupees / 1000;
-    return `₹${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+    const k = (rupees / 1000).toFixed(1).replace(/\.0$/, '');
+    return `₹${k}k`;
   }
-  return `₹${Math.round(rupees)}`;
+  return `₹${rupees}`;
 }
 
 export interface IndoreLocalityDef {

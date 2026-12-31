@@ -202,6 +202,11 @@ export const CreateListingWizardRequestSchema = z.object({
   availableFrom: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'availableFrom must be YYYY-MM-DD')
+    .refine((v) => {
+      const [y, m, d] = v.split('-').map(Number);
+      const dt = new Date(Date.UTC(y!, m! - 1, d!));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
+    }, 'availableFrom must be a valid calendar date')
     .default(() => new Date().toISOString().slice(0, 10)),
   instantVisitReady: z.boolean().default(true),
   mediaAssetIds: z.array(z.string()).default([]),
@@ -497,7 +502,10 @@ export const CreateVisitRequestSchema = z.object({
   mode: VisitModeSchema,
   scheduledStart: z
     .string()
-    .refine((v) => Number.isFinite(Date.parse(v)), 'scheduledStart must be a valid ISO date/time')
+    .refine(
+      (v) => /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)),
+      'scheduledStart must be a valid ISO date/time',
+    )
     .optional(),
 });
 export type CreateVisitRequest = z.infer<typeof CreateVisitRequestSchema>;
@@ -714,6 +722,11 @@ export const CreateOfferRequestSchema = z.object({
   moveInDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'moveInDate must be YYYY-MM-DD')
+    .refine((v) => {
+      const [y, m, d] = v.split('-').map(Number);
+      const dt = new Date(Date.UTC(y!, m! - 1, d!));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
+    }, 'moveInDate must be a valid calendar date')
     .optional(),
   closingCaptainId: z.string().optional(),
 });
@@ -965,8 +978,8 @@ export const SearchListingsQuerySchema = z.object({
   furnishing: z.array(FurnishingSchema).optional(),
   minRent: z.coerce.number().int().nonnegative().optional(),
   maxRent: z.coerce.number().int().positive().optional(),
-  verifiedOnly: z.coerce.boolean().default(false),
-  instantVisitOnly: z.coerce.boolean().default(false),
+  verifiedOnly: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
+  instantVisitOnly: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).default(false),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

@@ -149,12 +149,28 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (user) {
+      let target = safeNext;
+      if (typeof window !== 'undefined') {
+        const rawNext = new URLSearchParams(window.location.search).get('next') ?? '';
+        if (rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\')) {
+          target = rawNext;
+        } else {
+          try {
+            const stored = window.sessionStorage.getItem('rl_post_login_next') ?? '';
+            if (stored.startsWith('/') && !stored.startsWith('//') && !stored.startsWith('/\\')) {
+              target = stored;
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
       try {
         window.sessionStorage.removeItem('rl_post_login_next');
       } catch {
         // ignore
       }
-      router.replace(safeNext);
+      router.replace(target);
     }
   }, [router, safeNext, user]);
 
@@ -234,6 +250,10 @@ export default function LoginPage() {
       });
       setGoogleLoaded(true);
       setGoogleStalled(false);
+      if (pollTimer) {
+        window.clearInterval(pollTimer);
+        pollTimer = undefined;
+      }
       if (stallTimer) window.clearTimeout(stallTimer);
       return true;
     };

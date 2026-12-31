@@ -162,10 +162,31 @@ export class MediaController {
 
     let streamOptions: { start?: number; end?: number } | undefined;
     if (rangeHeader && rangeHeader.startsWith('bytes=')) {
-      const [startStr, endStr] = rangeHeader.slice(6).split('-');
-      const start = startStr ? Number.parseInt(startStr, 10) : 0;
-      const end = endStr ? Number.parseInt(endStr, 10) : total - 1;
-      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= total || start > end) {
+      const rangeSpec = rangeHeader.slice(6).trim();
+      // Reject multi-range requests or non-numeric bounds cleanly per RFC 9110
+      const match = /^(\d*)-(\d*)$/.exec(rangeSpec);
+      if (!match || (!match[1] && !match[2]) || total === 0) {
+        res.setHeader('Content-Range', `bytes */${total}`);
+        res.status(416).end();
+        return;
+      }
+      let start: number;
+      let end: number;
+      if (!match[1] && match[2]) {
+        // Suffix byte range: bytes=-500 -> last 500 bytes
+        const suffixLen = Number.parseInt(match[2], 10);
+        if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+          res.setHeader('Content-Range', `bytes */${total}`);
+          res.status(416).end();
+          return;
+        }
+        start = Math.max(0, total - suffixLen);
+        end = total - 1;
+      } else {
+        start = Number.parseInt(match[1]!, 10);
+        end = match[2] ? Math.min(total - 1, Number.parseInt(match[2], 10)) : total - 1;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || start > end) {
         res.setHeader('Content-Range', `bytes */${total}`);
         res.status(416).end();
         return;

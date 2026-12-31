@@ -689,6 +689,16 @@ export class VisitsService implements OnModuleInit {
         [captainId, p.isOnline, p.lat, p.lng, h3.res9Int64],
       );
     }
+    if (lat !== undefined && lng !== undefined) {
+      for (const v of this.visits.values()) {
+        if (
+          v.assignedCaptainId === captainId &&
+          (v.status === 'captain_dispatched' || v.status === 'en_route')
+        ) {
+          this.emitVisitUpdate(v);
+        }
+      }
+    }
     return p;
   }
 
@@ -701,12 +711,20 @@ export class VisitsService implements OnModuleInit {
     if (d.status !== 'offered') {
       throw new BadRequestException({ code: 'DISPATCH_ALREADY_HANDLED', message: 'Offer already responded' });
     }
+    const visit = this.getInternal(d.visitRequestId);
     if (d.expiresAt && new Date(d.expiresAt).getTime() < Date.now()) {
       d.status = 'expired';
-      throw new BadRequestException({ code: 'DISPATCH_EXPIRED', message: 'Dispatch offer has expired.' });
+      if (this.db.isConnected) {
+        await this.db.query(
+          `UPDATE dispatch_assignments SET status = 'expired' WHERE id = $1 AND status = 'offered'`,
+          [d.id],
+        );
+      }
+      await this.dispatchNextCaptain(visit);
+      this.emitVisitUpdate(visit);
+      throw new BadRequestException({ code: 'DISPATCH_EXPIRED', message: 'Dispatch offer expired and was reassigned.' });
     }
 
-    const visit = this.getInternal(d.visitRequestId);
     const nowIso = new Date().toISOString();
     d.respondedAt = nowIso;
 
@@ -853,6 +871,12 @@ export class VisitsService implements OnModuleInit {
       throw new ForbiddenException({
         code: 'SEEKER_CANNOT_SELF_CHECKIN',
         message: 'Only the Visit Captain or landlord can verify the entry OTP at the property.',
+      });
+    }
+    if (!isAdmin && visit.mode !== 'scheduled_owner' && actorId === visit.landlordId) {
+      throw new ForbiddenException({
+        code: 'CAPTAIN_REQUIRED_FOR_CHECKIN',
+        message: 'Captain-guided visits must be checked in by the assigned Visit Captain.',
       });
     }
     const allowedState =

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Home } from 'lucide-react';
 import type { MediaAsset } from '@roomrenter/contracts';
 
@@ -38,6 +38,7 @@ export function SwipePhotoCarousel({
   roundedClass = '',
   stopLinkClick = false,
 }: SwipePhotoCarouselProps) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [brokenUrls, setBrokenUrls] = useState<Set<string>>(() => new Set());
   const photos = useMemo(
     () => media.filter((a) => isReachablePhoto(a) && !brokenUrls.has(a.url)).slice(0, 8),
@@ -47,6 +48,8 @@ export function SwipePhotoCarousel({
 
   useEffect(() => {
     setActiveIndex(0);
+    setBrokenUrls(new Set());
+    if (scrollerRef.current) scrollerRef.current.scrollLeft = 0;
   }, [media]);
 
   if (photos.length === 0) {
@@ -70,6 +73,7 @@ export function SwipePhotoCarousel({
       onClick={stopLinkClick ? (e) => e.stopPropagation() : undefined}
     >
       <div
+        ref={scrollerRef}
         onScroll={(e) => {
           const el = e.currentTarget;
           if (!el.clientWidth) return;

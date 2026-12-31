@@ -89,23 +89,38 @@ export default function CaptainAppPage() {
   async function toggleDuty() {
     if (!dash) return;
     setBusy(true);
-    try {
-      const res = await apiFetch('/api/v1/captains/duty', {
-        method: 'POST',
-        body: JSON.stringify({ isOnline: !dash.profile.isOnline }),
-      });
-      if (res.ok) {
-        setToast(dash.profile.isOnline ? 'You are now Off Duty.' : 'You are ONLINE — ready for H3 dispatches!');
-        await loadDash();
-      } else {
-        const b = (await res.json().catch(() => ({}))) as { message?: string };
-        setToast(b.message ?? 'Could not update duty status.');
+    const goingOnline = !dash.profile.isOnline;
+    const sendDuty = async (coords?: { lat: number; lng: number }) => {
+      try {
+        const res = await apiFetch('/api/v1/captains/duty', {
+          method: 'POST',
+          body: JSON.stringify({
+            isOnline: goingOnline,
+            ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+          }),
+        });
+        if (res.ok) {
+          setToast(goingOnline ? 'You are ONLINE — ready for H3 dispatches!' : 'You are now Off Duty.');
+          await loadDash();
+        } else {
+          const b = (await res.json().catch(() => ({}))) as { message?: string };
+          setToast(b.message ?? 'Could not update duty status.');
+        }
+      } catch {
+        setToast('Network error updating duty status.');
+      } finally {
+        setBusy(false);
       }
-    } catch {
-      setToast('Network error updating duty status.');
-    } finally {
-      setBusy(false);
+    };
+    if (goingOnline && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => void sendDuty({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => void sendDuty(),
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 },
+      );
+      return;
     }
+    await sendDuty();
   }
 
   async function respond(dispatchId: string, accept: boolean) {

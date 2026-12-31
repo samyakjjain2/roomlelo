@@ -372,9 +372,10 @@ export default function LiveVisitTrackerPage({
 
             {(visit.status === 'captain_dispatched' ||
               visit.status === 'en_route' ||
-              (visit.mode === 'scheduled_owner' && visit.status === 'owner_confirmed')) && (
+              (visit.mode === 'scheduled_owner' && visit.status === 'owner_confirmed')) &&
+              user?.id !== visit.seekerId && (
               <div className="space-y-2">
-                {devHelpersEnabled ? (
+                {devHelpersEnabled && (user?.roles.includes('captain') || user?.roles.includes('admin')) ? (
                   <div className="flex gap-2">
                     <Button
                       variant="secondary"

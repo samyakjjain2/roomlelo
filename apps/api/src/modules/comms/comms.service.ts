@@ -224,6 +224,16 @@ export class CommsService implements OnModuleInit {
         message: 'You cannot start a chat thread with yourself on your own listing.',
       });
     }
+    if (
+      listing.status !== 'active_verified' &&
+      listing.status !== 'stale_warning' &&
+      listing.status !== 'reserved'
+    ) {
+      throw new BadRequestException({
+        code: 'LISTING_UNAVAILABLE',
+        message: `Listing is "${listing.status}" and not open for new messages.`,
+      });
+    }
     for (const t of this.threads.values()) {
       if (t.listingId === listing.id && t.seekerId === seekerId) {
         return this.toSummary(t);
@@ -297,6 +307,17 @@ export class CommsService implements OnModuleInit {
     const t = this.threads.get(threadId);
     if (!t) throw new NotFoundException({ code: 'THREAD_NOT_FOUND', message: 'Chat thread not found' });
     this.assertParticipant(t, senderId);
+
+    // Sync contact_unlocked from Postgres in case BookingService unlocked the thread after settlement
+    if (!t.contactUnlocked && this.db.isConnected) {
+      const unlockRes = await this.db.query<{ contact_unlocked: boolean }>(
+        `SELECT contact_unlocked FROM chat_threads WHERE id = $1`,
+        [threadId],
+      ).catch(() => null);
+      if (unlockRes?.rows[0]?.contact_unlocked) {
+        t.contactUnlocked = true;
+      }
+    }
 
     const sender = await this.authStore.findById(senderId);
 

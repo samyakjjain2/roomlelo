@@ -18,7 +18,7 @@ import type {
   ChatThreadSummary,
   MaskedCallLog,
 } from '@roomrenter/contracts';
-import { Badge, Button, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, Card } from '@roomrenter/ui';
 import { useAuth } from '../../lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
@@ -348,8 +348,16 @@ function InboxContent() {
           }`}
         >
           {!activeThread ? (
-            <div className="flex flex-1 items-center justify-center p-8 text-sm text-slate-500">
-              Select a conversation to start chatting securely.
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-sm text-slate-500">
+              <p>Select a conversation to start chatting securely.</p>
+              <button
+                type="button"
+                onClick={() => setMobileShowChat(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 lg:hidden"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to conversations
+              </button>
             </div>
           ) : (
             <>
@@ -406,17 +414,6 @@ function InboxContent() {
                   <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
                   Phone numbers, spelled digits, emails, UPI IDs &amp; WA links auto-mask until booking.
                 </span>
-                <div className="flex flex-wrap gap-1">
-                  <Chip onClick={() => void handleSend(undefined, 'Call me at 9876543210 directly')}>
-                    Test Phone
-                  </Chip>
-                  <Chip onClick={() => void handleSend(undefined, 'Pay token to rahul@okicici')}>
-                    Test UPI
-                  </Chip>
-                  <Chip onClick={() => void handleSend(undefined, 'Email me at owner@gmail.com')}>
-                    Test Email
-                  </Chip>
-                </div>
               </div>
 
               {/* Messages */}

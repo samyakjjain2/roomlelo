@@ -544,19 +544,23 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     ];
 
     if (this.db.isConnected) {
-      await this.db.withTransaction(async (client) => {
+      const transitioned = await this.db.withTransaction(async (client) => {
         const lock = await client.query<{ status: string }>(
           `SELECT status FROM offers WHERE id = $1 FOR UPDATE`,
           [offer.id],
         );
-        if (lock.rows[0]?.status !== 'accepted_awaiting_token') return;
+        if (lock.rows[0]?.status !== 'accepted_awaiting_token') return false;
 
         await client.query(
           `UPDATE offers SET pg_payment_id = $2, status = 'token_paid_escrow', hold_expires_at = $3 WHERE id = $1`,
           [offer.id, paymentId, holdExpiresAt],
         );
         await this.ledger.postJournalAsync(offer.id, `token_capture:${offer.id}`, lines, client);
+        return true;
       });
+      if (!transitioned) {
+        return this.toPublic(offer, offer.seekerId, true);
+      }
     } else {
       this.ledger.postJournal(offer.id, `token_capture:${offer.id}`, lines);
     }

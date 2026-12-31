@@ -302,6 +302,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     }
     if (slot.expiresAt < Date.now()) {
       this.pending.delete(assetId);
+      if (slot.uploadedPath) {
+        await fs.promises.unlink(slot.uploadedPath).catch(() => undefined);
+      }
       throw new BadRequestException({ code: 'UPLOAD_SLOT_EXPIRED', message: 'Upload slot expired. Please retry upload.' });
     }
     if (slot.storageDriver === 'local_disk' && (!slot.uploadedPath || !slot.sha256)) {
@@ -359,10 +362,13 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     const createdAt = new Date().toISOString();
 
     if (this.db.isConnected) {
-      // Prevent IDOR: verify caller actually owns target listing before linking media
+      // Prevent IDOR: verify caller actually owns target listing via properties.owner_id
       if (input.listingId) {
         const own = await this.db.query<{ owner_id: string }>(
-          `SELECT owner_id FROM listings WHERE id = $1`,
+          `SELECT p.owner_id
+           FROM listings l
+           JOIN properties p ON p.id = l.property_id
+           WHERE l.id = $1`,
           [input.listingId],
         );
         if (own.rows.length === 0) {

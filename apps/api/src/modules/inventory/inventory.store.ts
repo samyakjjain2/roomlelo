@@ -516,14 +516,20 @@ export class InventoryStore implements OnModuleInit {
     }
     if (
       !isAdmin &&
-      (nextStatus === 'active_verified' || nextStatus === 'occupied' || nextStatus === 'auto_paused') &&
+      (nextStatus === 'active_verified' || nextStatus === 'occupied' || nextStatus === 'auto_paused' || nextStatus === 'delisted') &&
       (listing.status === 'draft' ||
         listing.status === 'pending_verification' ||
         listing.status === 'rejected')
     ) {
       throw new ForbiddenException({
         code: 'MODERATION_REQUIRED',
-        message: 'Submit your listing for admin review before publishing it live.',
+        message: 'Submit your listing for admin review before changing its live status.',
+      });
+    }
+    if (!isAdmin && nextStatus === 'active_verified' && listing.status === 'delisted') {
+      throw new ForbiddenException({
+        code: 'MODERATION_REQUIRED',
+        message: 'Delisted properties require admin review before going live again.',
       });
     }
     const nextFreshness = nextStatus === 'active_verified' ? 100 : listing.freshnessScore;

@@ -17,6 +17,7 @@ import type {
   ListingSummary,
   ReportFlag,
 } from '@roomrenter/contracts';
+import { normalizeLocalityHubName } from '@roomrenter/geo-utils';
 import { DatabaseService } from '../../common/database.service';
 import { BookingService } from '../booking/booking.service';
 import { InventoryStore } from '../inventory/inventory.store';
@@ -503,14 +504,7 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
   }
 
   private normalizeHub(locality: string): string {
-    const trimmed = locality.trim();
-    const lower = trimmed.toLowerCase();
-    if (lower.includes('palasia')) return 'Palasia';
-    if (!lower) return 'Indore';
-    return trimmed
-      .split(/\s+/)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ');
+    return normalizeLocalityHubName(locality) || 'Indore';
   }
 
   private buildHeatmap(allListings: ListingSummary[]): GeoHeatmapCell[] {

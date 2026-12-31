@@ -80,7 +80,7 @@ export default function OfferVaultDetailPage({
         method: 'POST',
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      const json = (await res.json()) as { message?: string };
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(json.message ?? 'Request failed');
       if (msg) setToast(msg);
       await loadAll();
@@ -255,8 +255,8 @@ export default function OfferVaultDetailPage({
               )}
             </div>
 
-            {/* 3. Move-In OTP & Split Settlement (only after e-Agreement initialized) */}
-            {offer.status === 'kyc_and_esign' && (
+            {/* 3. Move-In OTP & Split Settlement (only after both parties e-sign) */}
+            {offer.status === 'kyc_and_esign' && offer.agreement?.status === 'completed' && (
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
@@ -297,13 +297,18 @@ export default function OfferVaultDetailPage({
                     variant="primary"
                     className="flex-1"
                     disabled={busy}
-                    onClick={() =>
+                    onClick={() => {
+                      const otp = (otpInput || offer.moveInOtp || '').trim();
+                      if (!/^\d{4}$/.test(otp)) {
+                        setToast('Enter the 4-digit Move-In OTP from the seeker.');
+                        return;
+                      }
                       void runAction(
                         `/api/v1/offers/${offer.id}/move-in-confirm`,
-                        { otp: otpInput || offer.moveInOtp },
+                        { otp },
                         'Escrow settled to Landlord + Platform + 18% GST & invoice issued!',
-                      )
-                    }
+                      );
+                    }}
                   >
                     Confirm Move-In &amp; Settle
                   </Button>
@@ -348,7 +353,12 @@ export default function OfferVaultDetailPage({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={busy}
+                  disabled={
+                    busy ||
+                    ((offer.status === 'disputed' || offer.agreement?.status === 'completed') &&
+                      !user?.roles.includes('admin') &&
+                      !user?.roles.includes('trust_safety'))
+                  }
                   onClick={() =>
                     void runAction(
                       `/api/v1/offers/${offer.id}/refund`,
@@ -406,9 +416,13 @@ export default function OfferVaultDetailPage({
                   <BookCheck className="h-4 w-4 text-indigo-700" />
                   Immutable Double-Entry Ledger
                 </span>
-                <Badge tone={ledger?.balanced ? 'verified' : 'danger'}>
-                  {ledger?.balanced ? 'BALANCED ✓' : 'UNBALANCED'}
-                </Badge>
+                {ledger ? (
+                  <Badge tone={ledger.balanced ? 'verified' : 'danger'}>
+                    {ledger.balanced ? 'BALANCED ✓' : 'UNBALANCED'}
+                  </Badge>
+                ) : (
+                  <Badge tone="neutral">LOADING</Badge>
+                )}
               </div>
               <div className="flex justify-between rounded-xl bg-slate-900 px-3.5 py-2 text-xs text-white tabular-nums">
                 <span>Debits: {formatInrFromPaise(ledger?.totalDebitsPaise ?? 0, true)}</span>

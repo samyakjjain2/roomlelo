@@ -76,8 +76,7 @@ export class EngagementService implements OnModuleInit {
     const listing = this.inventory.findByIdOrSlug(listingId);
     const isSaveable =
       listing.status === 'active_verified' ||
-      listing.status === 'stale_warning' ||
-      listing.status === 'reserved';
+      listing.status === 'stale_warning';
 
     if (this.db.isConnected) {
       return this.db.withTransaction(async (client) => {
