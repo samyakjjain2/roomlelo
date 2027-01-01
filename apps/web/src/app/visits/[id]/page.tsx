@@ -11,6 +11,7 @@ import {
   MapPin,
   ShieldCheck,
   Star,
+  UserCheck,
   Zap,
 } from 'lucide-react';
 import type { VisitSummary } from '@roomrenter/contracts';
@@ -20,7 +21,7 @@ import { useAuth } from '../../../lib/auth-context';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
-const TIMELINE_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
+const CAPTAIN_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
   { key: 'requested', label: 'Requested' },
   { key: 'owner_confirmed', label: 'Owner Confirmed' },
   { key: 'captain_dispatched', label: 'Captain Assigned' },
@@ -29,7 +30,14 @@ const TIMELINE_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
   { key: 'completed', label: 'Completed' },
 ];
 
-function stepIndex(status: VisitSummary['status']): number {
+const OWNER_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
+  { key: 'requested', label: 'Requested' },
+  { key: 'owner_confirmed', label: 'Owner Confirmed' },
+  { key: 'checked_in', label: 'Checked In' },
+  { key: 'completed', label: 'Completed' },
+];
+
+function stepIndex(status: VisitSummary['status'], isOwnerVisit: boolean): number {
   if (
     status === 'cancelled_seeker' ||
     status === 'cancelled_owner' ||
@@ -37,7 +45,8 @@ function stepIndex(status: VisitSummary['status']): number {
   ) {
     return -1;
   }
-  const idx = TIMELINE_STEPS.findIndex((s) => s.key === status);
+  const steps = isOwnerVisit ? OWNER_STEPS : CAPTAIN_STEPS;
+  const idx = steps.findIndex((s) => s.key === status);
   return idx >= 0 ? idx : 0;
 }
 
@@ -160,7 +169,9 @@ export default function LiveVisitTrackerPage({
     );
   }
 
-  const currentIdx = stepIndex(visit.status);
+  const isOwnerVisit = visit.mode === 'scheduled_owner';
+  const timelineSteps = isOwnerVisit ? OWNER_STEPS : CAPTAIN_STEPS;
+  const currentIdx = stepIndex(visit.status, isOwnerVisit);
   const cap = visit.assignedCaptain;
 
   // Map projection centered between property & captain for dramatic live scooter animation
@@ -184,7 +195,7 @@ export default function LiveVisitTrackerPage({
           </div>
           <Badge tone={liveConnected ? 'verified' : 'neutral'}>
             <span className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-            {liveConnected ? 'Live SSE' : 'Connecting'}
+            {liveConnected ? 'Live Updates' : 'Connecting'}
           </Badge>
         </div>
       </header>
@@ -232,18 +243,24 @@ export default function LiveVisitTrackerPage({
               )}
             </div>
 
-            {/* Moving Captain Marker */}
+            {/* Moving Captain / Owner Marker */}
             <div className="relative z-10 h-14 w-full">
               <div
-                style={{ left: `${cap ? 15 + progressRatio * 70 : 15}%` }}
+                style={{ left: `${isOwnerVisit ? (currentIdx >= 1 ? 50 : 15) : (cap ? 15 + progressRatio * 70 : 15)}%` }}
                 className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-out"
               >
                 <div className="flex flex-col items-center">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-amber-400 text-slate-950 shadow-lg">
-                    <Bike className="h-5 w-5" />
+                    {isOwnerVisit ? <UserCheck className="h-5 w-5" /> : <Bike className="h-5 w-5" />}
                   </div>
                   <span className="mt-1 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow">
-                    {cap ? cap.fullName.split(' ')[0] : 'Finding Captain'}
+                    {isOwnerVisit
+                      ? visit.status === 'requested'
+                        ? 'Waiting for Owner'
+                        : 'Direct Owner Visit'
+                      : cap
+                        ? cap.fullName.split(' ')[0]
+                        : 'Finding Captain'}
                   </span>
                 </div>
               </div>
@@ -272,8 +289,8 @@ export default function LiveVisitTrackerPage({
 
           {/* Stepper */}
           <div className="border-t border-slate-200 bg-white px-5 py-4">
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {TIMELINE_STEPS.map((s, idx) => (
+            <div className={`grid gap-2 ${isOwnerVisit ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-6'}`}>
+              {timelineSteps.map((s, idx) => (
                 <div key={s.key} className="text-center">
                   <div
                     className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold ${idx <= currentIdx ? 'bg-indigo-700 text-white' : 'bg-slate-200 text-slate-500'
@@ -305,7 +322,7 @@ export default function LiveVisitTrackerPage({
                 {visit.entryOtp ?? '••••'}
               </div>
               <p className="mt-1.5 text-[11px] text-slate-300">
-                Share this OTP with your Visit Captain ONLY when you meet at the property door.
+                Share this OTP with {isOwnerVisit ? 'the Property Owner' : 'your Visit Captain'} ONLY when you meet at the property door.
               </p>
               {!visit.entryOtp &&
                 user?.id === visit.seekerId &&
@@ -357,6 +374,24 @@ export default function LiveVisitTrackerPage({
                 <Link href="/captain" className="font-semibold text-indigo-800 underline">/captain</Link> in separate tabs!
               </p>
             )}
+
+            {!devHelpersEnabled &&
+              user?.id === visit.seekerId &&
+              (visit.status === 'requested' || visit.status === 'owner_confirmed') && (
+                <div className="space-y-3 text-xs text-slate-600">
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-indigo-950">
+                    {visit.status === 'requested'
+                      ? 'Waiting for the property owner to confirm your time slot. Once confirmed, meet at the property and share your 4-digit Entry OTP at the door.'
+                      : 'Owner confirmed your visit! Meet at the property and share your 4-digit Entry OTP at the door to check in.'}
+                  </div>
+                  <Link
+                    href="/inbox"
+                    className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 hover:underline"
+                  >
+                    Message safely in Inbox →
+                  </Link>
+                </div>
+              )}
 
             {devHelpersEnabled && visit.status === 'requested' && (
               <Button

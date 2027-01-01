@@ -30,33 +30,33 @@ const CONSENT_PURPOSES: Array<{
   mode: 'required' | 'optional' | 'on_demand';
   whenNeeded?: string;
 }> = [
-  {
-    key: 'core_service',
-    label: 'Core Account & Visits',
-    desc: 'Essential sign-in, scheduled visits, and booking updates. Cannot be turned off while your account is active.',
-    mode: 'required',
-  },
-  {
-    key: 'marketing_comms',
-    label: 'WhatsApp & Price-Drop Alerts',
-    desc: 'Optional updates on new rooms and rent drops matching your Indore shortlist. Off by default.',
-    mode: 'optional',
-  },
-  {
-    key: 'kyc_verification',
-    label: 'Identity Verification (KYC)',
-    desc: 'DigiLocker / PAN checks — never enabled by default.',
-    mode: 'on_demand',
-    whenNeeded: 'Requested only when you finalize a booking',
-  },
-  {
-    key: 'police_verification',
-    label: 'Tenant Police Verification',
-    desc: 'State-mandated verification packet — never enabled by default.',
-    mode: 'on_demand',
-    whenNeeded: 'Requested only after move-in',
-  },
-];
+    {
+      key: 'core_service',
+      label: 'Core Account & Visits',
+      desc: 'Essential sign-in, scheduled visits, and booking updates. Cannot be turned off while your account is active.',
+      mode: 'required',
+    },
+    {
+      key: 'marketing_comms',
+      label: 'WhatsApp & Price-Drop Alerts',
+      desc: 'Optional updates on new rooms and rent drops matching your Indore shortlist. Off by default.',
+      mode: 'optional',
+    },
+    {
+      key: 'kyc_verification',
+      label: 'Identity Verification (KYC)',
+      desc: 'DigiLocker / PAN checks — never enabled by default.',
+      mode: 'on_demand',
+      whenNeeded: 'Requested only when you finalize a booking',
+    },
+    {
+      key: 'police_verification',
+      label: 'Tenant Police Verification',
+      desc: 'State-mandated verification packet — never enabled by default.',
+      mode: 'on_demand',
+      whenNeeded: 'Requested only after move-in',
+    },
+  ];
 
 const CONSENT_LABELS: Record<string, string> = {
   core_service: 'Core Account & Visits',
