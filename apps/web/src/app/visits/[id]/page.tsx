@@ -41,7 +41,7 @@ export default function LiveVisitTrackerPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { user, accessToken, ready, apiFetch } = useAuth();
+  const { user, ready, apiFetch } = useAuth();
 
   const [visit, setVisit] = useState<VisitSummary | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -80,26 +80,40 @@ export default function LiveVisitTrackerPage({
       })
       .catch(() => undefined);
 
-    if (!accessToken) return;
-    // Authenticated real-time SSE live stream!
-    const es = new EventSource(
-      `${API_BASE}/api/v1/visits/${id}/stream?token=${encodeURIComponent(accessToken)}`,
-    );
-    es.onopen = () => setLiveConnected(true);
-    es.onmessage = (ev) => {
+    let closed = false;
+    let es: EventSource | null = null;
+    void (async () => {
       try {
-        const next = JSON.parse(ev.data) as VisitSummary;
-        setVisit((prev) => ({
-          ...next,
-          entryOtp: next.entryOtp ?? prev?.entryOtp ?? null,
-        }));
+        const tRes = await apiFetch('/api/v1/auth/sse-ticket', { method: 'POST' });
+        if (!tRes.ok || closed) return;
+        const { ticket } = (await tRes.json()) as { ticket: string };
+        if (closed || !ticket) return;
+        // Authenticated real-time SSE live stream via 45s single-purpose ticket!
+        es = new EventSource(
+          `${API_BASE}/api/v1/visits/${id}/stream?token=${encodeURIComponent(ticket)}`,
+        );
+        es.onopen = () => setLiveConnected(true);
+        es.onmessage = (ev) => {
+          try {
+            const next = JSON.parse(ev.data) as VisitSummary;
+            setVisit((prev) => ({
+              ...next,
+              entryOtp: next.entryOtp ?? prev?.entryOtp ?? null,
+            }));
+          } catch {
+            // ignore malformed ping
+          }
+        };
+        es.onerror = () => setLiveConnected(false);
       } catch {
-        // ignore malformed ping
+        setLiveConnected(false);
       }
+    })();
+    return () => {
+      closed = true;
+      es?.close();
     };
-    es.onerror = () => setLiveConnected(false);
-    return () => es.close();
-  }, [accessToken, fetchVisit, id, ready, router, user]);
+  }, [apiFetch, fetchVisit, id, ready, router, user]);
 
   async function runAction(path: string, body?: object, note?: string) {
     setBusy(true);

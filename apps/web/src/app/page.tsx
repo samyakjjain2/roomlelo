@@ -157,6 +157,20 @@ export default function HomePage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileSearchOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileSearchOpen]);
+
   function handleSearch(e?: React.FormEvent) {
     if (e) e.preventDefault();
     const sp = new URLSearchParams();

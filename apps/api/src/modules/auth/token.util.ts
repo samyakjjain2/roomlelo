@@ -87,6 +87,40 @@ export function signAccessJwt(
 }
 
 export function verifyAccessJwt(token: string, secret: string): AccessTokenPayload | null {
+  return verifySignedJwt(token, secret, ['JWT']);
+}
+
+/**
+ * Issue a short-lived (45s) single-purpose SSE ticket so EventSource URLs
+ * never leak full 15-minute REST bearer JWTs in browser history or proxy logs.
+ */
+export function signSseTicket(
+  payload: Omit<AccessTokenPayload, 'iat' | 'exp'>,
+  secret: string,
+  expiresInSec = 45,
+): string {
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload: AccessTokenPayload = {
+    ...payload,
+    iat: now,
+    exp: now + expiresInSec,
+  };
+  const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'SSE' }));
+  const payloadB64 = base64UrlEncode(JSON.stringify(fullPayload));
+  const data = `${headerB64}.${payloadB64}`;
+  const sig = createHmac('sha256', secret).update(data).digest();
+  return `${data}.${base64UrlEncode(sig)}`;
+}
+
+export function verifySseToken(token: string, secret: string): AccessTokenPayload | null {
+  return verifySignedJwt(token, secret, ['SSE', 'JWT']);
+}
+
+function verifySignedJwt(
+  token: string,
+  secret: string,
+  allowedTypes: string[],
+): AccessTokenPayload | null {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [headerB64, payloadB64, sigB64] = parts;
@@ -102,7 +136,10 @@ export function verifyAccessJwt(token: string, secret: string): AccessTokenPaylo
       alg?: unknown;
       typ?: unknown;
     };
-    if (header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT')) {
+    if (
+      header.alg !== 'HS256' ||
+      (header.typ !== undefined && (typeof header.typ !== 'string' || !allowedTypes.includes(header.typ)))
+    ) {
       return null;
     }
     const parsed = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as Partial<AccessTokenPayload>;

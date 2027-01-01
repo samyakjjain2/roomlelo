@@ -257,6 +257,17 @@ function ExploreContent() {
     [searchData?.items],
   );
 
+  useEffect(() => {
+    if (!filterDrawerOpen && !previewItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (previewItem) setPreviewItem(null);
+      else if (filterDrawerOpen) setFilterDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filterDrawerOpen, previewItem]);
+
   const activeFilterCount =
     furnishing.length +
     (maxRent < 60000 ? 1 : 0) +

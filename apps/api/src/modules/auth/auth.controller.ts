@@ -27,7 +27,7 @@ import { CurrentUser, Roles } from './auth.decorators';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
-import type { AccessTokenPayload } from './token.util';
+import { resolveJwtAccessSecret, signSseTicket, type AccessTokenPayload } from './token.util';
 
 interface RequestMeta {
   ip?: string;
@@ -250,6 +250,27 @@ export class AuthController {
     if (bodyToken) await this.authService.logout(bodyToken);
     if (cookieToken && cookieToken !== bodyToken) await this.authService.logout(cookieToken);
     return { ok: true };
+  }
+
+  @Post('sse-ticket')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Issue a short-lived (45s) single-purpose SSE ticket for live streams' })
+  issueSseTicket(@CurrentUser() user: AccessTokenPayload) {
+    const secret = resolveJwtAccessSecret(process.env.JWT_ACCESS_SECRET);
+    const ticket = signSseTicket(
+      {
+        sub: user.sub,
+        phone: user.phone,
+        email: user.email,
+        roles: user.roles,
+        activeRole: user.activeRole,
+      },
+      secret,
+      45,
+    );
+    return { ticket, expiresInSec: 45 };
   }
 
   @Get('me')

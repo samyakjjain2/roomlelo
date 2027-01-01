@@ -26,7 +26,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000'
 function InboxContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, accessToken, ready, apiFetch } = useAuth();
+  const { user, ready, apiFetch } = useAuth();
 
   const [tab, setTab] = useState<'chats' | 'calls'>('chats');
   const [mobileShowChat, setMobileShowChat] = useState(() => Boolean(searchParams.get('thread')));
@@ -95,39 +95,56 @@ function InboxContent() {
 
   useEffect(() => {
     activeThreadIdRef.current = activeThreadId;
-    if (!activeThreadId || !user || !accessToken) return;
+    if (!activeThreadId || !user) return;
     setMessages([]);
     void loadMessages(activeThreadId);
 
-    const es = new EventSource(
-      `${API_BASE}/api/v1/chats/${activeThreadId}/stream?token=${encodeURIComponent(accessToken)}`,
-    );
+    let closed = false;
+    let es: EventSource | null = null;
     let errCount = 0;
-    es.onopen = () => {
-      errCount = 0;
-    };
-    es.onmessage = (ev) => {
+
+    void (async () => {
       try {
-        const msg = JSON.parse(ev.data) as ChatMessage;
-        if (!msg || typeof msg.id !== 'string') return;
-        setMessages((prev) =>
-          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+        const tRes = await apiFetch('/api/v1/auth/sse-ticket', { method: 'POST' });
+        if (!tRes.ok || closed) return;
+        const { ticket } = (await tRes.json()) as { ticket: string };
+        if (closed || !ticket) return;
+
+        es = new EventSource(
+          `${API_BASE}/api/v1/chats/${activeThreadId}/stream?token=${encodeURIComponent(ticket)}`,
         );
+        es.onopen = () => {
+          errCount = 0;
+        };
+        es.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data) as ChatMessage;
+            if (!msg || typeof msg.id !== 'string') return;
+            setMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
+            );
+          } catch {
+            // ignore keepalive pings or malformed payloads
+          }
+        };
+        es.onerror = () => {
+          errCount += 1;
+          if (errCount >= 3) {
+            es?.close();
+            return;
+          }
+          void loadMessages(activeThreadId);
+        };
       } catch {
-        // ignore keepalive pings or malformed payloads
+        // Fallback: messages still loaded via REST
       }
+    })();
+
+    return () => {
+      closed = true;
+      es?.close();
     };
-    es.onerror = () => {
-      errCount += 1;
-      if (errCount >= 3) {
-        es.close();
-        return;
-      }
-      // Browser EventSource retries automatically; refresh once on reconnect
-      void loadMessages(activeThreadId);
-    };
-    return () => es.close();
-  }, [accessToken, activeThreadId, loadMessages, user]);
+  }, [activeThreadId, apiFetch, loadMessages, user]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });

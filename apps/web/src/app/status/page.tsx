@@ -14,12 +14,13 @@ export default function StatusPage() {
 
   async function probeApi() {
     setLoading(true);
+    setCheckedOnce(false);
     setHealthError(null);
     const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
     try {
       const res = await fetch(`${baseUrl}/api/v1/health`, {
         cache: 'no-store',
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(45000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setHealth((await res.json()) as HealthResponse);

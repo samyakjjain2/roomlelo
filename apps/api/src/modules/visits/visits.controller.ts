@@ -30,7 +30,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import {
   resolveJwtAccessSecret,
-  verifyAccessJwt,
+  verifySseToken,
   type AccessTokenPayload,
 } from '../auth/token.util';
 import { VisitsService } from './visits.service';
@@ -107,7 +107,7 @@ export class VisitsController {
     const secret = resolveJwtAccessSecret(
       this.config.get<string>('JWT_ACCESS_SECRET'),
     );
-    const user = rawToken ? verifyAccessJwt(rawToken, secret) : null;
+    const user = rawToken ? verifySseToken(rawToken, secret) : null;
     if (!user) {
       throw new UnauthorizedException({
         code: 'SSE_UNAUTHORIZED',

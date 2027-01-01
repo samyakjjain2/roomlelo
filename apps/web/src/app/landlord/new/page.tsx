@@ -107,6 +107,9 @@ export default function NewListingWizardPage() {
     try {
       let nextSortOrder = media.length;
       for (const file of Array.from(files)) {
+        if (file.size > 25 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 25 MB upload limit.`);
+        }
         const mimeType = file.type || 'image/jpeg';
         const presignRes = await apiFetch('/api/v1/media/presign', {
           method: 'POST',
@@ -632,7 +635,7 @@ export default function NewListingWizardPage() {
                             Video uploaded
                           </div>
                         )}
-                        <div className="p-2 text-[10px]">
+                        <div className="flex items-center justify-between gap-2 p-2 text-[10px]">
                           {m.duplicateWarning ? (
                             <span className="flex items-center gap-1 font-semibold text-amber-700">
                               <AlertTriangle className="h-3 w-3" />
@@ -644,6 +647,13 @@ export default function NewListingWizardPage() {
                               Unique · {m.captureSource}
                             </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setMedia((prev) => prev.filter((x) => x.id !== m.id))}
+                            className="font-semibold text-red-600 hover:underline"
+                          >
+                            Remove
+                          </button>
                         </div>
                       </div>
                     ))}

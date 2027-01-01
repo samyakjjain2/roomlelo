@@ -27,7 +27,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   resolveJwtAccessSecret,
   safeCompareHex,
-  verifyAccessJwt,
+  verifySseToken,
   type AccessTokenPayload,
 } from '../auth/token.util';
 import { CommsService } from './comms.service';
@@ -105,7 +105,7 @@ export class CommsController {
     const secret = resolveJwtAccessSecret(
       this.config.get<string>('JWT_ACCESS_SECRET'),
     );
-    const user = rawToken ? verifyAccessJwt(rawToken, secret) : null;
+    const user = rawToken ? verifySseToken(rawToken, secret) : null;
     if (!user) {
       throw new UnauthorizedException({
         code: 'SSE_UNAUTHORIZED',
