@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ExternalLink, Home, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react';
 import { Card } from '@roomrenter/ui';
+import { BrandMark } from '../../components/brand-logo';
 import { useAuth } from '../../lib/auth-context';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
@@ -341,9 +342,7 @@ export default function LoginPage() {
             Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white shadow-sm">
-              <Home className="h-4 w-4" />
-            </div>
+            <BrandMark className="h-8 w-8 shrink-0 rounded-xl shadow-sm" />
             <span className="font-display text-base font-extrabold tracking-[-0.025em] text-slate-950">
               KamraLelo
             </span>

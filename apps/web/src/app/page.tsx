@@ -35,6 +35,7 @@ import type {
 } from '@roomrenter/contracts';
 import { formatInrFromPaise, formatPinPrice, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip, Skeleton } from '@roomrenter/ui';
+import { BrandMark } from '../components/brand-logo';
 import { RecentlyViewedStrip } from '../components/recently-viewed-strip';
 import { SwipePhotoCarousel } from '../components/swipe-photo-carousel';
 import { useAuth } from '../lib/auth-context';
@@ -249,9 +250,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-30 border-b border-slate-900/[0.06] bg-[#f6f7fb]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3730a3] text-white shadow-[0_6px_14px_-6px_rgba(49,46,129,0.65)] ring-1 ring-inset ring-white/20">
-              <Home className="h-[18px] w-[18px]" />
-            </div>
+            <BrandMark className="h-9 w-9 shrink-0 rounded-xl shadow-[0_6px_14px_-6px_rgba(49,46,129,0.65)]" />
             <div className="flex items-center gap-2">
               <span className="font-display text-[19px] font-extrabold tracking-[-0.03em] text-slate-950">
                 KamraLelo
