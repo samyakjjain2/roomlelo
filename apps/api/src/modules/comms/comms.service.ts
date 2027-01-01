@@ -460,7 +460,7 @@ export class CommsService implements OnModuleInit {
     const found = this.callLogs.find((c) => c.id === callId);
     if (!found) throw new NotFoundException({ code: 'CALL_NOT_FOUND', message: 'Call log not found' });
     const expectedProviderId = this.providerCallIds.get(callId);
-    if (expectedProviderId && providerCallId && providerCallId !== expectedProviderId) {
+    if (expectedProviderId && providerCallId !== expectedProviderId) {
       throw new ForbiddenException({
         code: 'PROVIDER_CALL_ID_MISMATCH',
         message: 'Provider call ID does not match this call record.',

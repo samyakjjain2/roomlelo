@@ -501,6 +501,22 @@ export class AuthService {
     return this.store.listConsents(userId);
   }
 
+  async exportUserData(userId: string, activeRole: UserRole) {
+    const [profile, consentRecords] = await Promise.all([
+      this.getProfile(userId, activeRole),
+      this.store.listConsents(userId),
+    ]);
+    return {
+      exportedAt: new Date().toISOString(),
+      user: profile,
+      consentRecords,
+    };
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    await this.store.anonymizeAndDeleteUser(userId);
+  }
+
   private async issueSession(
     user: {
       id: string;

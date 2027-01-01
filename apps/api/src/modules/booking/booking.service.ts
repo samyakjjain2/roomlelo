@@ -36,6 +36,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookingService.name);
   private readonly offers = new Map<string, InternalOffer>();
   private readonly lockedListings = new Set<string>();
+  private readonly processedWebhookEvents = new Set<string>();
   private readonly moveInOtpAttempts = new Map<string, number>();
   private readonly maxMoveInOtpAttempts = 5;
   private invoiceSeq = 1;
@@ -452,7 +453,11 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return createHmac('sha256', this.webhookSecret).update(rawPayload).digest('hex');
   }
 
-  async handlePaymentWebhook(rawPayload: string, signatureHex: string): Promise<OfferSummary> {
+  async handlePaymentWebhook(
+    rawPayload: string,
+    signatureHex: string,
+    eventId?: string,
+  ): Promise<OfferSummary> {
     const expected = this.signWebhookPayload(rawPayload);
     if (!signatureHex || !safeCompareHex(signatureHex, expected)) {
       throw new UnauthorizedException({
@@ -505,6 +510,16 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       });
     }
     const offer = this.getInternal(offerId);
+
+    const replayKey = eventId ? `evt:${eventId}` : undefined;
+    const paymentReplayKey = paymentId ? `pay:${paymentId}` : undefined;
+    if (
+      (replayKey && this.processedWebhookEvents.has(replayKey)) ||
+      (paymentReplayKey && this.processedWebhookEvents.has(paymentReplayKey))
+    ) {
+      return this.toPublic(offer, offer.seekerId, true);
+    }
+
     if (rzEntity) {
       if (typeof capturedAmount !== 'number' || capturedAmount !== offer.tokenPaise) {
         throw new BadRequestException({
@@ -584,6 +599,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     offer.status = 'token_paid_escrow';
     offer.holdExpiresAt = holdExpiresAt;
     offer.updatedAt = new Date().toISOString();
+
+    if (this.processedWebhookEvents.size >= 10_000) {
+      this.processedWebhookEvents.clear();
+    }
+    if (replayKey) this.processedWebhookEvents.add(replayKey);
+    if (paymentReplayKey) this.processedWebhookEvents.add(paymentReplayKey);
 
     return this.toPublic(offer, offer.seekerId, true);
   }

@@ -74,6 +74,7 @@ export class BookingController {
     @Body() body: unknown,
     @Req() req: { rawBody?: Buffer },
     @Headers('x-razorpay-signature') sig?: string,
+    @Headers('x-razorpay-event-id') eventId?: string,
   ) {
     if (!req.rawBody && process.env.NODE_ENV === 'production') {
       throw new BadRequestException({
@@ -82,7 +83,7 @@ export class BookingController {
       });
     }
     const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(body);
-    return this.service.handlePaymentWebhook(raw, sig ?? '');
+    return this.service.handlePaymentWebhook(raw, sig ?? '', eventId);
   }
 
   @Post('offers/:id/simulate-payment')

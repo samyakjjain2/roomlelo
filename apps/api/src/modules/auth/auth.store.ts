@@ -715,4 +715,42 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
       }
     }
   }
+
+  async anonymizeAndDeleteUser(userId: string): Promise<void> {
+    if (this.mode === 'postgres' && this.pool) {
+      await this.pool.query(
+        `UPDATE users
+            SET full_name = 'Deleted User',
+                phone_e164 = NULL,
+                email = NULL,
+                google_sub = NULL,
+                is_phone_verified = false
+          WHERE id = $1`,
+        [userId],
+      );
+      await this.pool.query(
+        `UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId],
+      );
+      return;
+    }
+
+    const now = Date.now();
+    for (const rec of this.refreshTokens.values()) {
+      if (rec.userId === userId && rec.revokedAt === null) {
+        rec.revokedAt = now;
+      }
+    }
+    const user = this.memUsers.get(userId);
+    if (user) {
+      if (user.phoneE164) this.memUsersByPhone.delete(user.phoneE164);
+      if (user.email) this.memUsersByEmail.delete(user.email.toLowerCase());
+      this.memUsers.set(userId, {
+        ...user,
+        fullName: 'Deleted User',
+        phoneE164: null,
+        email: null,
+      });
+    }
+  }
 }

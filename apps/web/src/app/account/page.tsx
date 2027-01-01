@@ -108,6 +108,56 @@ export default function AccountPage() {
     void loadConsents();
   }, [loadConsents, ready, router, user]);
 
+  async function handleExportData() {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await apiFetch('/api/v1/auth/export');
+      if (!res.ok) {
+        setStatusMsg('Could not export your data right now.');
+        return;
+      }
+      const data = await res.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `roomlelo-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusMsg('Downloaded your DPDP data export.');
+    } catch {
+      setStatusMsg('Network error exporting your data.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (
+      !window.confirm(
+        'Permanently anonymize your RoomLelo account? Your phone, email, and name will be erased and you will be signed out. Financial/audit records required by law remain anonymized.',
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      const res = await apiFetch('/api/v1/auth/account', { method: 'DELETE' });
+      if (!res.ok) {
+        setStatusMsg('Could not delete your account right now.');
+        return;
+      }
+      await logout();
+      router.push('/');
+    } catch {
+      setStatusMsg('Network error deleting your account.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleRoleSwitch(role: UserRole, enableIfMissing = false) {
     setBusy(true);
     setStatusMsg(null);
@@ -439,6 +489,29 @@ export default function AccountPage() {
               )}
             </div>
           )}
+
+          <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Your DPDP Act 2023 Data Rights</p>
+              <p className="text-xs text-slate-500">
+                Download a portable copy of your profile & consent logs, or erase your personal identifiers.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleExportData()}>
+                Export My Data (JSON)
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                disabled={busy}
+                onClick={() => void handleDeleteAccount()}
+              >
+                Delete Account
+              </Button>
+            </div>
+          </div>
         </Card>
       </main>
     </div>

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpException,
@@ -279,6 +280,27 @@ export class AuthController {
   @ApiOperation({ summary: 'Get authenticated user profile and active role' })
   getMe(@CurrentUser() user: AccessTokenPayload) {
     return this.authService.getProfile(user.sub, user.activeRole);
+  }
+
+  @Get('export')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'DPDP Act 2023 data portability export for authenticated user' })
+  exportMyData(@CurrentUser() user: AccessTokenPayload) {
+    return this.authService.exportUserData(user.sub, user.activeRole);
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'DPDP Act 2023 account erasure and PII anonymization' })
+  async deleteMyAccount(
+    @CurrentUser() user: AccessTokenPayload,
+    @Res({ passthrough: true }) res: ResponseMeta,
+  ) {
+    await this.authService.deleteAccount(user.sub);
+    clearRefreshCookie(res);
+    return { ok: true };
   }
 
   @Post('switch-role')
