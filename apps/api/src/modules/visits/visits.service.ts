@@ -910,7 +910,7 @@ export class VisitsService implements OnModuleInit {
       { lat: visit.propertyLat, lng: visit.propertyLng },
     );
 
-    if (dist > 100) {
+    if (visit.mode !== 'scheduled_owner' && dist > 100) {
       throw new BadRequestException({
         code: 'GEOFENCE_TOO_FAR',
         message: `You are ${dist}m away. Move within 100m of the property to check in.`,

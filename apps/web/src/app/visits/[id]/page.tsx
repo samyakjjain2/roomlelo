@@ -464,7 +464,9 @@ export default function LiveVisitTrackerPage({
                   </div>
                 ) : (
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-950">
-                    Waiting for your assigned Visit Captain&apos;s live GPS updates. Check-in unlocks automatically within 100m.
+                    {isOwnerVisit
+                      ? 'Ask the visitor for their 4-digit Entry OTP when they arrive at the property door, then tap Verify OTP & Check In.'
+                      : "Waiting for your assigned Visit Captain's live GPS updates. Check-in unlocks automatically within 100m."}
                   </div>
                 )}
 
@@ -490,9 +492,16 @@ export default function LiveVisitTrackerPage({
                         void runAction(
                           `/api/v1/visits/${visit.id}/checkin`,
                           { otp, lat, lng },
-                          'Geofence + OTP verified! Checked in.',
+                          isOwnerVisit
+                            ? 'Entry OTP verified! Checked in.'
+                            : 'Geofence + OTP verified! Checked in.',
                         );
-                      if (!devHelpersEnabled && typeof navigator !== 'undefined' && navigator.geolocation) {
+                      if (
+                        !isOwnerVisit &&
+                        !devHelpersEnabled &&
+                        typeof navigator !== 'undefined' &&
+                        navigator.geolocation
+                      ) {
                         navigator.geolocation.getCurrentPosition(
                           (pos) => submit(pos.coords.latitude, pos.coords.longitude),
                           () => setToast('Location permission is required to verify the 100m property geofence.'),
@@ -503,7 +512,7 @@ export default function LiveVisitTrackerPage({
                       submit(cap?.lat ?? visit.propertyLat, cap?.lng ?? visit.propertyLng);
                     }}
                   >
-                    Check In (100m + OTP)
+                    {isOwnerVisit ? 'Verify OTP & Check In' : 'Check In (100m + OTP)'}
                   </Button>
                 </div>
               </div>
