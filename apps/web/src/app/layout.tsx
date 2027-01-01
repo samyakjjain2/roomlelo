@@ -11,7 +11,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://roomlelo-pearl.vercel.app')
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://kamralelo.vercel.app')
   .trim()
   .replace(/\/+$/, '');
 

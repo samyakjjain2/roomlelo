@@ -83,7 +83,7 @@ async function bootstrap() {
   // never block login/API calls from the live KamraLelo Vercel deployment.
   const knownProdOrigins =
     process.env.NODE_ENV === 'production'
-      ? ['https://roomlelo-pearl.vercel.app']
+      ? ['https://kamralelo.vercel.app', 'https://roomlelo-pearl.vercel.app']
       : ['http://localhost:3000'];
   const allowedOrigins = Array.from(new Set([...envOrigins, ...knownProdOrigins]));
 

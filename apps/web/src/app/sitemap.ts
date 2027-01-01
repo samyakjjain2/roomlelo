@@ -3,7 +3,7 @@ import { INDORE_LOCALITY_SLUGS } from '@roomrenter/geo-utils';
 
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??
-  'https://roomlelo-pearl.vercel.app'
+  'https://kamralelo.vercel.app'
 )
   .trim()
   .replace(/\/+$/, '');
