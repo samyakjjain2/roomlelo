@@ -545,21 +545,34 @@ export default function LiveVisitTrackerPage({
                     void runAction(
                       `/api/v1/visits/${visit.id}/complete`,
                       { accuracyRating: rating },
-                      'Visit completed! Captain fee credited.',
+                      isOwnerVisit
+                        ? 'Visit completed!'
+                        : 'Visit completed! Captain fee credited.',
                     )
                   }
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Complete Visit &amp; Credit Captain
+                  {isOwnerVisit ? 'Complete Visit' : 'Complete Visit & Credit Captain'}
                 </Button>
               </div>
             )}
 
             {visit.status === 'completed' && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                <strong>Visit Completed!</strong> Accuracy rated {visit.accuracyRating}/5. Check-in
-                verified at {visit.checkinDistanceMeters}m from property door. Ready to move in?
-                Proceed to Escrow Vault to reserve safely.
+              <div className="space-y-3">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                  <strong>Visit Completed!</strong> Accuracy rated {visit.accuracyRating}/5.{' '}
+                  {isOwnerVisit
+                    ? 'Entry OTP verified with property owner.'
+                    : `Check-in verified at ${visit.checkinDistanceMeters}m from property door.`}
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                  <Link href="/inbox" className="text-indigo-800 hover:underline">
+                    Message in Inbox →
+                  </Link>
+                  <Link href="/explore" className="text-slate-600 hover:text-slate-900 hover:underline">
+                    Browse More Homes →
+                  </Link>
+                </div>
               </div>
             )}
           </Card>
