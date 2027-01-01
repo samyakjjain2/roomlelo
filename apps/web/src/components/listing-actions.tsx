@@ -29,7 +29,7 @@ export function ListingActions({
   const [msg, setMsg] = useState<string | null>(null);
   const [modalMsg, setModalMsg] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [mode, setMode] = useState<VisitMode>(instantVisitReady ? 'instant_captain' : 'scheduled_owner');
+  const [mode, setMode] = useState<VisitMode>('scheduled_owner');
   const [scheduledSlot, setScheduledSlot] = useState('');
   const [saving, setSaving] = useState(false);
   const [startingChat, setStartingChat] = useState(false);
@@ -355,21 +355,9 @@ export function ListingActions({
             <div className="space-y-2 text-xs">
               {[
                 {
-                  key: 'instant_captain' as VisitMode,
-                  title: 'Instant Visit Captain (Uber-style)',
-                  desc: 'Nearest verified Captain dispatched live after owner confirms (~10-20m ETA)',
-                  icon: Zap,
-                },
-                {
-                  key: 'scheduled_captain' as VisitMode,
-                  title: 'Scheduled Guided Visit',
-                  desc: 'Pick a time slot with a verified KamraLelo Captain escort',
-                  icon: Calendar,
-                },
-                {
                   key: 'scheduled_owner' as VisitMode,
                   title: 'Direct Owner Visit',
-                  desc: 'Meet the landlord directly at the scheduled slot',
+                  desc: 'Meet the landlord directly at your preferred time slot',
                   icon: UserCheck,
                 },
               ].map((opt) => {
