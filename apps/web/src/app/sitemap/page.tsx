@@ -35,6 +35,7 @@ const SECTIONS = [
       { href: '/landlord/new', label: 'List a Room or Flat (60-Sec Wizard)' },
       { href: '/tools/rent-estimator', label: 'Indore Rent Estimator' },
       { href: '/tools/hra-receipt', label: 'Free HRA Rent Receipt Generator' },
+      { href: '/tools/rent-agreement', label: 'Free 11-Month Rent Agreement Generator' },
     ],
   },
   {

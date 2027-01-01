@@ -569,6 +569,12 @@ export default function LiveVisitTrackerPage({
                   <Link href="/inbox" className="text-indigo-800 hover:underline">
                     Message in Inbox →
                   </Link>
+                  <Link
+                    href={`/tools/rent-agreement?property=${encodeURIComponent(visit.propertyName)}&rent=${Math.round(visit.rentMonthlyPaise / 100)}`}
+                    className="text-emerald-800 hover:underline"
+                  >
+                    Free 11-Month Rent Agreement →
+                  </Link>
                   <Link href="/explore" className="text-slate-600 hover:text-slate-900 hover:underline">
                     Browse More Homes →
                   </Link>
