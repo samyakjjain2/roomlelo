@@ -22,7 +22,7 @@ import type {
   PropertyType,
   TenantPref,
 } from '@roomrenter/contracts';
-import { computeH3Indices, formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
+import { formatInrFromPaise, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Badge, Button, Card, Chip } from '@roomrenter/ui';
 import { useAuth } from '../../../lib/auth-context';
 
@@ -97,7 +97,6 @@ export default function NewListingWizardPage() {
     if (ready && !user) router.replace('/login');
   }, [ready, router, user]);
 
-  const h3 = computeH3Indices(lat, lng);
   const totalMonthlyPaise = (rentRupees + maintRupees) * 100;
 
   async function handleFileSelect(files: FileList | null, source: 'live_camera' | 'gallery_upload') {
@@ -275,7 +274,7 @@ export default function NewListingWizardPage() {
                 </h1>
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Quick-pick Indore locality (auto-computes H3)
+                    Quick-pick Indore locality
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {LOCALITY_PRESETS.map((p) => (
@@ -343,13 +342,6 @@ export default function NewListingWizardPage() {
                     <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="accent-indigo-700" />
                     Gated Security
                   </label>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                  <MapPin className="h-4 w-4 text-indigo-700" />
-                  <span>
-                    Computed H3 Cells: <code className="font-mono">{h3.res8Hex}</code> (cache) ·{' '}
-                    <code className="font-mono">{h3.res9Hex}</code> (dispatch)
-                  </span>
                 </div>
               </>
             )}
@@ -580,8 +572,7 @@ export default function NewListingWizardPage() {
                   Photos &amp; Live Walkthrough
                 </h1>
                 <p className="text-xs text-slate-500">
-                  Uploads stream via <code>POST /media/presign → PUT → POST /media/:id/complete</code>{' '}
-                  with automatic SHA-256 duplicate photo detection.
+                  Upload clear room photos (automatically checked for duplicates).
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 p-6 text-center hover:bg-indigo-50">
@@ -672,7 +663,6 @@ export default function NewListingWizardPage() {
                   <div><strong>Property:</strong> {propertyName || `${locality} Residency`} ({propertyType})</div>
                   <div><strong>Locality:</strong> {locality}, Indore ({pincode})</div>
                   <div><strong>Type:</strong> {bhkType.toUpperCase()} · {furnishing.replace('_', ' ')} · {carpetAreaSqft} sq.ft</div>
-                  <div><strong>H3 Dispatch Cell:</strong> <code className="font-mono">{h3.res9Hex}</code></div>
                   <div><strong>Media Uploaded:</strong> {media.length} file(s)</div>
                   <div><strong>Instant Visit:</strong> {instantVisitReady ? 'Enabled' : 'Scheduled Only'}</div>
                 </div>
