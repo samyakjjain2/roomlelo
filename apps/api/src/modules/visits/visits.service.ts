@@ -370,6 +370,22 @@ export class VisitsService implements OnModuleInit {
         message: 'Property owners cannot request a visit on their own listing.',
       });
     }
+    const activeVisits = Array.from(this.visits.values()).filter(
+      (v) =>
+        v.seekerId === seekerId &&
+        (v.status === 'requested' ||
+          v.status === 'owner_confirmed' ||
+          v.status === 'captain_dispatched' ||
+          v.status === 'en_route' ||
+          v.status === 'checked_in'),
+    ).length;
+    if (activeVisits >= 3) {
+      throw new BadRequestException({
+        code: 'ACTIVE_VISIT_LIMIT',
+        message:
+          'You already have 3 active scheduled visits. Complete or cancel one before requesting another.',
+      });
+    }
     if (listing.status !== 'active_verified' && listing.status !== 'stale_warning') {
       throw new BadRequestException({
         code: 'LISTING_UNAVAILABLE',

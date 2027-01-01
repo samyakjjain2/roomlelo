@@ -10,9 +10,10 @@ import type {
   UserRole,
 } from '@roomrenter/contracts';
 
-const STORAGE_KEY = 'rr_auth_session_v1';
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+
+let bootRefreshPromise: Promise<AuthSessionResponse | null> | null = null;
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -67,63 +68,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     sessionRef.current = next;
     setSession(next);
-    if (typeof window === 'undefined') return;
-    if (next) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
   }, []);
-
-  const isValidSession = (val: unknown): val is PersistedSession => {
-    if (!val || typeof val !== 'object') return false;
-    const s = val as Record<string, unknown>;
-    if (typeof s.accessToken !== 'string' || typeof s.refreshToken !== 'string') return false;
-    if (!s.user || typeof s.user !== 'object') return false;
-    const u = s.user as Record<string, unknown>;
-    return typeof u.id === 'string' && typeof u.fullName === 'string';
-  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (isValidSession(parsed)) {
-          sessionRef.current = parsed;
-          setSession(parsed);
-        } else {
-          window.localStorage.removeItem(STORAGE_KEY);
-        }
-      }
-    } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } finally {
-      setReady(true);
+    let active = true;
+    const startEpoch = authEpochRef.current;
+
+    if (!bootRefreshPromise) {
+      bootRefreshPromise = fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(15000),
+      })
+        .then(async (res) => (res.ok ? ((await res.json()) as AuthSessionResponse) : null))
+        .catch(() => null);
     }
 
-    const onStorage = (ev: StorageEvent) => {
-      if (ev.key !== STORAGE_KEY) return;
-      authEpochRef.current += 1;
-      if (!ev.newValue) {
-        sessionRef.current = null;
-        setSession(null);
-        return;
+    void bootRefreshPromise.then((data) => {
+      if (!active) return;
+      if (data && authEpochRef.current === startEpoch) {
+        persist({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          storageMode: data.storageMode,
+          user: data.user,
+        });
       }
-      try {
-        const parsed = JSON.parse(ev.newValue) as unknown;
-        if (isValidSession(parsed)) {
-          sessionRef.current = parsed;
-          setSession(parsed);
-        }
-      } catch {
-        // ignore malformed cross-tab value
-      }
+      setReady(true);
+    });
+
+    return () => {
+      active = false;
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [persist]);
 
   const parseError = async (res: Response): Promise<string> => {
     try {

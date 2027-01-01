@@ -288,6 +288,16 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
           message: 'Property owners cannot create a booking offer on their own listing.',
         });
       }
+      const activeUnpaidOffers = Array.from(this.offers.values()).filter(
+        (o) => o.seekerId === seekerId && o.status === 'accepted_awaiting_token',
+      ).length;
+      if (activeUnpaidOffers >= 2) {
+        throw new BadRequestException({
+          code: 'ACTIVE_OFFER_LIMIT',
+          message:
+            'You already have 2 pending booking offers. Complete or cancel an existing offer before reserving another home.',
+        });
+      }
       if (listing.status !== 'active_verified' && listing.status !== 'stale_warning') {
         throw new ConflictException({
           code: 'LISTING_NOT_BOOKABLE',
