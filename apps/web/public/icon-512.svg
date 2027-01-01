@@ -13,5 +13,4 @@
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#kl-bg-512)"/>
   <rect width="512" height="512" fill="#ffffff" mask="url(#kl-house-keyhole-512)"/>
-  <path d="M256 252c2.9 13.6 14.4 25.1 28 28-13.6 2.9-25.1 14.4-28 28-2.9-13.6-14.4-25.1-28-28 13.6-2.9 25.1-14.4 28-28Z" fill="#f59e0b"/>
 </svg>

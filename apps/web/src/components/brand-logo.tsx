@@ -23,10 +23,6 @@ export function BrandMark({ className = 'h-9 w-9' }: { className?: string }) {
       </defs>
       <rect width="192" height="192" rx="44" fill="url(#kl-mark-bg)" />
       <rect width="192" height="192" fill="#ffffff" mask="url(#kl-mark-mask)" />
-      <path
-        d="M96 94.5c1.1 5.1 5.4 9.4 10.5 10.5-5.1 1.1-9.4 5.4-10.5 10.5-1.1-5.1-5.4-9.4-10.5-10.5 5.1-1.1 9.4-5.4 10.5-10.5Z"
-        fill="#f59e0b"
-      />
     </svg>
   );
 }
