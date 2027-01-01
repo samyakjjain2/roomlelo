@@ -232,6 +232,9 @@ export default function HomePage() {
 
       {/* Airbnb-Style Mobile Search Pill + Icon Category Strip (< md only) */}
       <section className="border-b border-slate-900/[0.06] bg-white px-4 pb-2 pt-3 md:hidden">
+        <h1 className="mb-2 font-display text-lg font-extrabold tracking-tight text-slate-950">
+          Verified rooms &amp; flats in Indore
+        </h1>
         <button
           type="button"
           onClick={() => setMobileSearchOpen(true)}
@@ -602,7 +605,7 @@ export default function HomePage() {
               {featured?.items.map((item) => {
                 const fairness = featured.priceFairnessById?.[item.id];
                 return (
-                  <Link key={item.id} href={`/listings/${item.slug}`}>
+                  <Link key={item.id} href={`/listings/${item.slug}`} className="block">
                     <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-slate-900/[0.06] shadow-sm hover:-translate-y-1 hover:border-[#3730a3]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
                       <div className="relative">
                         <SwipePhotoCarousel
@@ -728,7 +731,7 @@ export default function HomePage() {
             {INDORE_LOCALITIES.map((loc) => {
               const stat = localityStats[loc.slug];
               return (
-                <Link key={loc.slug} href={`/rooms-in/${loc.slug}`}>
+                <Link key={loc.slug} href={`/rooms-in/${loc.slug}`} className="block">
                   <Card className="group flex h-full flex-col justify-between gap-3 p-4 hover:-translate-y-0.5 hover:border-[#312e81]/35 hover:bg-white">
                     <div>
                       <div className="flex items-center justify-between">
@@ -756,7 +759,7 @@ export default function HomePage() {
 
         {/* Free Viral Utilities */}
         <section className="grid gap-4 md:grid-cols-2">
-          <Link href="/tools/hra-receipt">
+          <Link href="/tools/hra-receipt" className="block">
             <Card className="group flex h-full items-center justify-between gap-4 border-[#3730a3]/15 bg-gradient-to-br from-[#eef2ff]/70 to-white p-6 hover:-translate-y-0.5 hover:border-[#3730a3]/40">
               <div className="space-y-1.5">
                 <Badge tone="verified">Free · Income-tax Act, 2025</Badge>
@@ -770,7 +773,7 @@ export default function HomePage() {
               <ArrowUpRight className="h-5 w-5 shrink-0 text-[#3730a3] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Card>
           </Link>
-          <Link href="/tools/rent-estimator">
+          <Link href="/tools/rent-estimator" className="block">
             <Card className="group flex h-full items-center justify-between gap-4 border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white p-6 hover:-translate-y-0.5 hover:border-amber-400">
               <div className="space-y-1.5">
                 <Badge tone="live">Indore Pilot Tool</Badge>

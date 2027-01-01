@@ -35,6 +35,7 @@ export default function CaptainAppPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpByVisit, setOtpByVisit] = useState<Record<string, string>>({});
+  const [ratingByVisit, setRatingByVisit] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -409,21 +410,43 @@ export default function CaptainAppPage() {
               )}
 
               {job.status === 'checked_in' && (
-                <Button
-                  variant="primary"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() =>
-                    void postAction(
-                      `/api/v1/visits/${job.id}/complete`,
-                      { accuracyRating: 5 },
-                      `Job complete! ₹${job.mode === 'instant_captain' ? 150 : 120} credited to your wallet.`,
-                    )
-                  }
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Complete Visit &amp; Collect Fee
-                </Button>
+                <div className="space-y-2 border-t border-slate-800 pt-3">
+                  <div className="flex items-center justify-between text-xs text-slate-300">
+                    <span>Listing Photo Accuracy:</span>
+                    <select
+                      aria-label="Listing photo accuracy rating"
+                      value={ratingByVisit[job.id] ?? 5}
+                      onChange={(e) =>
+                        setRatingByVisit((prev) => ({
+                          ...prev,
+                          [job.id]: Number(e.target.value),
+                        }))
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-white"
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option key={n} value={n}>
+                          {n} ★
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() =>
+                      void postAction(
+                        `/api/v1/visits/${job.id}/complete`,
+                        { accuracyRating: ratingByVisit[job.id] ?? 5 },
+                        `Job complete! ₹${job.mode === 'instant_captain' ? 150 : 120} credited to your wallet.`,
+                      )
+                    }
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Complete Visit &amp; Collect Fee
+                  </Button>
+                </div>
               )}
             </Card>
           ))}

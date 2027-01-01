@@ -325,7 +325,7 @@ function ExploreContent() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-[#f6f7fb] md:h-[100dvh]">
+    <div className="flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-[#f6f7fb] md:h-[100dvh]">
       {/* Top Search Header */}
       <header className="z-30 border-b border-slate-900/[0.07] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
