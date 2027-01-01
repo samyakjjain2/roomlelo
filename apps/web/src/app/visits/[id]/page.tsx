@@ -170,6 +170,8 @@ export default function LiveVisitTrackerPage({
   }
 
   const isOwnerVisit = visit.mode === 'scheduled_owner';
+  const isSeeker = user?.id === visit.seekerId;
+  const isLandlord = user?.id === visit.landlordId;
   const timelineSteps = isOwnerVisit ? OWNER_STEPS : CAPTAIN_STEPS;
   const currentIdx = stepIndex(visit.status, isOwnerVisit);
   const cap = visit.assignedCaptain;
@@ -193,10 +195,17 @@ export default function LiveVisitTrackerPage({
             <span className="text-slate-300">|</span>
             <span className="font-display text-sm font-bold text-slate-900">Live Visit Tracker</span>
           </div>
-          <Badge tone={liveConnected ? 'verified' : 'neutral'}>
-            <span className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-            {liveConnected ? 'Live Updates' : 'Connecting'}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {(isSeeker || isLandlord) && (
+              <Badge tone={isLandlord ? 'live' : 'verified'}>
+                {isLandlord ? 'Landlord (Owner)' : 'Renter (Visitor)'}
+              </Badge>
+            )}
+            <Badge tone={liveConnected ? 'verified' : 'neutral'}>
+              <span className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              {liveConnected ? 'Live Updates' : 'Connecting'}
+            </Badge>
+          </div>
         </div>
       </header>
 
@@ -308,57 +317,83 @@ export default function LiveVisitTrackerPage({
         </Card>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {/* Seeker OTP Card */}
-          <Card className="space-y-3 p-5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                <ShieldCheck className="h-4 w-4 text-indigo-700" />
-                4-Digit Entry OTP
-              </span>
-              <Badge tone="verified">Seeker Only</Badge>
-            </div>
-            <div className="rounded-2xl bg-slate-900 px-6 py-4 text-center">
-              <div className="font-mono text-4xl font-extrabold tracking-[0.45em] text-amber-300 tabular-nums">
-                {visit.entryOtp ?? '••••'}
+          {/* Left Card: Renter sees their Entry OTP; Landlord sees Visitor details */}
+          {isSeeker ? (
+            <Card className="space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                  <ShieldCheck className="h-4 w-4 text-indigo-700" />
+                  Your 4-Digit Entry OTP
+                </span>
+                <Badge tone="verified">Renter (Visitor)</Badge>
               </div>
-              <p className="mt-1.5 text-[11px] text-slate-300">
-                Share this OTP with {isOwnerVisit ? 'the Property Owner' : 'your Visit Captain'} ONLY when you meet at the property door.
-              </p>
-              {!visit.entryOtp &&
-                user?.id === visit.seekerId &&
-                visit.status !== 'completed' &&
-                visit.status !== 'cancelled_seeker' &&
-                visit.status !== 'cancelled_owner' &&
-                visit.status !== 'timeout_unavailable' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        `/api/v1/visits/${visit.id}/regenerate-otp`,
-                        undefined,
-                        'Fresh 4-digit entry OTP generated.',
-                      )
-                    }
-                    className="mt-3 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-900 hover:bg-amber-300 disabled:opacity-50"
-                  >
-                    Generate Fresh Entry OTP
-                  </button>
-                )}
-            </div>
-            {visit.assignedCaptain && (
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-                <div>
-                  <div className="font-bold text-slate-900">{visit.assignedCaptain.fullName}</div>
-                  <div className="text-[11px] text-slate-500">Verified Visit Captain</div>
+              <div className="rounded-2xl bg-slate-900 px-6 py-4 text-center">
+                <div className="font-mono text-4xl font-extrabold tracking-[0.45em] text-amber-300 tabular-nums">
+                  {visit.entryOtp ?? '••••'}
                 </div>
-                <Badge tone="live">
-                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                  {visit.assignedCaptain.rating.toFixed(1)}
-                </Badge>
+                <p className="mt-1.5 text-[11px] text-slate-300">
+                  Share this OTP with {isOwnerVisit ? 'the Property Owner' : 'your Visit Captain'} ONLY when you meet at the property door.
+                </p>
+                {!visit.entryOtp &&
+                  visit.status !== 'completed' &&
+                  visit.status !== 'cancelled_seeker' &&
+                  visit.status !== 'cancelled_owner' &&
+                  visit.status !== 'timeout_unavailable' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          `/api/v1/visits/${visit.id}/regenerate-otp`,
+                          undefined,
+                          'Fresh 4-digit entry OTP generated.',
+                        )
+                      }
+                      className="mt-3 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-900 hover:bg-amber-300 disabled:opacity-50"
+                    >
+                      Generate Fresh Entry OTP
+                    </button>
+                  )}
               </div>
-            )}
-          </Card>
+              {visit.assignedCaptain && (
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                  <div>
+                    <div className="font-bold text-slate-900">{visit.assignedCaptain.fullName}</div>
+                    <div className="text-[11px] text-slate-500">Verified Visit Captain</div>
+                  </div>
+                  <Badge tone="live">
+                    <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                    {visit.assignedCaptain.rating.toFixed(1)}
+                  </Badge>
+                </div>
+              )}
+            </Card>
+          ) : (
+            <Card className="space-y-3 p-5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                  <UserCheck className="h-4 w-4 text-indigo-700" />
+                  Visit Parties
+                </span>
+                <Badge tone="live">Landlord (Owner)</Badge>
+              </div>
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Renter (Visitor)</span>
+                  <span className="font-bold text-slate-900">{visit.seekerName}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Property</span>
+                  <span className="font-semibold text-slate-900">{visit.propertyName}</span>
+                </div>
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-600">
+                You are viewing this visit as the <strong>Property Owner (Landlord)</strong>. The
+                renter holds a private 4-digit Entry OTP on their phone—ask for it at the door and
+                enter it on the right.
+              </p>
+            </Card>
+          )}
 
           {/* Visit Action Controls (simulation shortcuts shown in dev/non-prod only) */}
           <Card className="space-y-3 p-5">
