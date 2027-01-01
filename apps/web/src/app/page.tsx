@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   DoorOpen,
+  Heart,
   Home,
   KeyRound,
   LayoutGrid,
@@ -29,10 +30,11 @@ import {
 } from 'lucide-react';
 import type {
   BhkType,
+  LocalitySuggestion,
   SearchListingsResponse,
 } from '@roomrenter/contracts';
 import { formatInrFromPaise, formatPinPrice, INDORE_LOCALITIES } from '@roomrenter/geo-utils';
-import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
+import { Badge, Button, buttonClasses, Card, Chip, Skeleton } from '@roomrenter/ui';
 import { RecentlyViewedStrip } from '../components/recently-viewed-strip';
 import { SwipePhotoCarousel } from '../components/swipe-photo-carousel';
 import { useAuth } from '../lib/auth-context';
@@ -111,24 +113,84 @@ const HOW_IT_WORKS = [
 
 export default function HomePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, apiFetch } = useAuth();
 
   const [bhk, setBhk] = useState<BhkType | 'all'>('all');
   const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<LocalitySuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [maxRent, setMaxRent] = useState<number | null>(null);
   const [instantOnly, setInstantOnly] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [featured, setFeatured] = useState<SearchListingsResponse | null>(null);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [localityStats, setLocalityStats] = useState<
     Record<string, { count: number; medianRentPaise: number }>
   >({});
+
+  useEffect(() => {
+    if (!user) {
+      setSavedIds([]);
+      return;
+    }
+    let active = true;
+    void apiFetch('/api/v1/saved')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows: Array<{ id: string }> | null) => {
+        if (active && Array.isArray(rows)) setSavedIds(rows.map((x) => x.id));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [apiFetch, user]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetch(`${API_BASE}/api/v1/search/suggest?q=${encodeURIComponent(trimmed)}`, {
+        signal: AbortSignal.timeout(4000),
+      })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows: LocalitySuggestion[]) => {
+          if (Array.isArray(rows)) setSuggestions(rows);
+        })
+        .catch(() => undefined);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  async function toggleSave(listingId: string) {
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    const isSaved = savedIds.includes(listingId);
+    setSavedIds((prev) =>
+      isSaved ? prev.filter((id) => id !== listingId) : [...prev, listingId],
+    );
+    try {
+      const res = await apiFetch(`/api/v1/saved/${listingId}`, {
+        method: isSaved ? 'DELETE' : 'POST',
+      });
+      if (!res.ok) throw new Error('save failed');
+    } catch {
+      setSavedIds((prev) =>
+        isSaved ? [...prev, listingId] : prev.filter((id) => id !== listingId),
+      );
+    }
+  }
 
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
         const [searchRes, locRes] = await Promise.all([
-          fetch(`${API_BASE}/api/v1/search/listings?limit=6`, {
+          fetch(`${API_BASE}/api/v1/search/listings?limit=12`, {
             signal: AbortSignal.timeout(6000),
           }),
           fetch(`${API_BASE}/api/v1/localities`, {
@@ -200,6 +262,30 @@ export default function HomePage() {
             </div>
           </Link>
 
+          <form
+            onSubmit={handleSearch}
+            className="mx-4 hidden max-w-sm flex-1 items-center rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 shadow-sm transition focus-within:border-[#3730a3] focus-within:ring-2 focus-within:ring-[#3730a3]/10 lg:flex"
+          >
+            <Search className="mr-2 h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search locality, 1BHK, budget..."
+              aria-label="Quick search Indore homes"
+              className="w-full bg-transparent text-xs font-medium text-slate-900 placeholder:text-slate-500 focus-visible:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+                className="ml-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </form>
+
           <nav aria-label="Primary navigation" className="flex items-center gap-1 sm:gap-1.5">
             <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden sm:inline-flex' })}>
               Explore Map
@@ -207,8 +293,13 @@ export default function HomePage() {
             <Link href="/visits" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex' })}>
               Visits
             </Link>
-            <Link href="/saved" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex' })}>
+            <Link href="/saved" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden md:inline-flex gap-1.5' })}>
               Saved
+              {savedIds.length > 0 && (
+                <span className="rounded-full bg-[#3730a3] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white tabular-nums">
+                  {savedIds.length}
+                </span>
+              )}
             </Link>
             <Link href="/inbox" className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden lg:inline-flex' })}>
               Inbox
@@ -320,11 +411,10 @@ export default function HomePage() {
                     key={loc.slug}
                     type="button"
                     onClick={() => setQuery(loc.name)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                      query.toLowerCase() === loc.name.toLowerCase()
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${query.toLowerCase() === loc.name.toLowerCase()
                         ? 'border-[#312e81] bg-[#eef2ff] text-[#1e1b4b]'
                         : 'border-slate-200 bg-slate-50 text-slate-700'
-                    }`}
+                      }`}
                   >
                     {loc.name}
                   </button>
@@ -356,11 +446,10 @@ export default function HomePage() {
                     key={b.value}
                     type="button"
                     onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
-                    className={`rounded-full border px-3.5 py-1.5 font-semibold tabular-nums ${
-                      maxRent === b.value
+                    className={`rounded-full border px-3.5 py-1.5 font-semibold tabular-nums ${maxRent === b.value
                         ? 'border-[#312e81] bg-[#eef2ff] text-[#1e1b4b]'
                         : 'border-slate-200 bg-white text-slate-700'
-                    }`}
+                      }`}
                   >
                     {b.label}
                   </button>
@@ -369,11 +458,10 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setInstantOnly((v) => !v)}
-                className={`mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
-                  instantOnly
+                className={`mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold ${instantOnly
                     ? 'border-amber-500 bg-amber-400 text-slate-950'
                     : 'border-amber-300/80 bg-amber-50 text-amber-900'
-                }`}
+                  }`}
               >
                 <Zap className="h-3.5 w-3.5" />
                 Instant Visit Ready Only
@@ -440,17 +528,59 @@ export default function HomePage() {
               <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent sm:hidden" />
             </div>
 
-            {/* Chunk 2: Dominant Location Input + Single Primary Action */}
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <div className="flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f7f8fc] px-3.5 py-2.5 transition-all focus-within:border-[#3730a3] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3730a3]/10 sm:px-4 sm:py-3">
+            {/* Chunk 2: Dominant Location Input + Live Autocomplete + Single Primary Action */}
+            <div className="relative flex flex-col gap-2.5 sm:flex-row">
+              <div className="relative flex flex-1 items-center rounded-[14px] border border-slate-200 bg-[#f7f8fc] px-3.5 py-2.5 transition-all focus-within:border-[#3730a3] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3730a3]/10 sm:px-4 sm:py-3">
                 <Search className="mr-2.5 h-[18px] w-[18px] shrink-0 text-slate-400 sm:mr-3" />
                 <input
                   value={query}
                   aria-label="Search Indore locality"
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search Vijay Nagar, Palasia..."
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 160)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  placeholder="Search Vijay Nagar, Palasia, Bhawarkua..."
                   className="w-full bg-transparent text-[14px] font-medium text-slate-900 placeholder:text-slate-600 focus-visible:outline-none sm:text-[15px]"
                 />
+                {showSuggestions && query.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl">
+                    {(suggestions.length > 0
+                      ? suggestions
+                      : INDORE_LOCALITIES.filter((l) =>
+                        l.name.toLowerCase().includes(query.trim().toLowerCase()),
+                      ).map((l) => ({
+                        name: l.name,
+                        city: 'Indore',
+                        count: localityStats[l.slug]?.count ?? 0,
+                        avgRentPaise: localityStats[l.slug]?.medianRentPaise ?? 0,
+                      }))
+                    )
+                      .slice(0, 5)
+                      .map((s) => (
+                        <button
+                          key={s.name}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setQuery(s.name);
+                            setShowSuggestions(false);
+                            router.push(`/explore?q=${encodeURIComponent(s.name)}`);
+                          }}
+                          className="flex w-full items-center justify-between px-4 py-2 text-left text-xs hover:bg-[#eef2ff]"
+                        >
+                          <span className="flex items-center gap-2 font-semibold text-slate-900">
+                            <MapPin className="h-3.5 w-3.5 text-[#3730a3]" />
+                            {s.name}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {s.count > 0 ? `${s.count} homes` : 'Explore area →'}
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
               <Button type="submit" size="lg" variant="primary" className="shrink-0 sm:px-7">
                 Find Homes
@@ -472,11 +602,10 @@ export default function HomePage() {
                     key={b.value}
                     type="button"
                     onClick={() => setMaxRent((cur) => (cur === b.value ? null : b.value))}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 font-semibold tabular-nums transition-all sm:px-3 ${
-                      maxRent === b.value
+                    className={`shrink-0 rounded-full border px-2.5 py-1 font-semibold tabular-nums transition-all sm:px-3 ${maxRent === b.value
                         ? 'border-[#3730a3] bg-[#eef2ff] text-[#25206b]'
                         : 'border-slate-200/90 bg-white text-slate-600 hover:border-[#3730a3]/40'
-                    }`}
+                      }`}
                   >
                     {b.label}
                   </button>
@@ -485,11 +614,10 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setInstantOnly((v) => !v)}
-                className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 font-bold transition-all sm:ml-auto sm:w-auto sm:py-1 ${
-                  instantOnly
+                className={`inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 font-bold transition-all sm:ml-auto sm:w-auto sm:py-1 ${instantOnly
                     ? 'border-amber-500 bg-amber-400 text-slate-950 shadow-sm'
                     : 'border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                }`}
+                  }`}
               >
                 <Zap className="h-3.5 w-3.5" />
                 Instant Visit Ready
@@ -577,7 +705,24 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {featured && featured.items.length === 0 ? (
+          {featured === null ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((idx) => (
+                <Card key={idx} className="overflow-hidden rounded-2xl border-slate-900/[0.06] p-0">
+                  <Skeleton className="h-48 w-full rounded-none sm:h-44" />
+                  <div className="space-y-3 p-4">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-5 w-4/5" />
+                    <Skeleton className="h-3 w-2/3" />
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-4 w-12" />
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : featured.items.length === 0 ? (
             <Card className="space-y-4 border-dashed border-slate-300/90 bg-white/80 p-10 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#3730a3]">
                 <Sparkles className="h-6 w-6" />
@@ -601,11 +746,21 @@ export default function HomePage() {
               </div>
             </Card>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {featured?.items.map((item) => {
+            <div className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+              {featured.items.slice(0, 6).map((item) => {
                 const fairness = featured.priceFairnessById?.[item.id];
+                const isSaved = savedIds.includes(item.id);
+                const brokerSavingsPaise = Math.max(
+                  0,
+                  item.rentMonthlyPaise -
+                  Math.round(item.rentMonthlyPaise * (item.isPrivateRoom ? 0.35 : 0.5)),
+                );
                 return (
-                  <Link key={item.id} href={`/listings/${item.slug}`} className="block">
+                  <Link
+                    key={item.id}
+                    href={`/listings/${item.slug}`}
+                    className="block w-[84vw] shrink-0 snap-start sm:w-auto sm:shrink"
+                  >
                     <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border-slate-900/[0.06] shadow-sm hover:-translate-y-1 hover:border-[#3730a3]/30 hover:shadow-[0_20px_40px_-18px_rgba(14,23,38,0.18)]">
                       <div className="relative">
                         <SwipePhotoCarousel
@@ -625,6 +780,20 @@ export default function HomePage() {
                             </Badge>
                           )}
                         </div>
+                        <button
+                          type="button"
+                          aria-label={isSaved ? 'Remove from saved' : 'Save listing'}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void toggleSave(item.id);
+                          }}
+                          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-sm transition hover:scale-105 hover:text-rose-600"
+                        >
+                          <Heart
+                            className={`h-4 w-4 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`}
+                          />
+                        </button>
                         <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-extrabold text-slate-950 shadow-sm tabular-nums">
                           {formatPinPrice(item.rentMonthlyPaise)}
                         </span>
@@ -636,18 +805,23 @@ export default function HomePage() {
                               <span className="h-1.5 w-1.5 rounded-full bg-[#3730a3]" />
                               Freshness {item.freshnessScore}%
                             </span>
-                            {fairness && (
+                            {fairness ? (
                               <span
-                                className={`rounded-full px-2 py-0.5 font-semibold ${
-                                  fairness.anomalySuspect
+                                className={`rounded-full px-2 py-0.5 font-semibold ${fairness.anomalySuspect
                                     ? 'bg-red-50 text-red-700'
                                     : fairness.diffPct <= -5
                                       ? 'bg-[#eef2ff] text-[#25206b]'
                                       : 'bg-slate-100 text-slate-600'
-                                }`}
+                                  }`}
                               >
                                 {fairness.label}
                               </span>
+                            ) : (
+                              brokerSavingsPaise > 0 && (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+                                  Save {formatPinPrice(brokerSavingsPaise)} vs broker
+                                </span>
+                              )
                             )}
                           </div>
                           <h3 className="mt-1.5 font-display text-[16px] font-bold leading-snug tracking-[-0.015em] text-slate-950 group-hover:text-[#3730a3]">
@@ -676,6 +850,65 @@ export default function HomePage() {
               })}
             </div>
           )}
+        </section>
+
+        {/* Curated Collections (Amazon/Flipkart Merchandising Shelves) */}
+        <section className="space-y-4">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#3730a3]">
+                Quick Collections
+              </div>
+              <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-2xl">
+                Browse by what matters most
+              </h2>
+            </div>
+            <Link href="/explore" className="text-xs font-bold text-[#3730a3] hover:underline">
+              See all filters →
+            </Link>
+          </div>
+          <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
+            {[
+              {
+                title: 'Student Picks ≤ ₹10k',
+                subtitle: 'Private rooms & 1RK near Bhawarkua & Geeta Bhawan',
+                href: '/explore?maxRent=10000&bhk=private_room',
+                badge: 'Budget Friendly',
+                tone: 'bg-indigo-50 border-indigo-200/80 text-[#1e1b4b]',
+              },
+              {
+                title: 'Instant 30-Min Visits',
+                subtitle: 'Captain-ready homes you can tour today',
+                href: '/explore?instantVisitOnly=true',
+                badge: 'Fast Tour',
+                tone: 'bg-amber-50 border-amber-200/80 text-amber-950',
+              },
+              {
+                title: 'IT Hub Commute (Vijay Nagar)',
+                subtitle: 'Furnished 1BHK & 2BHK near Brilliant & TCS',
+                href: '/explore?q=Vijay+Nagar',
+                badge: 'IT Corridor',
+                tone: 'bg-emerald-50 border-emerald-200/80 text-emerald-950',
+              },
+            ].map((col) => (
+              <Link
+                key={col.title}
+                href={col.href}
+                className={`group flex w-[76vw] shrink-0 snap-start flex-col justify-between gap-3 rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md sm:w-auto ${col.tone}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm">
+                    {col.badge}
+                  </span>
+                  <ArrowUpRight className="h-4 w-4 opacity-70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold">{col.title}</h3>
+                  <p className="mt-0.5 text-xs opacity-80">{col.subtitle}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
         </section>
 
         {/* Recently Viewed */}
