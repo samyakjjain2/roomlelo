@@ -408,7 +408,7 @@ function ExploreContent() {
         </div>
 
         {/* Horizontal Quick Filter Chips */}
-        <div className="mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 pb-2.5">
+        <div className="no-scrollbar mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 pb-2.5">
           {BHK_CHIPS.map((c) => {
             const count =
               c.key === 'all'
@@ -421,7 +421,28 @@ function ExploreContent() {
               </Chip>
             );
           })}
-          <span className="mx-1 h-4 w-px bg-slate-200" />
+          <span className="mx-1 h-4 w-px shrink-0 bg-slate-200" />
+          <Chip
+            active={maxRent === 10000}
+            onClick={() => setMaxRent((cur) => (cur === 10000 ? 60000 : 10000))}
+          >
+            ≤ ₹10k
+          </Chip>
+          <Chip
+            active={furnishing.includes('fully_furnished')}
+            onClick={() =>
+              setFurnishing((prev) =>
+                prev.includes('fully_furnished')
+                  ? prev.filter((f) => f !== 'fully_furnished')
+                  : [...prev, 'fully_furnished'],
+              )
+            }
+          >
+            Furnished
+          </Chip>
+          <Chip active={lowDepositOnly} onClick={() => setLowDepositOnly((v) => !v)}>
+            Low Deposit
+          </Chip>
           <Chip active={verifiedOnly} onClick={() => setVerifiedOnly((v) => !v)}>
             <ShieldCheck className="mr-1 h-3 w-3" />
             Verified Only
