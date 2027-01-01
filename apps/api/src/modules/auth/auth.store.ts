@@ -427,6 +427,35 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
     userAgent?: string;
   }): Promise<ConsentRecord> {
     if (this.mode === 'postgres' && this.pool) {
+      const existing = await this.pool.query<{
+        id: string;
+        user_id: string;
+        purpose: ConsentPurpose;
+        policy_version: string;
+        granted: boolean;
+        created_at: Date;
+        revoked_at: Date | null;
+      }>(
+        `SELECT id, user_id, purpose, policy_version, granted, created_at, revoked_at
+         FROM consent_records
+         WHERE user_id = $1 AND purpose = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [input.userId, input.purpose],
+      );
+      const prev = existing.rows[0];
+      if (prev && prev.granted === input.granted && prev.policy_version === input.policyVersion) {
+        return {
+          id: prev.id,
+          userId: prev.user_id,
+          purpose: prev.purpose,
+          policyVersion: prev.policy_version,
+          granted: prev.granted,
+          createdAt: prev.created_at.toISOString(),
+          revokedAt: prev.revoked_at ? prev.revoked_at.toISOString() : null,
+        };
+      }
+
       const firstIp = input.ipAddress?.split(',')[0]?.trim().replace(/^::ffff:/i, '') ?? '';
       const validIp = netIsIp(firstIp) ? firstIp : null;
       const res = await this.pool.query<{
@@ -463,6 +492,12 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
       };
     }
 
+    const list = this.memConsents.get(input.userId) ?? [];
+    const prevMem = list.find((r) => r.purpose === input.purpose);
+    if (prevMem && prevMem.granted === input.granted && prevMem.policyVersion === input.policyVersion) {
+      return prevMem;
+    }
+
     const record: ConsentRecord = {
       id: randomUUID(),
       userId: input.userId,
@@ -472,7 +507,6 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
       createdAt: new Date().toISOString(),
       revokedAt: input.granted ? null : new Date().toISOString(),
     };
-    const list = this.memConsents.get(input.userId) ?? [];
     list.unshift(record);
     this.memConsents.set(input.userId, list);
     return record;
