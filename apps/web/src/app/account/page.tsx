@@ -9,8 +9,6 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Compass,
   Heart,
   Home,
@@ -82,7 +80,6 @@ export default function AccountPage() {
   const { user, ready, switchRole, logout, apiFetch } = useAuth();
 
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
-  const [showHistory, setShowHistory] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -445,63 +442,6 @@ export default function AccountPage() {
               );
             })}
           </div>
-
-          {(() => {
-            // Collapse consecutive duplicate consent rows (e.g. from past logins) so users see real changes
-            const seenKeys = new Set<string>();
-            const cleanHistory: ConsentRecord[] = [];
-            for (const c of consents) {
-              const key = `${c.purpose}:${c.granted}`;
-              if (cleanHistory.length === 0 || !seenKeys.has(key)) {
-                seenKeys.add(key);
-                cleanHistory.push(c);
-              }
-            }
-            if (cleanHistory.length === 0) return null;
-            return (
-              <div className="border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowHistory((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
-                >
-                  {showHistory ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                  {showHistory ? 'Hide' : 'View'} Privacy Activity Log ({cleanHistory.length})
-                </button>
-
-                {showHistory && (
-                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200/80 bg-white">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-500">
-                          <th className="px-4 py-2.5 font-semibold">Preference</th>
-                          <th className="px-4 py-2.5 font-semibold">Status</th>
-                          <th className="px-4 py-2.5 font-semibold">Updated</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cleanHistory.slice(0, 12).map((c) => (
-                          <tr key={c.id} className="border-b border-slate-100 last:border-0 text-slate-700">
-                            <td className="px-4 py-2.5 font-medium text-slate-900">
-                              {CONSENT_LABELS[c.purpose] ?? c.purpose}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              <Badge tone={c.granted ? 'verified' : 'danger'}>
-                                {c.granted ? 'Allowed' : 'Turned Off'}
-                              </Badge>
-                            </td>
-                            <td className="px-4 py-2.5 text-slate-500 tabular-nums">
-                              {new Date(c.createdAt).toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
 
           <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
