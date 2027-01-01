@@ -959,7 +959,7 @@ function ExploreContent() {
               </div>
               <div className="flex justify-between py-0.5 text-slate-600">
                 <span>Electricity</span>
-                <span className="capitalize">{previewItem.electricityBasis.replace('_', ' ')}</span>
+                <span className="capitalize">{previewItem.electricityBasis.replaceAll('_', ' ')}</span>
               </div>
               <div className="mt-1 flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
                 <span>True Monthly Total</span>

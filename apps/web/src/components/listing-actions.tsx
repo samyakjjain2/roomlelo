@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, Calendar, Check, Flag, Heart, Lock, MessageSquare, Share2, UserCheck, X, Zap } from 'lucide-react';
@@ -34,8 +34,11 @@ export function ListingActions({
   const [saving, setSaving] = useState(false);
   const [startingChat, setStartingChat] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const trackedViewRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (trackedViewRef.current === listingId) return;
+    trackedViewRef.current = listingId;
     trackEvent('listing_view', { userId: user?.id, listingId, locality });
   }, [listingId, locality, user?.id]);
 
@@ -258,9 +261,10 @@ export function ListingActions({
         className="w-full"
         onClick={() => {
           if (!user) {
-            router.push('/login');
+            loginWithNext();
             return;
           }
+          setModalMsg(null);
           setModalOpen(true);
         }}
       >

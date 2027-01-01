@@ -30,6 +30,13 @@ const TIMELINE_STEPS: Array<{ key: VisitSummary['status']; label: string }> = [
 ];
 
 function stepIndex(status: VisitSummary['status']): number {
+  if (
+    status === 'cancelled_seeker' ||
+    status === 'cancelled_owner' ||
+    status === 'timeout_unavailable'
+  ) {
+    return -1;
+  }
   const idx = TIMELINE_STEPS.findIndex((s) => s.key === status);
   return idx >= 0 ? idx : 0;
 }

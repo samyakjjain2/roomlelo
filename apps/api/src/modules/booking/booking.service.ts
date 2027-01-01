@@ -505,17 +505,32 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       });
     }
     const offer = this.getInternal(offerId);
-    if (typeof capturedAmount === 'number' && capturedAmount !== offer.tokenPaise) {
-      throw new BadRequestException({
-        code: 'WEBHOOK_AMOUNT_MISMATCH',
-        message: `Captured amount (${capturedAmount}) does not match expected token (${offer.tokenPaise}).`,
-      });
-    }
-    if (capturedOrderId && offer.pgOrderId && capturedOrderId !== offer.pgOrderId) {
-      throw new BadRequestException({
-        code: 'WEBHOOK_ORDER_MISMATCH',
-        message: 'Webhook order_id does not match the offer payment order.',
-      });
+    if (rzEntity) {
+      if (typeof capturedAmount !== 'number' || capturedAmount !== offer.tokenPaise) {
+        throw new BadRequestException({
+          code: 'WEBHOOK_AMOUNT_MISMATCH',
+          message: `Captured amount (${String(capturedAmount)}) does not match expected token (${offer.tokenPaise}).`,
+        });
+      }
+      if (offer.pgOrderId && capturedOrderId !== offer.pgOrderId) {
+        throw new BadRequestException({
+          code: 'WEBHOOK_ORDER_MISMATCH',
+          message: 'Webhook order_id does not match the offer payment order.',
+        });
+      }
+    } else {
+      if (typeof capturedAmount === 'number' && capturedAmount !== offer.tokenPaise) {
+        throw new BadRequestException({
+          code: 'WEBHOOK_AMOUNT_MISMATCH',
+          message: `Captured amount (${capturedAmount}) does not match expected token (${offer.tokenPaise}).`,
+        });
+      }
+      if (capturedOrderId && offer.pgOrderId && capturedOrderId !== offer.pgOrderId) {
+        throw new BadRequestException({
+          code: 'WEBHOOK_ORDER_MISMATCH',
+          message: 'Webhook order_id does not match the offer payment order.',
+        });
+      }
     }
 
     if (offer.status !== 'accepted_awaiting_token') {

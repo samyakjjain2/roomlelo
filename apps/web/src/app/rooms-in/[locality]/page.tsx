@@ -12,16 +12,22 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ??
   'http://localhost:4000';
 
-const fetchLocality = cache(async (slug: string): Promise<LocalityPageResponse | null> => {
+type LocalityFetchResult =
+  | { status: 'ok'; data: LocalityPageResponse }
+  | { status: 'not_found' }
+  | { status: 'error' };
+
+const fetchLocality = cache(async (slug: string): Promise<LocalityFetchResult> => {
   try {
     const res = await fetch(`${API_BASE}/api/v1/localities/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return null;
-    return (await res.json()) as LocalityPageResponse;
+    if (res.status === 404) return { status: 'not_found' };
+    if (!res.ok) return { status: 'error' };
+    return { status: 'ok', data: (await res.json()) as LocalityPageResponse };
   } catch {
-    return null;
+    return { status: 'error' };
   }
 });
 
@@ -31,8 +37,11 @@ export async function generateMetadata({
   params: Promise<{ locality: string }>;
 }): Promise<Metadata> {
   const { locality } = await params;
-  const data = await fetchLocality(locality);
-  if (!data) return { title: 'Locality Not Found | RoomLelo' };
+  const result = await fetchLocality(locality);
+  if (result.status !== 'ok') {
+    return { title: 'Indore Locality Guide | RoomLelo' };
+  }
+  const data = result.data;
 
   return {
     title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomLelo`,
@@ -49,8 +58,31 @@ export default async function LocalitySeoPage({
   params: Promise<{ locality: string }>;
 }) {
   const { locality } = await params;
-  const data = await fetchLocality(locality);
-  if (!data) notFound();
+  const result = await fetchLocality(locality);
+  if (result.status === 'not_found') notFound();
+  if (result.status === 'error') {
+    return (
+      <div className="min-h-screen bg-[#f6f7fb] px-4 py-16">
+        <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <h1 className="font-display text-xl font-bold text-slate-900">
+            Temporarily unable to load locality guide
+          </h1>
+          <p className="mt-2 text-xs text-slate-600">
+            Our Indore listings service is waking up. Please refresh in a few seconds or browse the live map.
+          </p>
+          <div className="mt-5 flex justify-center gap-3">
+            <Link href={`/rooms-in/${encodeURIComponent(locality)}`} className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+              Retry
+            </Link>
+            <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
+              Explore Map
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const data = result.data;
 
   // Compute BHK median bar chart data from live listings
   const bhkBuckets = new Map<string, number[]>();

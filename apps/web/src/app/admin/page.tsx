@@ -425,7 +425,10 @@ export default function AdminConsolePage() {
                   <div className="space-y-2.5">
                     {(funnel?.stages ?? []).map((stage) => {
                       const topCount = Math.max(1, funnel?.stages[0]?.count ?? 1);
-                      const widthPct = Math.max(stage.count > 0 ? 6 : 0, Math.round((stage.count / topCount) * 100));
+                      const widthPct = Math.min(
+                        100,
+                        Math.max(stage.count > 0 ? 6 : 0, Math.round((stage.count / topCount) * 100)),
+                      );
                       return (
                         <div key={stage.event} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">

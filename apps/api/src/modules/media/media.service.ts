@@ -68,6 +68,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MediaService.name);
   private readonly uploadDir = path.resolve(process.cwd(), 'uploads');
   private readonly pending = new Map<string, PendingUpload>();
+  private readonly completingIds = new Set<string>();
   private readonly assets = new Map<string, MediaAsset & { filePath: string; ownerId: string }>();
   private readonly seenHashes = new Map<string, string>(); // sha256 -> first assetId
   private cleanupTimer: NodeJS.Timeout | null = null;
@@ -300,6 +301,11 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (!slot || slot.ownerId !== ownerId) {
       throw new NotFoundException({ code: 'MEDIA_NOT_FOUND', message: 'Media upload slot not found' });
     }
+    if (this.completingIds.has(assetId)) {
+      throw new BadRequestException({ code: 'COMPLETION_IN_PROGRESS', message: 'Upload completion is already in progress.' });
+    }
+    this.completingIds.add(assetId);
+    try {
     if (slot.expiresAt < Date.now()) {
       this.pending.delete(assetId);
       if (slot.uploadedPath) {
@@ -430,6 +436,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
     const { filePath: _fp, ownerId: _ow, ...publicAsset } = asset;
     return publicAsset;
+    } finally {
+      this.completingIds.delete(assetId);
+    }
   }
 
   getOwnedAssets(assetIds: string[], ownerId: string): MediaAsset[] {

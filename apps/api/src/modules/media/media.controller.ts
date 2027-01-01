@@ -14,6 +14,7 @@ import {
   Query,
   Req,
   Res,
+  UnsupportedMediaTypeException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -55,7 +56,7 @@ async function readBinaryBody(req: RawBodyRequest): Promise<Buffer> {
   }
   // If Express JSON/urlencoded parser already consumed the stream, fail fast instead of hanging forever
   if (req.body !== undefined && typeof req.body === 'object' && req.body !== null) {
-    throw new PayloadTooLargeException({
+    throw new UnsupportedMediaTypeException({
       code: 'UNSUPPORTED_UPLOAD_CONTENT_TYPE',
       message: 'Send raw image/video bytes with an image/* or video/* Content-Type.',
     });
