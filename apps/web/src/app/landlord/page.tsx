@@ -259,7 +259,7 @@ export default function LandlordDashboardPage() {
               <CheckCircle2 className="h-4 w-4 text-indigo-700" />
               {toast}
             </span>
-            <button onClick={() => setToast(null)} className="text-indigo-800 hover:underline">
+            <button type="button" onClick={() => setToast(null)} className="text-indigo-800 hover:underline">
               Dismiss
             </button>
           </div>
@@ -385,6 +385,21 @@ export default function LandlordDashboardPage() {
             </div>
 
             {/* Listings */}
+            {filteredItems.length === 0 ? (
+              <Card className="p-8 text-center">
+                <p className="text-sm font-semibold text-slate-900">No listings in this tab yet</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Add a private room or whole flat in Indore to start receiving verified visit requests.
+                </p>
+                <Link
+                  href="/landlord/new"
+                  className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Room / Flat
+                </Link>
+              </Card>
+            ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {filteredItems.map((item) => {
                 const thumb = item.media.find((m) => m.kind !== 'video_walkthrough')?.url;
@@ -544,6 +559,7 @@ export default function LandlordDashboardPage() {
                 );
               })}
             </div>
+            )}
           </>
         )}
       </main>

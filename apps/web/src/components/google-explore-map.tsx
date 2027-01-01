@@ -187,6 +187,7 @@ export function GoogleExploreMap({
   const mapRef = useRef<GoogleMapsInstance | null>(null);
   const apiRef = useRef<GoogleMapsApi | null>(null);
   const overlaysRef = useRef<GoogleMapsOverlayInstance[]>([]);
+  const pinButtonsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const lastEmittedRef = useRef<{ lat: number; lng: number; zoom: number } | null>(null);
   const callbacksRef = useRef({ onViewportChange, onHoverPin, onSelectPin, onFallback });
   const [mapReady, setMapReady] = useState(false);
@@ -321,6 +322,7 @@ export function GoogleExploreMap({
 
     for (const ov of overlaysRef.current) ov.setMap(null);
     overlaysRef.current = [];
+    pinButtonsRef.current.clear();
 
     const createHtmlOverlay = (
       lat: number,
@@ -419,6 +421,7 @@ export function GoogleExploreMap({
               e.stopPropagation();
               callbacksRef.current.onSelectPin(pin.id);
             });
+            pinButtonsRef.current.set(pin.id, btn);
             return btn;
           },
           active ? 40 : 15,
@@ -429,8 +432,20 @@ export function GoogleExploreMap({
     return () => {
       for (const ov of overlaysRef.current) ov.setMap(null);
       overlaysRef.current = [];
+      pinButtonsRef.current.clear();
     };
-  }, [clusters, hoveredListingId, mapReady, mode, pins, selectedListingId, zoom]);
+  }, [clusters, mapReady, mode, pins, zoom]);
+
+  // Update pin active highlight in-place without tearing down & recreating DOM overlays on hover
+  useEffect(() => {
+    for (const [id, btn] of pinButtonsRef.current.entries()) {
+      const active = hoveredListingId === id || selectedListingId === id;
+      btn.className = active
+        ? 'inline-flex items-center gap-1 rounded-full border border-amber-600 bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950 shadow-md ring-4 ring-amber-400/30 tabular-nums cursor-pointer'
+        : 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-900 shadow-md hover:border-[#312e81] tabular-nums cursor-pointer';
+      btn.style.zIndex = active ? '40' : '15';
+    }
+  }, [hoveredListingId, selectedListingId]);
 
   function adjustZoom(delta: number) {
     const map = mapRef.current;

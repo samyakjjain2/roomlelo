@@ -17,7 +17,7 @@ import type {
   PresignMediaResponse,
 } from '@roomrenter/contracts';
 import { DatabaseService } from '../../common/database.service';
-import { resolveR2Config, signR2HeadUrl, signR2PutUrl } from './r2-sigv4.util';
+import { resolveR2Config, signR2GetUrl, signR2HeadUrl, signR2PutUrl } from './r2-sigv4.util';
 
 interface PendingUpload {
   id: string;
@@ -350,6 +350,18 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         });
       }
       verifiedSizeBytes = contentLen;
+      // Inspect first 16 bytes via Range GET so disguised executables/HTML cannot pass R2 completion
+      const rangeUrl = signR2GetUrl(r2, slot.objectKey, 60);
+      const rangeRes = await fetch(rangeUrl, { headers: { Range: 'bytes=0-15' } }).catch(() => null);
+      if (rangeRes && (rangeRes.status === 200 || rangeRes.status === 206)) {
+        const headBuf = Buffer.from(await rangeRes.arrayBuffer());
+        if (!hasValidMagicBytes(headBuf, slot.mimeType)) {
+          throw new BadRequestException({
+            code: 'INVALID_FILE_SIGNATURE',
+            message: `Uploaded file content does not match declared type (${slot.mimeType}).`,
+          });
+        }
+      }
       const checksumHeader = headRes.headers.get('x-amz-checksum-sha256')?.trim();
       if (checksumHeader) {
         sha256 = checksumHeader;

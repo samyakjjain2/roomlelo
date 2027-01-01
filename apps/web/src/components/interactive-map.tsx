@@ -182,12 +182,16 @@ function CartoRasterFallbackMap({
     setDragging(false);
   }
 
-  // Native non-passive wheel listener so zooming the map never scrolls the outer page
+  // Native non-passive wheel listener with 140ms cooldown so trackpad scrolls step smoothly 1 zoom level at a time
+  const lastWheelAtRef = useRef(0);
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelAtRef.current < 140) return;
+      lastWheelAtRef.current = now;
       const nextZoom = e.deltaY < 0 ? Math.min(16, zoom + 1) : Math.max(11, zoom - 1);
       if (nextZoom !== zoom) emitViewport(centerLat, centerLng, nextZoom);
     };

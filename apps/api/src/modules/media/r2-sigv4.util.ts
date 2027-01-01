@@ -25,7 +25,7 @@ export interface R2PresignConfig {
 }
 
 function signR2MethodUrl(
-  method: 'PUT' | 'HEAD',
+  method: 'PUT' | 'HEAD' | 'GET',
   cfg: R2PresignConfig,
   objectKey: string,
   expiresInSec = 600,
@@ -118,6 +118,19 @@ export function signR2HeadUrl(
   now = new Date(),
 ): string {
   return signR2MethodUrl('HEAD', cfg, objectKey, expiresInSec, now);
+}
+
+/**
+ * Generates a short-lived AWS Signature V4 presigned GET URL for byte-range
+ * magic-byte inspection after direct-to-R2 uploads.
+ */
+export function signR2GetUrl(
+  cfg: R2PresignConfig,
+  objectKey: string,
+  expiresInSec = 60,
+  now = new Date(),
+): string {
+  return signR2MethodUrl('GET', cfg, objectKey, expiresInSec, now);
 }
 
 export function resolveR2Config(): R2PresignConfig | null {

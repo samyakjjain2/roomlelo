@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isIP as netIsIp } from 'node:net';
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   AuthUser,
@@ -34,8 +34,9 @@ export interface OtpChallengeRecord {
 }
 
 @Injectable()
-export class AuthStore implements OnModuleInit {
+export class AuthStore implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AuthStore.name);
+  private cleanupTimer: NodeJS.Timeout | null = null;
 
   // In-memory dev stores (only used when NODE_ENV !== 'production' and Postgres is unreachable)
   private readonly memUsers = new Map<string, StoredUser>();
@@ -64,6 +65,40 @@ export class AuthStore implements OnModuleInit {
       this.logger.log('AuthStore sharing Neon/PostgreSQL pool for users & consents.');
     } else {
       this.logger.log('AuthStore ready in clean memory_dev mode (zero demo users seeded). Set ADMIN_PHONES in .env for admin access.');
+    }
+    this.cleanupTimer = setInterval(() => {
+      void this.pruneExpiredAuthRecords();
+    }, 6 * 60 * 60 * 1000);
+    this.cleanupTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+      this.cleanupTimer = null;
+    }
+  }
+
+  private async pruneExpiredAuthRecords() {
+    const now = Date.now();
+    if (this.mode === 'postgres' && this.pool) {
+      try {
+        await this.pool.query(
+          `DELETE FROM otp_challenges WHERE expires_at < NOW() - INTERVAL '1 day'`,
+        );
+        await this.pool.query(
+          `DELETE FROM refresh_tokens WHERE expires_at < NOW() - INTERVAL '7 days' OR (revoked_at IS NOT NULL AND revoked_at < NOW() - INTERVAL '7 days')`,
+        );
+      } catch (err) {
+        this.logger.warn(`Auth cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
+    for (const [key, rec] of this.memOtpChallenges.entries()) {
+      if (rec.expiresAt < now - 86_400_000) this.memOtpChallenges.delete(key);
+    }
+    for (const [hash, rt] of this.refreshTokens.entries()) {
+      if (rt.expiresAt < now - 7 * 86_400_000) this.refreshTokens.delete(hash);
     }
   }
 
