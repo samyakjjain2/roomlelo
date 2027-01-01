@@ -18,6 +18,7 @@ import type {
 } from '@roomrenter/contracts';
 import { DatabaseService } from '../../common/database.service';
 import { resolveR2Config, signR2GetUrl, signR2HeadUrl, signR2PutUrl } from './r2-sigv4.util';
+import { computeImageDhash64, hammingDistance64 } from './phash.util';
 
 interface PendingUpload {
   id: string;
@@ -35,6 +36,7 @@ interface PendingUpload {
   expiresAt: number;
   uploadedPath: string | null;
   sha256: string | null;
+  phash64: bigint | null;
 }
 
 const MAX_PENDING_UPLOADS = 500;
@@ -71,6 +73,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   private readonly completingIds = new Set<string>();
   private readonly assets = new Map<string, MediaAsset & { filePath: string; ownerId: string }>();
   private readonly seenHashes = new Map<string, string>(); // sha256 -> first assetId
+  private readonly seenPhashes = new Map<string, bigint>(); // assetId -> 64-bit dHash
   private cleanupTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly db: DatabaseService) {
@@ -114,6 +117,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         moderation_status: MediaAsset['moderationStatus'];
         sort_order: number;
         sha256_hex: string | null;
+        phash_64: string | null;
         mime_type: string | null;
         size_bytes: number | null;
         public_url: string | null;
@@ -121,18 +125,26 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       }>(`
         SELECT id, listing_id, uploader_id, kind, r2_key_original, room_tag,
                capture_source, moderation_status, sort_order, sha256_hex,
-               mime_type, size_bytes, public_url, created_at
+               phash_64::text AS phash_64, mime_type, size_bytes, public_url, created_at
         FROM media_assets
         ORDER BY sort_order ASC, created_at ASC
       `);
 
       this.assets.clear();
       this.seenHashes.clear();
+      this.seenPhashes.clear();
       for (const row of res.rows) {
         const sha = row.sha256_hex ?? '';
         const existingDupId = sha ? this.seenHashes.get(sha) ?? null : null;
         if (sha && !existingDupId) {
           this.seenHashes.set(sha, row.id);
+        }
+        if (row.phash_64) {
+          try {
+            this.seenPhashes.set(row.id, BigInt(row.phash_64));
+          } catch {
+            // ignore malformed phash
+          }
         }
         const filePath = path.join(this.uploadDir, path.basename(row.r2_key_original));
         this.assets.set(row.id, {
@@ -212,6 +224,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         expiresAt: Date.now() + expiresInSec * 1000,
         uploadedPath: null,
         sha256: null,
+        phash64: null,
       });
 
       return {
@@ -241,6 +254,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       expiresAt: Date.now() + expiresInSec * 1000,
       uploadedPath: null,
       sha256: null,
+      phash64: null,
     });
 
     return {
@@ -289,8 +303,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     await fs.promises.writeFile(filePath, buffer);
 
     const sha256 = createHash('sha256').update(buffer).digest('hex');
+    const phash64 = await computeImageDhash64(buffer, slot.mimeType);
     slot.uploadedPath = filePath;
     slot.sha256 = sha256;
+    slot.phash64 = phash64;
     slot.sizeBytes = buffer.length;
 
     return { ok: true, sizeBytes: buffer.length, sha256 };
@@ -369,7 +385,15 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     }
 
     slot.sizeBytes = verifiedSizeBytes;
-    const existingDupId = sha256 ? this.seenHashes.get(sha256) ?? null : null;
+    let existingDupId = sha256 ? this.seenHashes.get(sha256) ?? null : null;
+    if (!existingDupId && slot.phash64 !== null) {
+      for (const [seenId, seenPhash] of this.seenPhashes.entries()) {
+        if (seenId !== assetId && hammingDistance64(slot.phash64, seenPhash) <= 6) {
+          existingDupId = seenId;
+          break;
+        }
+      }
+    }
     const duplicateWarning = existingDupId !== null && existingDupId !== assetId;
 
     const moderationStatus: MediaAsset['moderationStatus'] = duplicateWarning ? 'pending' : 'approved';
@@ -399,9 +423,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       await this.db.query(
         `INSERT INTO media_assets (
           id, listing_id, uploader_id, kind, r2_key_original, room_tag,
-          capture_source, moderation_status, sort_order, sha256_hex,
+          capture_source, moderation_status, sort_order, sha256_hex, phash_64,
           mime_type, size_bytes, public_url
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           assetId,
           input.listingId ?? null,
@@ -413,6 +437,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
           moderationStatus,
           input.sortOrder ?? 0,
           sha256 || null,
+          slot.phash64 !== null ? slot.phash64.toString() : null,
           slot.mimeType,
           slot.sizeBytes,
           url,
@@ -422,6 +447,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
     if (sha256 && !existingDupId) {
       this.seenHashes.set(sha256, assetId);
+    }
+    if (slot.phash64 !== null && !existingDupId) {
+      this.seenPhashes.set(assetId, slot.phash64);
     }
 
     const asset: MediaAsset & { filePath: string; ownerId: string } = {

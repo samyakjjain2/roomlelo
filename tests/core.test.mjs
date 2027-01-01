@@ -16,9 +16,16 @@ import {
   resolveJwtAccessSecret,
   safeCompareHex,
   signAccessJwt,
+  signSseTicket,
   verifyAccessJwt,
+  verifySseToken,
 } from '../apps/api/dist/modules/auth/token.util.js';
 import { signR2HeadUrl, signR2PutUrl } from '../apps/api/dist/modules/media/r2-sigv4.util.js';
+import {
+  computeDhash64FromLuma,
+  hammingDistance64,
+} from '../apps/api/dist/modules/media/phash.util.js';
+import { resolveRateLimitPolicy } from '../apps/api/dist/common/rate-limit.guard.js';
 import { needsSsl, normalizePgUrl } from '../apps/api/dist/common/pg.util.js';
 import { createRazorpayOrder } from '../apps/api/dist/modules/booking/razorpay.util.js';
 import { createLeegalityAgreement } from '../apps/api/dist/modules/booking/leegality.util.js';
@@ -357,4 +364,39 @@ test('Sentry DSN parser & event builder handle valid and invalid DSNs safely', (
   assert.equal(ev.level, 'error');
   assert.equal(ev.tags.requestId, 'req-12345678');
   assert.equal(ev.exception.values[0].value, 'Boom');
+});
+
+test('Perceptual dHash64 & Hamming distance detect similar vs distinct images', () => {
+  const gradA = new Uint8Array(72);
+  const gradB = new Uint8Array(72);
+  const gradInv = new Uint8Array(72);
+  for (let i = 0; i < 72; i++) {
+    gradA[i] = (i % 9) * 28;
+    gradB[i] = Math.min(255, (i % 9) * 28 + 2);
+    gradInv[i] = 255 - (i % 9) * 28;
+  }
+  const hA = computeDhash64FromLuma(gradA);
+  const hB = computeDhash64FromLuma(gradB);
+  const hInv = computeDhash64FromLuma(gradInv);
+  assert.equal(hammingDistance64(hA, hB), 0);
+  assert.ok(hammingDistance64(hA, hInv) >= 32);
+});
+
+test('signSseTicket tokens are accepted by verifySseToken but rejected by verifyAccessJwt', () => {
+  const secret = 'test-secret-key-at-least-32-chars-long';
+  const ticket = signSseTicket(
+    { sub: 'u1', phone: null, email: 'a@b.com', roles: ['seeker'], activeRole: 'seeker' },
+    secret,
+    45,
+  );
+  assert.equal(verifyAccessJwt(ticket, secret), null);
+  const verified = verifySseToken(ticket, secret);
+  assert.equal(verified?.sub, 'u1');
+});
+
+test('resolveRateLimitPolicy enforces stricter buckets on auth verify and presign', () => {
+  assert.equal(resolveRateLimitPolicy('GET', '/api/v1/health'), null);
+  assert.equal(resolveRateLimitPolicy('POST', '/api/v1/auth/otp/verify')?.limit, 20);
+  assert.equal(resolveRateLimitPolicy('POST', '/api/v1/media/presign')?.limit, 30);
+  assert.equal(resolveRateLimitPolicy('GET', '/api/v1/search/listings')?.limit, 120);
 });
