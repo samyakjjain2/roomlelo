@@ -36,7 +36,7 @@ export function buttonClasses({
     lg: 'h-12 px-6 text-[15px] rounded-[14px]',
   };
   return cn(
-    'inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312e81] disabled:opacity-50 disabled:pointer-events-none',
+    'inline-flex items-center justify-center gap-2 font-semibold tracking-[-0.01em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312e81] disabled:opacity-50 disabled:pointer-events-none',
     variantStyles[variant],
     sizeStyles[size],
     className,
@@ -103,7 +103,7 @@ export function Chip({ className, active = false, type = 'button', ...props }: C
     <button
       type={type}
       className={cn(
-        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[-0.005em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312e81] active:scale-[0.97]',
+        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-[-0.005em] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#312e81] active:scale-[0.97]',
         active
           ? 'bg-[#312e81] text-white border-[#312e81] shadow-[0_4px_10px_-4px_rgba(49,46,129,0.6)]'
           : 'bg-white text-slate-800 border-slate-300 hover:border-[#312e81]/50 hover:bg-[#eef2ff]/70 hover:text-[#1e1b4b]',

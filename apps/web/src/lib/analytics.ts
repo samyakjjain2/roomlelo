@@ -5,9 +5,6 @@ export type FunnelEventName =
   | 'listing_view'
   | 'shortlist_toggle'
   | 'visit_requested'
-  | 'visit_completed'
-  | 'offer_created'
-  | 'deal_closed'
   | 'whatsapp_share';
 
 const API_BASE =

@@ -11,10 +11,29 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://roomlelo-pearl.vercel.app')
+  .trim()
+  .replace(/\/+$/, '');
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'RoomLelo — Verified Rooms & Flats, On Demand',
   description:
     'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'RoomLelo — Verified Rooms & Flats in Indore',
+    description:
+      'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
+    type: 'website',
+    siteName: 'RoomLelo',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'RoomLelo — Verified Rooms & Flats in Indore',
+    description:
+      'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns.',
+  },
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [

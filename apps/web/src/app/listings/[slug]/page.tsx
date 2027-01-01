@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -33,17 +34,18 @@ const COMMUTE_HUBS = [
   { name: 'Rajwada', lat: 22.7186, lng: 75.8548 },
 ];
 
-async function fetchListing(slug: string): Promise<ListingSummary | null> {
+const fetchListing = cache(async (slug: string): Promise<ListingSummary | null> => {
   try {
     const res = await fetch(`${API_BASE}/api/v1/listings/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
     return (await res.json()) as ListingSummary;
   } catch {
     return null;
   }
-}
+});
 
 async function fetchSimilar(locality: string, excludeId: string): Promise<ListingSummary[]> {
   try {
@@ -69,13 +71,16 @@ export async function generateMetadata({
   if (!item) return { title: 'Listing Not Found | RoomLelo' };
 
   const rentStr = formatInrFromPaise(item.rentMonthlyPaise);
+  const ogPhoto = item.media.find((m) => m.kind !== 'video_walkthrough')?.url;
   return {
     title: `${item.title} — ${rentStr}/mo in ${item.locality} | RoomLelo`,
-    description: `Verified ${item.bhkType.replace('_', ' ')} at ${item.propertyName}, ${item.locality}, ${item.city}. Rent ${rentStr}/mo, deposit ${formatInrFromPaise(item.depositPaise)}. Zero hidden charges.`,
+    description: `Verified ${item.bhkType.replaceAll('_', ' ')} at ${item.propertyName}, ${item.locality}, ${item.city}. Rent ${rentStr}/mo, deposit ${formatInrFromPaise(item.depositPaise)}. Zero hidden charges.`,
+    alternates: { canonical: `/listings/${encodeURIComponent(slug)}` },
     openGraph: {
       title: `${item.title} · ${rentStr}/mo`,
-      description: `${item.propertyName}, ${item.locality} — Field-verified on RoomLelo`,
+      description: `${item.propertyName}, ${item.locality} — RoomLelo Indore`,
       type: 'website',
+      ...(ogPhoto ? { images: [{ url: ogPhoto, alt: item.title }] } : {}),
     },
   };
 }

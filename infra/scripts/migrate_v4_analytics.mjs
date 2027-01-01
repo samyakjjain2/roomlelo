@@ -36,9 +36,10 @@ async function main() {
     ? databaseUrl.replace(/sslmode=(?:require|prefer|verify-ca)\b/gi, 'sslmode=verify-full')
     : databaseUrl;
   const useSsl =
-    normalizedUrl.includes('neon.tech') ||
-    normalizedUrl.includes('sslmode=') ||
-    normalizedUrl.includes('supabase.co');
+    !/sslmode=disable\b/i.test(normalizedUrl) &&
+    (normalizedUrl.includes('neon.tech') ||
+      normalizedUrl.includes('sslmode=') ||
+      normalizedUrl.includes('supabase.co'));
 
   const client = new pg.Client({
     connectionString: normalizedUrl,
