@@ -51,7 +51,7 @@ interface IntegrationsStatus {
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://roomlelo-pearl.vercel.app').replace(/\/+$/, '');
 const WHATSAPP_BETA_BLURB = `Finding a clean room or flat in Indore without random broker spam?
-Check RoomLelo (Indore Beta) — rooms & flats in Vijay Nagar, Palasia & Bhawarkua with transparent rent/deposit breakdown:
+Check KamraLelo (Indore Beta) — rooms & flats in Vijay Nagar, Palasia & Bhawarkua with transparent rent/deposit breakdown:
 ${SITE_URL}/explore`;
 
 export default function AdminConsolePage() {

@@ -26,7 +26,7 @@ export default function StatusPage() {
       setHealth((await res.json()) as HealthResponse);
     } catch {
       setHealth(null);
-      setHealthError('Could not reach RoomLelo services right now. Please try again in a moment.');
+      setHealthError('Could not reach KamraLelo services right now. Please try again in a moment.');
     } finally {
       setLoading(false);
       setCheckedOnce(true);
@@ -95,7 +95,7 @@ export default function StatusPage() {
                 {headline}
               </h1>
               <p className="text-xs text-slate-600">
-                Live availability for RoomLelo Indore.
+                Live availability for KamraLelo Indore.
               </p>
             </div>
             <Badge

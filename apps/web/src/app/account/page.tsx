@@ -136,7 +136,7 @@ export default function AccountPage() {
   async function handleDeleteAccount() {
     if (
       !window.confirm(
-        'Permanently anonymize your RoomLelo account? Your phone, email, and name will be erased and you will be signed out. Financial/audit records required by law remain anonymized.',
+        'Permanently anonymize your KamraLelo account? Your phone, email, and name will be erased and you will be signed out. Financial/audit records required by law remain anonymized.',
       )
     ) {
       return;
@@ -345,7 +345,7 @@ export default function AccountPage() {
           <Card className="space-y-4 p-6">
             <div>
               <h2 className="font-display text-base font-bold tracking-[-0.015em] text-slate-950">
-                Your RoomLelo Shortcuts
+                Your KamraLelo Shortcuts
               </h2>
               <p className="mt-0.5 text-[11px] text-slate-600">
                 Showing shortcuts for <strong>{ROLE_LABELS[user.activeRole] ?? user.activeRole}</strong> mode.
@@ -388,7 +388,7 @@ export default function AccountPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-slate-600">
-                Manage how RoomLelo uses your data under India&apos;s DPDP Act 2023.
+                Manage how KamraLelo uses your data under India&apos;s DPDP Act 2023.
               </p>
             </div>
             <Link href="/privacy" className="text-xs font-semibold text-[#1e1b4b] hover:underline">

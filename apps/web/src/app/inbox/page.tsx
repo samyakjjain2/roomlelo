@@ -251,7 +251,7 @@ function InboxContent() {
           </div>
           <Link
             href="/"
-            aria-label="RoomLelo Home"
+            aria-label="KamraLelo Home"
             className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
           >
             <Home className="h-4 w-4" />

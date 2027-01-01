@@ -345,7 +345,7 @@ export default function LoginPage() {
               <Home className="h-4 w-4" />
             </div>
             <span className="font-display text-base font-extrabold tracking-[-0.025em] text-slate-950">
-              RoomLelo
+              KamraLelo
             </span>
           </div>
         </div>
@@ -353,7 +353,7 @@ export default function LoginPage() {
         <Card className="rounded-[24px] p-5 shadow-[0_4px_12px_rgba(14,23,38,0.05),0_24px_54px_-22px_rgba(49,46,129,0.2)] sm:p-9">
           <div className="mb-6 text-center sm:mb-7">
             <h1 className="font-display text-[24px] font-bold leading-tight tracking-tight text-slate-950 sm:text-[26px]">
-              Sign in to RoomLelo
+              Sign in to KamraLelo
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               Find rooms or list your property.

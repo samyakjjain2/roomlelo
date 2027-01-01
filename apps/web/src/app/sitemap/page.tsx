@@ -5,8 +5,8 @@ import { INDORE_LOCALITIES } from '@roomrenter/geo-utils';
 import { Card } from '@roomrenter/ui';
 
 export const metadata: Metadata = {
-  title: 'Site Map | RoomLelo',
-  description: 'Complete directory of RoomLelo pages, Indore localities, renter tools, and legal docs.',
+  title: 'Site Map | KamraLelo',
+  description: 'Complete directory of KamraLelo pages, Indore localities, renter tools, and legal docs.',
 };
 
 const SECTIONS = [
@@ -64,7 +64,7 @@ export default function SitemapPage() {
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white">
               <Home className="h-4 w-4" />
             </div>
-            <span className="font-display text-sm font-extrabold text-slate-950">RoomLelo</span>
+            <span className="font-display text-sm font-extrabold text-slate-950">KamraLelo</span>
           </div>
         </header>
 
@@ -73,7 +73,7 @@ export default function SitemapPage() {
             Site Map
           </h1>
           <p className="text-sm text-slate-700">
-            Browse every page, Indore locality guide, landlord tool, and policy document on RoomLelo.
+            Browse every page, Indore locality guide, landlord tool, and policy document on KamraLelo.
           </p>
         </div>
 

@@ -172,7 +172,7 @@ function SavedContent() {
               Saved &amp; Alerts
             </span>
           </div>
-          <Link href="/" aria-label="RoomLelo Home" className="flex items-center gap-2">
+          <Link href="/" aria-label="KamraLelo Home" className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
               <Home className="h-4 w-4" />
             </div>

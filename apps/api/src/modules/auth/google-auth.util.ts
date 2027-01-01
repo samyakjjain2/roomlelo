@@ -55,12 +55,12 @@ export async function verifyGoogleIdToken(
   }
 
   const email = data.email.trim().toLowerCase();
-  const fullName = (data.name?.trim() || email.split('@')[0] || 'RoomLelo User').slice(0, 120);
+  const fullName = (data.name?.trim() || email.split('@')[0] || 'KamraLelo User').slice(0, 120);
 
   return {
     sub: data.sub,
     email,
-    fullName: fullName.length >= 2 ? fullName : 'RoomLelo User',
+    fullName: fullName.length >= 2 ? fullName : 'KamraLelo User',
     picture: data.picture ?? null,
   };
 }

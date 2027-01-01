@@ -679,7 +679,7 @@ export default function NewListingWizardPage() {
                 {!canPublishAsLandlord && (
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
                     Publishing will automatically activate <strong>Landlord mode</strong> on your
-                    account — one RoomLelo account works as both Seeker and Landlord.
+                    account — one KamraLelo account works as both Seeker and Landlord.
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">

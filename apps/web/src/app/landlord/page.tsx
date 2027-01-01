@@ -81,7 +81,7 @@ export default function LandlordDashboardPage() {
       if (vRes.ok) setIncomingVisits((await vRes.json()) as VisitSummary[]);
       else if (res.ok) setToast(`Could not load incoming visit requests (${vRes.status}).`);
     } catch {
-      setToast('Could not reach RoomLelo API. Wait a moment and tap Refresh.');
+      setToast('Could not reach KamraLelo API. Wait a moment and tap Refresh.');
     } finally {
       setLoading(false);
     }

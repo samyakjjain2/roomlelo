@@ -80,7 +80,7 @@ async function bootstrap() {
     .filter(Boolean);
 
   // Explicit production frontend origins so trailing slashes or stale APP_BASE_URL
-  // never block login/API calls from the live RoomLelo Vercel deployment.
+  // never block login/API calls from the live KamraLelo Vercel deployment.
   const knownProdOrigins =
     process.env.NODE_ENV === 'production'
       ? ['https://roomlelo-pearl.vercel.app']
@@ -107,7 +107,7 @@ async function bootstrap() {
 
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('RoomLelo API')
+      .setTitle('KamraLelo API')
       .setDescription('Verified Rooms & Flats Marketplace API (v1.1 Scope)')
       .setVersion('0.1.0')
       .addBearerAuth()
@@ -118,7 +118,7 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
-  console.log(`RoomLelo API running on http://0.0.0.0:${port}/api/v1`);
+  console.log(`KamraLelo API running on http://0.0.0.0:${port}/api/v1`);
   if (swaggerEnabled) {
     console.log(`Swagger docs available at http://0.0.0.0:${port}/api/docs`);
   }

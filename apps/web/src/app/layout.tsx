@@ -17,20 +17,20 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://roomlelo-pearl.ve
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'RoomLelo — Verified Rooms & Flats, On Demand',
+  title: 'KamraLelo — Verified Rooms & Flats, On Demand',
   description:
     'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
   alternates: { canonical: '/' },
   openGraph: {
-    title: 'RoomLelo — Verified Rooms & Flats in Indore',
+    title: 'KamraLelo — Verified Rooms & Flats in Indore',
     description:
       'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns, availability checks, and masked pre-booking chat.',
     type: 'website',
-    siteName: 'RoomLelo',
+    siteName: 'KamraLelo',
   },
   twitter: {
     card: 'summary',
-    title: 'RoomLelo — Verified Rooms & Flats in Indore',
+    title: 'KamraLelo — Verified Rooms & Flats in Indore',
     description:
       'Find private rooms and whole flats in Indore with transparent monthly cost breakdowns.',
   },
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'RoomLelo',
+    title: 'KamraLelo',
     statusBarStyle: 'default',
   },
 };
@@ -71,10 +71,10 @@ export default function RootLayout({
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row sm:px-2">
               <div className="flex flex-col items-center gap-1 sm:items-start">
                 <p className="font-display text-sm font-bold tracking-[-0.02em] text-slate-950">
-                  RoomLelo · Indore, MP
+                  KamraLelo · Indore, MP
                 </p>
                 <p className="text-[11px] text-slate-600">
-                  © 2026 RoomLelo · Verified Private Rooms &amp; Whole Flats · Zero Broker Spam
+                  © 2026 KamraLelo · Verified Private Rooms &amp; Whole Flats · Zero Broker Spam
                 </p>
               </div>
               <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium text-slate-700">

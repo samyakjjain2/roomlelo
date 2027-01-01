@@ -62,7 +62,7 @@ export async function createLeegalityAgreement(
     body: JSON.stringify({
       profileId,
       file: {
-        name: `RoomLelo_Agreement_${input.offerId.slice(0, 8)}.pdf`,
+        name: `KamraLelo_Agreement_${input.offerId.slice(0, 8)}.pdf`,
         fields: [
           { id: 'property_title', value: input.title },
           { id: 'tenant_name', value: input.seekerName },

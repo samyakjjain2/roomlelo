@@ -42,7 +42,7 @@ export default function GlobalError({
           }}
         >
           <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 8px' }}>
-            RoomLelo ran into an error
+            KamraLelo ran into an error
           </h1>
           <p style={{ fontSize: '14px', color: '#475569', margin: '0 0 20px', lineHeight: 1.5 }}>
             Please refresh the page or return to the homepage. Your data is safe.

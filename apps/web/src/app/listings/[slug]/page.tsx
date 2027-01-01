@@ -68,17 +68,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const item = await fetchListing(slug);
-  if (!item) return { title: 'Listing Not Found | RoomLelo' };
+  if (!item) return { title: 'Listing Not Found | KamraLelo' };
 
   const rentStr = formatInrFromPaise(item.rentMonthlyPaise);
   const ogPhoto = item.media.find((m) => m.kind !== 'video_walkthrough')?.url;
   return {
-    title: `${item.title} — ${rentStr}/mo in ${item.locality} | RoomLelo`,
+    title: `${item.title} — ${rentStr}/mo in ${item.locality} | KamraLelo`,
     description: `Verified ${item.bhkType.replaceAll('_', ' ')} at ${item.propertyName}, ${item.locality}, ${item.city}. Rent ${rentStr}/mo, deposit ${formatInrFromPaise(item.depositPaise)}. Zero hidden charges.`,
     alternates: { canonical: `/listings/${encodeURIComponent(slug)}` },
     openGraph: {
       title: `${item.title} · ${rentStr}/mo`,
-      description: `${item.propertyName}, ${item.locality} — RoomLelo Indore`,
+      description: `${item.propertyName}, ${item.locality} — KamraLelo Indore`,
       type: 'website',
       ...(ogPhoto ? { images: [{ url: ogPhoto, alt: item.title }] } : {}),
     },
@@ -209,7 +209,7 @@ export default async function ListingDetailPage({
               <Home className="h-4 w-4" />
             </div>
             <span className="hidden font-display text-sm font-bold text-slate-900 sm:inline">
-              RoomLelo
+              KamraLelo
             </span>
           </Link>
         </div>
@@ -411,7 +411,7 @@ export default async function ListingDetailPage({
                     <span className="font-semibold">{formatInrFromPaise(item.depositPaise)}</span>
                   </div>
                   <div className="mt-1 flex justify-between text-slate-700">
-                    <span>RoomLelo One-time Fee</span>
+                    <span>KamraLelo One-time Fee</span>
                     <span className="font-semibold">{formatInrFromPaise(platformFeePaise)}</span>
                   </div>
                 </div>

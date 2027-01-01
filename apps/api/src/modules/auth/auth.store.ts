@@ -129,7 +129,7 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
   async findOrCreateByEmail(rawEmail: string, fullName?: string): Promise<StoredUser> {
     const email = rawEmail.trim().toLowerCase();
     const isConfiguredAdmin = this.getConfiguredAdminEmails().has(email);
-    const defaultName = fullName?.trim() || email.split('@')[0]?.slice(0, 40) || 'RoomLelo User';
+    const defaultName = fullName?.trim() || email.split('@')[0]?.slice(0, 40) || 'KamraLelo User';
 
     if (this.mode === 'postgres' && this.pool) {
       const existing = await this.pool.query<{
@@ -159,7 +159,7 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
         }>(
           `INSERT INTO users (phone_e164, email, full_name) VALUES (NULL, $1, $2)
            RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
-          [email, defaultName.length >= 2 ? defaultName : 'RoomLelo User'],
+          [email, defaultName.length >= 2 ? defaultName : 'KamraLelo User'],
         );
         userRow = inserted.rows[0];
         if (!userRow) throw new Error('Failed to create email user row');
@@ -187,7 +187,7 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
       const shouldUpdateName =
         Boolean(fullName?.trim()) &&
         fullName!.trim().length >= 2 &&
-        (userRow.full_name === emailPrefix || userRow.full_name === 'RoomLelo User');
+        (userRow.full_name === emailPrefix || userRow.full_name === 'KamraLelo User');
       if (shouldUpdateName) {
         const nextName = fullName!.trim();
         await this.pool.query(
@@ -232,7 +232,7 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
     const user: StoredUser = {
       id,
       phoneE164: null,
-      fullName: defaultName.length >= 2 ? defaultName : 'RoomLelo User',
+      fullName: defaultName.length >= 2 ? defaultName : 'KamraLelo User',
       email,
       roles: initialRoles,
       activeRole: initialRoles[0] ?? 'seeker',

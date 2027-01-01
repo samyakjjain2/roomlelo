@@ -135,7 +135,7 @@ export function ListingActions({
 
   function handleWhatsAppShare() {
     const url = typeof window !== 'undefined' ? window.location.href : '';
-    const text = `Check this verified home on RoomLelo (${locality}): ${title} — ${url}`;
+    const text = `Check this verified home on KamraLelo (${locality}): ${title} — ${url}`;
     trackEvent('whatsapp_share', { userId: user?.id, listingId, locality, properties: { channel: 'whatsapp' } });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
@@ -363,7 +363,7 @@ export function ListingActions({
                 {
                   key: 'scheduled_captain' as VisitMode,
                   title: 'Scheduled Guided Visit',
-                  desc: 'Pick a time slot with a verified RoomLelo Captain escort',
+                  desc: 'Pick a time slot with a verified KamraLelo Captain escort',
                   icon: Calendar,
                 },
                 {

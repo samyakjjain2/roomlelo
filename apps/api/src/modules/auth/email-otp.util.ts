@@ -27,11 +27,11 @@ function buildEmailHtml(otp: string, expiresInMin: number): string {
   <body style="margin:0;padding:0;background:#f6f7fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0e1726;">
     <div style="max-width:480px;margin:32px auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;padding:32px;">
       <div style="display:inline-block;background:#312e81;color:#ffffff;font-weight:800;font-size:14px;padding:6px 12px;border-radius:10px;letter-spacing:-0.02em;">
-        RoomLelo · Indore
+        KamraLelo · Indore
       </div>
       <h1 style="font-size:20px;margin:20px 0 8px;color:#0f172a;">Your login verification code</h1>
       <p style="font-size:14px;line-height:1.5;color:#475569;margin:0 0 24px;">
-        Enter this 6-digit code to sign in to RoomLelo. It expires in <strong>${expiresInMin} minutes</strong>.
+        Enter this 6-digit code to sign in to KamraLelo. It expires in <strong>${expiresInMin} minutes</strong>.
       </p>
       <div style="background:#0f172a;color:#fcd34d;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:0.35em;text-align:center;padding:18px 16px;border-radius:12px;">
         ${otp}
@@ -45,14 +45,14 @@ function buildEmailHtml(otp: string, expiresInMin: number): string {
 }
 
 function parseFromHeader(raw?: string, provider: 'brevo' | 'resend' = 'resend'): { name: string; email: string } {
-  const value = raw?.trim() || (provider === 'resend' ? 'RoomLelo <onboarding@resend.dev>' : '');
+  const value = raw?.trim() || (provider === 'resend' ? 'KamraLelo <onboarding@resend.dev>' : '');
   if (!value) {
     throw new Error('EMAIL_FROM must be set to your verified Brevo sender address.');
   }
   const match = /^([^<]+)<([^>]+)>$/.exec(value);
   const parsed = match
     ? { name: match[1]!.trim(), email: match[2]!.trim() }
-    : { name: 'RoomLelo', email: value };
+    : { name: 'KamraLelo', email: value };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.email)) {
     throw new Error(`EMAIL_FROM contains an invalid sender email address: "${parsed.email}"`);
   }
@@ -66,9 +66,9 @@ function parseFromHeader(raw?: string, provider: 'brevo' | 'resend' = 'resend'):
  */
 export async function dispatchEmailOtp(input: SendEmailOtpInput): Promise<SendEmailOtpResult> {
   const expiresInMin = input.expiresInMin ?? 5;
-  const subject = `${input.otp} is your RoomLelo verification code`;
+  const subject = `${input.otp} is your KamraLelo verification code`;
   const html = buildEmailHtml(input.otp, expiresInMin);
-  const text = `Your RoomLelo verification code is ${input.otp}. It expires in ${expiresInMin} minutes. Never share this code with anyone.`;
+  const text = `Your KamraLelo verification code is ${input.otp}. It expires in ${expiresInMin} minutes. Never share this code with anyone.`;
 
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {

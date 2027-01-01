@@ -334,7 +334,7 @@ function ExploreContent() {
               <Home className="h-5 w-5" />
             </div>
             <span className="hidden font-display text-base font-extrabold tracking-[-0.025em] text-slate-950 sm:inline">
-              RoomLelo
+              KamraLelo
             </span>
             <span className="hidden rounded-full border border-[#3730a3]/20 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#25206b] md:inline">
               Indore

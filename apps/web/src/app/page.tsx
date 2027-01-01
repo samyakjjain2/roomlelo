@@ -254,7 +254,7 @@ export default function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="font-display text-[19px] font-extrabold tracking-[-0.03em] text-slate-950">
-                RoomLelo
+                KamraLelo
               </span>
               <span className="hidden rounded-full border border-[#3730a3]/20 bg-[#eef2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#25206b] sm:inline">
                 Indore

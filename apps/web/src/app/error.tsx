@@ -14,7 +14,7 @@ export default function AppError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('RoomLelo UI error:', error);
+    console.error('KamraLelo UI error:', error);
     reportClientError(error, { boundary: 'app_error' });
   }, [error]);
 

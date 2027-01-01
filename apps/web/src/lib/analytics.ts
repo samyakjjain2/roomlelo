@@ -51,7 +51,7 @@ export function trackEvent(
   }
   const sessionId = getSessionId();
 
-  // 1. Always persist to RoomLelo Neon PostgreSQL analytics_events
+  // 1. Always persist to KamraLelo Neon PostgreSQL analytics_events
   void fetch(`${API_BASE}/api/v1/events`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

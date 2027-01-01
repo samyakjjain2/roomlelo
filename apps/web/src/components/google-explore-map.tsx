@@ -314,7 +314,7 @@ export function GoogleExploreMap({
     map.setZoom(zoom);
   }, [centerLat, centerLng, mapReady, zoom]);
 
-  // Render RoomLelo HTML cluster pills and price pins as Google Maps OverlayViews
+  // Render KamraLelo HTML cluster pills and price pins as Google Maps OverlayViews
   useEffect(() => {
     const map = mapRef.current;
     const gmaps = apiRef.current;

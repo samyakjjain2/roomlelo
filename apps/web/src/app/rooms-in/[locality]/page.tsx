@@ -39,12 +39,12 @@ export async function generateMetadata({
   const { locality } = await params;
   const result = await fetchLocality(locality);
   if (result.status !== 'ok') {
-    return { title: 'Indore Locality Guide | RoomLelo' };
+    return { title: 'Indore Locality Guide | KamraLelo' };
   }
   const data = result.data;
 
   return {
-    title: `Verified Rooms & Flats in ${data.name}, ${data.city} | RoomLelo`,
+    title: `Verified Rooms & Flats in ${data.name}, ${data.city} | KamraLelo`,
     description:
       data.totalListings > 0
         ? `Browse ${data.totalListings} verified rooms & flats in ${data.name}. Median rent ${formatInrFromPaise(data.medianRentPaise)}/mo. Instant visit dispatch & transparent pricing.`
@@ -128,7 +128,7 @@ export default async function LocalitySeoPage({
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
               <Home className="h-4 w-4" />
             </div>
-            <span className="font-display text-sm font-bold text-slate-900">RoomLelo</span>
+            <span className="font-display text-sm font-bold text-slate-900">KamraLelo</span>
           </Link>
         </div>
       </header>
@@ -189,7 +189,7 @@ export default async function LocalitySeoPage({
               <Badge tone="warning">Editorial Pilot Estimate</Badge>
             </div>
             <p className="text-[11px] text-slate-600">
-              Preliminary neighbourhood estimates by the RoomLelo Indore team — not yet based on
+              Preliminary neighbourhood estimates by the KamraLelo Indore team — not yet based on
               verified tenant reviews.
             </p>
             <div className="space-y-2.5 text-xs">

@@ -32,7 +32,7 @@ export default function MyVisitsPage() {
       if (res.ok) setVisits((await res.json()) as VisitSummary[]);
       else setError(`Could not load visits (${res.status}).`);
     } catch {
-      setError('Could not reach the RoomLelo API. Please try again.');
+      setError('Could not reach the KamraLelo API. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -63,7 +63,7 @@ export default function MyVisitsPage() {
           </div>
           <Link
             href="/"
-            aria-label="RoomLelo Home"
+            aria-label="KamraLelo Home"
             className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
           >
             <Home className="h-4 w-4" />

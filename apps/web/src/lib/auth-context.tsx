@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw new Error('Server is waking up — please wait 15 seconds and tap again.');
         }
         throw new Error(
-          'Could not reach the RoomLelo API. Please check your connection or try again in a moment.',
+          'Could not reach the KamraLelo API. Please check your connection or try again in a moment.',
         );
       }
     },

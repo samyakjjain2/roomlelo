@@ -168,7 +168,7 @@ export default function CaptainAppPage() {
         <Bike className="h-10 w-10 text-amber-400" />
         <h1 className="font-display text-xl font-bold text-white">Verified Captain Access Only</h1>
         <p className="max-w-md text-sm text-slate-400">
-          Your account is not onboarded as a background-verified RoomLelo Visit Captain yet. Ask an admin to grant the <code className="font-mono text-amber-300">captain</code> role.
+          Your account is not onboarded as a background-verified KamraLelo Visit Captain yet. Ask an admin to grant the <code className="font-mono text-amber-300">captain</code> role.
         </p>
         <Link href="/explore" className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300">
           Back to Explore

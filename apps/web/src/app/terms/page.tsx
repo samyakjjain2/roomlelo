@@ -4,9 +4,9 @@ import { ArrowLeft, Home, ShieldCheck } from 'lucide-react';
 import { Card } from '@roomrenter/ui';
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions (Landlords & Tenants) — RoomLelo',
+  title: 'Terms & Conditions (Landlords & Tenants) — KamraLelo',
   description:
-    'Rules for landlords and tenants on RoomLelo Indore: anti-fraud protections, structured listing/visit/move-in workflow, fees, support, and dispute resolution.',
+    'Rules for landlords and tenants on KamraLelo Indore: anti-fraud protections, structured listing/visit/move-in workflow, fees, support, and dispute resolution.',
 };
 
 const TOC = [
@@ -33,13 +33,13 @@ export default function TermsPage() {
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-950"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to RoomLelo
+            Back to KamraLelo
           </Link>
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#312e81] text-white">
               <Home className="h-4 w-4" />
             </div>
-            <span className="font-display text-sm font-extrabold text-slate-950">RoomLelo</span>
+            <span className="font-display text-sm font-extrabold text-slate-950">KamraLelo</span>
           </div>
         </header>
 
@@ -63,7 +63,7 @@ export default function TermsPage() {
           <p className="mt-1 text-xs leading-relaxed">
             Never transfer rent, booking tokens, visiting charges, or security deposits to any
             personal UPI handle, bank account, or QR code before physically inspecting the property
-            and verifying the owner&apos;s authority. RoomLelo never asks for advance money via
+            and verifying the owner&apos;s authority. KamraLelo never asks for advance money via
             WhatsApp, Telegram, or personal phone calls.
           </p>
         </Card>
@@ -92,15 +92,15 @@ export default function TermsPage() {
               1. Platform Role &amp; Scope
             </h2>
             <p>
-              RoomLelo operates as a technology marketplace connecting prospective tenants
+              KamraLelo operates as a technology marketplace connecting prospective tenants
               (&ldquo;Tenants&rdquo; or &ldquo;Seekers&rdquo;) with property owners and authorized
               representatives (&ldquo;Landlords&rdquo;) for private rooms and whole flats in Indore,
               Madhya Pradesh.
             </p>
             <p>
-              RoomLelo does not own, manage, lease, or sub-lease listed properties and is not a
+              KamraLelo does not own, manage, lease, or sub-lease listed properties and is not a
               party to the rental/leave-and-license agreement executed between a Landlord and a
-              Tenant. By accessing or using RoomLelo, you agree to these Terms and our{' '}
+              Tenant. By accessing or using KamraLelo, you agree to these Terms and our{' '}
               <Link href="/privacy" className="font-semibold text-[#1e1b4b] hover:underline">
                 Privacy Policy (DPDP Act 2023)
               </Link>
@@ -124,7 +124,7 @@ export default function TermsPage() {
             <h2 className="font-display text-lg font-bold text-slate-950">
               3. Landlord Rules &amp; Responsibilities
             </h2>
-            <p>By publishing a listing on RoomLelo, every Landlord represents and agrees that:</p>
+            <p>By publishing a listing on KamraLelo, every Landlord represents and agrees that:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
                 <strong>Authority to Rent:</strong> You are the legal owner or explicitly authorized
@@ -189,7 +189,7 @@ export default function TermsPage() {
               </li>
               <li>
                 <strong>No Unauthorized Subletting:</strong> Do not sublet rooms/flats or publish
-                someone else&apos;s property on RoomLelo without written owner permission.
+                someone else&apos;s property on KamraLelo without written owner permission.
               </li>
             </ul>
           </section>
@@ -202,7 +202,7 @@ export default function TermsPage() {
             <ul className="list-disc space-y-1.5 pl-5">
               <li>Requesting or paying &ldquo;gate pass,&rdquo; &ldquo;visit fee,&rdquo; &ldquo;token,&rdquo; or &ldquo;holding money&rdquo; before an in-person inspection.</li>
               <li>Bait-and-switch listings (advertising artificially low rent to attract leads and quoting a higher price later).</li>
-              <li>Posting fake, duplicate, or watermarked broker images. RoomLelo currently performs exact-match SHA-256 duplicate photo checks and flags suspicious pricing for review.</li>
+              <li>Posting fake, duplicate, or watermarked broker images. KamraLelo currently performs exact-match SHA-256 duplicate photo checks and flags suspicious pricing for review.</li>
               <li>Bypassing pre-booking chat masking by sharing phone numbers (including spelled-out/Devanagari digits), emails, UPI handles, or WhatsApp/Telegram/Instagram links before an authorized booking step.</li>
               <li>Unlicensed broker spamming, harassment, threats, discrimination, or sharing another user&apos;s personal information publicly.</li>
             </ul>
@@ -250,7 +250,7 @@ export default function TermsPage() {
               <li>Browsing listings, using free tools (Rent Estimator &amp; HRA Receipt Generator), and requesting standard visits are free.</li>
               <li>
                 <strong>Booking Fee Disclosure:</strong> For completed bookings facilitated through
-                RoomLelo&apos;s booking flow, a one-time service fee applies as disclosed upfront
+                KamraLelo&apos;s booking flow, a one-time service fee applies as disclosed upfront
                 (<strong>35% of one month&apos;s rent for Private Rooms</strong>;{' '}
                 <strong>50% of one month&apos;s rent for Whole Flats</strong>), plus applicable GST.
               </li>
@@ -258,7 +258,7 @@ export default function TermsPage() {
                 <strong>Escrow &amp; e-Sign Rollout Status:</strong> During the Indore beta pilot,
                 online escrow settlement and automated Aadhaar e-Sign / e-Stamping are{' '}
                 <strong>coming soon</strong> and enabled only once regulated payment/e-Sign
-                partners are live. Until then, no online escrow token is collected by RoomLelo.
+                partners are live. Until then, no online escrow token is collected by KamraLelo.
               </li>
               <li>
                 When Partner Escrow is active, disputed or unverified bookings can be frozen for
@@ -279,7 +279,7 @@ export default function TermsPage() {
                 invalid listings are paused or removed.
               </li>
               <li>
-                <strong>Documentation Help:</strong> RoomLelo provides free browser-based utilities
+                <strong>Documentation Help:</strong> KamraLelo provides free browser-based utilities
                 (such as the{' '}
                 <Link href="/tools/hra-receipt" className="font-semibold text-[#1e1b4b] hover:underline">
                   HRA Rent Receipt Generator
@@ -292,13 +292,13 @@ export default function TermsPage() {
               </li>
               <li>
                 <strong>Dispute Assistance:</strong> For fraud reports, deposit disputes, or safety
-                concerns arising from a RoomLelo listing or visit, contact our support &amp;
+                concerns arising from a KamraLelo listing or visit, contact our support &amp;
                 grievance desk with your listing URL, chat/visit reference ID, and supporting proof.
                 We aim to acknowledge within <strong>48 hours</strong> and share an outcome or
                 action plan within <strong>15 business days</strong>.
               </li>
               <li>
-                <strong>Note:</strong> RoomLelo can mediate platform-level actions (pausing listings,
+                <strong>Note:</strong> KamraLelo can mediate platform-level actions (pausing listings,
                 freezing active partner escrow payouts, banning bad actors, preserving logs for
                 authorities) but cannot replace courts or police for off-platform cash disputes.
               </li>
@@ -310,7 +310,7 @@ export default function TermsPage() {
               9. Account Enforcement &amp; Termination
             </h2>
             <p>
-              RoomLelo may warn, pause listings, restrict messaging/visits, or suspend/terminate
+              KamraLelo may warn, pause listings, restrict messaging/visits, or suspend/terminate
               accounts without prior notice if we reasonably detect fraud, misrepresentation,
               repeated no-shows, harassment, or violations of these Terms. Serious fraud or illegal
               activity may be reported to relevant law-enforcement authorities in accordance with
@@ -323,15 +323,15 @@ export default function TermsPage() {
               10. Disclaimers &amp; Limitation of Liability
             </h2>
             <p>
-              While RoomLelo takes practical steps to reduce fraud and keep listings fresh, the
+              While KamraLelo takes practical steps to reduce fraud and keep listings fresh, the
               platform cannot guarantee the uninterrupted availability, physical safety, title
               validity, or future conduct of independent Landlords or Tenants. Users should always
               conduct reasonable personal due diligence before signing a lease or transferring funds.
             </p>
             <p>
-              To the maximum extent permitted by Indian law, RoomLelo&apos;s aggregate liability for
+              To the maximum extent permitted by Indian law, KamraLelo&apos;s aggregate liability for
               any claim arising out of platform use is limited to the platform service fees (if any)
-              paid by you to RoomLelo in the preceding 3 months for the specific booking in question.
+              paid by you to KamraLelo in the preceding 3 months for the specific booking in question.
             </p>
           </section>
 
@@ -345,7 +345,7 @@ export default function TermsPage() {
               jurisdiction of competent courts in <strong>Indore, Madhya Pradesh</strong>.
             </p>
             <p>
-              We may update these Terms as RoomLelo introduces new features (such as Partner Escrow,
+              We may update these Terms as KamraLelo introduces new features (such as Partner Escrow,
               e-Sign, or new cities). Material updates will be reflected by updating the &ldquo;Last
               updated&rdquo; date above. Continued use after updates constitutes acceptance.
             </p>
@@ -359,8 +359,8 @@ export default function TermsPage() {
           </h2>
           <p>
             Email:{' '}
-            <a href="mailto:grievance@roomlelo.in" className="font-semibold text-[#1e1b4b] hover:underline">
-              grievance@roomlelo.in
+            <a href="mailto:grievance@kamralelo.in" className="font-semibold text-[#1e1b4b] hover:underline">
+              grievance@kamralelo.in
             </a>{' '}
             · Location: Indore, Madhya Pradesh, India
           </p>
