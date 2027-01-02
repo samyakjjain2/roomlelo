@@ -166,8 +166,9 @@ function RentAgreementContent() {
                 id="ra-deposit"
                 type="number"
                 min={0}
-                value={depositRupees}
-                onChange={(e) => setDepositRupees(Number(e.target.value))}
+                placeholder="0"
+                value={depositRupees || ''}
+                onChange={(e) => setDepositRupees(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600"
               />
             </div>
@@ -179,8 +180,9 @@ function RentAgreementContent() {
                 id="ra-maint"
                 type="number"
                 min={0}
-                value={maintRupees}
-                onChange={(e) => setMaintRupees(Number(e.target.value))}
+                placeholder="0"
+                value={maintRupees || ''}
+                onChange={(e) => setMaintRupees(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600"
               />
             </div>
@@ -193,8 +195,13 @@ function RentAgreementContent() {
                 type="number"
                 min={0}
                 max={11}
-                value={lockInMonths}
-                onChange={(e) => setLockInMonths(Math.min(11, Math.max(0, Number(e.target.value))))}
+                placeholder="0"
+                value={lockInMonths || ''}
+                onChange={(e) =>
+                  setLockInMonths(
+                    e.target.value === '' ? 0 : Math.min(11, Math.max(0, Number(e.target.value))),
+                  )
+                }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600"
               />
             </div>

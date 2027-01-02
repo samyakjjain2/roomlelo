@@ -338,7 +338,13 @@ export class EngagementService implements OnModuleInit {
 
     const name = hubName(matching[0]!.locality);
     const rents = matching.map((x) => x.rentMonthlyPaise).sort((a, b) => a - b);
-    const median = rents[Math.floor(rents.length / 2)] ?? 0;
+    const mid = Math.floor(rents.length / 2);
+    const median =
+      rents.length === 0
+        ? 0
+        : rents.length % 2 === 1
+          ? (rents[mid] ?? 0)
+          : Math.round(((rents[mid - 1] ?? 0) + (rents[mid] ?? 0)) / 2);
 
     const privateRooms = matching.filter((x) => x.isPrivateRoom);
     const flats = matching.filter((x) => !x.isPrivateRoom);

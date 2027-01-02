@@ -641,10 +641,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         message: 'Pay escrow token before generating e-Agreement.',
       });
     }
-    if (offer.agreement?.status === 'completed') {
+    if (offer.agreement?.status === 'completed' || offer.agreement?.status === 'partially_signed') {
       throw new ConflictException({
         code: 'AGREEMENT_ALREADY_SIGNED',
-        message: 'Both parties have already signed this agreement; it cannot be overwritten.',
+        message: 'Agreement signing has already started or completed; it cannot be overwritten.',
       });
     }
 
@@ -677,6 +677,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
             provider_doc_id = EXCLUDED.provider_doc_id,
             estamp_ref = EXCLUDED.estamp_ref,
             signed_pdf_sha256 = EXCLUDED.signed_pdf_sha256,
+            seeker_signed = FALSE,
+            landlord_signed = FALSE,
             status = 'awaiting_signatures'
           WHERE agreements.status <> 'completed'
           RETURNING id`,
@@ -730,6 +732,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       if (party === 'landlord' && viewerId !== offer.landlordId) {
         throw new ForbiddenException({ code: 'SIGN_FORBIDDEN', message: 'Only the landlord can sign as landlord.' });
       }
+    }
+    if (offer.status !== 'token_paid_escrow' && offer.status !== 'kyc_and_esign') {
+      throw new BadRequestException({
+        code: 'INVALID_OFFER_STATE',
+        message: `Agreement cannot be signed while offer is "${offer.status}".`,
+      });
     }
     if (!offer.agreement) {
       throw new BadRequestException({ code: 'AGREEMENT_MISSING', message: 'Initialize agreement first.' });

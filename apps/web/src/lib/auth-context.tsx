@@ -339,6 +339,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     const rt = sessionRef.current?.refreshToken;
+    bootRefreshPromise = null;
     // Clear local session & bump epoch immediately so any in-flight refresh cannot resurrect it
     persist(null, true);
     await fetch(`${API_BASE}/api/v1/auth/logout`, {

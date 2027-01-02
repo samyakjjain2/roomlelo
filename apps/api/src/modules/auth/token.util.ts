@@ -51,6 +51,13 @@ export function safeCompareHex(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+export function safeCompareExact(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
 export function generateOpaqueToken(bytes = 40): string {
   return base64UrlEncode(randomBytes(bytes));
 }
@@ -130,7 +137,7 @@ function verifySignedJwt(
   const expectedSig = base64UrlEncode(
     createHmac('sha256', secret).update(`${headerB64}.${payloadB64}`).digest(),
   );
-  if (!safeCompareHex(sigB64, expectedSig)) return null;
+  if (!safeCompareExact(sigB64, expectedSig)) return null;
 
   try {
     const header = JSON.parse(base64UrlDecode(headerB64).toString('utf8')) as {

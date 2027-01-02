@@ -154,7 +154,7 @@ export default function HomePage() {
     }
     const ac = new AbortController();
     const timer = setTimeout(() => {
-      void fetch(`${API_BASE}/api/v1/search/suggest?q=${encodeURIComponent(trimmed)}`, {
+      void fetch(`${API_BASE}/api/v1/search/localities?q=${encodeURIComponent(trimmed)}`, {
         signal: ac.signal,
       })
         .then((r) => (r.ok ? r.json() : []))
@@ -179,8 +179,8 @@ export default function HomePage() {
       isSaved ? prev.filter((id) => id !== listingId) : [...prev, listingId],
     );
     try {
-      const res = await apiFetch(`/api/v1/saved/${listingId}`, {
-        method: isSaved ? 'DELETE' : 'POST',
+      const res = await apiFetch(`/api/v1/saved/${listingId}/toggle`, {
+        method: 'POST',
       });
       if (!res.ok) throw new Error('save failed');
     } catch {

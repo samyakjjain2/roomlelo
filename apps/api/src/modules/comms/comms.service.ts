@@ -488,7 +488,7 @@ export class CommsService implements OnModuleInit {
     const rounded = Number.isFinite(durationSec) ? Math.min(14400, Math.max(0, Math.round(durationSec))) : 0;
     if (this.db.isConnected) {
       await this.db.query(
-        `UPDATE masked_call_logs SET duration_sec = $2, status = $3 WHERE id = $1`,
+        `UPDATE masked_call_logs SET duration_sec = $2, status = $3 WHERE id = $1 AND status = 'bridging'`,
         [callId, rounded, status],
       );
     }

@@ -106,6 +106,8 @@ function loadGoogleMapsScript(apiKey: string): Promise<GoogleMapsApi> {
 
   gmapsLoadPromise = new Promise<GoogleMapsApi>((resolve, reject) => {
     const timeout = window.setTimeout(() => {
+      const timedOutScript = document.querySelector<HTMLScriptElement>('script[data-roomlelo-gmaps="true"]');
+      if (timedOutScript) timedOutScript.dataset.loadFailed = 'true';
       gmapsLoadPromise = null;
       reject(new Error('Google Maps script timed out'));
     }, 10_000);

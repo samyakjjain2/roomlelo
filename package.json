@@ -17,6 +17,7 @@
     "pretest": "npm run build -w @roomrenter/contracts && npm run build -w @roomrenter/geo-utils && npm run build -w @roomrenter/api",
     "test": "node --test tests/core.test.mjs",
     "test:e2e": "npx --yes @playwright/test@1.52.0 test --config=tests/e2e/playwright.config.mjs",
+    "prer2:migrate": "npm run build -w @roomrenter/contracts && npm run build -w @roomrenter/geo-utils && npm run build -w @roomrenter/api",
     "r2:migrate": "node infra/scripts/migrate_uploads_to_r2.mjs",
     "db:migrate": "node infra/scripts/migrate.mjs",
     "db:migrate:all": "node infra/scripts/migrate.mjs && node infra/scripts/migrate_v2_fields.mjs && node infra/scripts/migrate_v3_auth_and_media.mjs && node infra/scripts/migrate_v4_analytics.mjs && node infra/scripts/migrate_v5_email_otp.mjs && node infra/scripts/migrate_v6_otp_and_integrity.mjs",

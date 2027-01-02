@@ -220,8 +220,8 @@ export function ListingActions({
         method: 'POST',
         body: JSON.stringify({ listingId, tokenPaise: 500000 }),
       });
-      const json = (await res.json()) as OfferSummary & { message?: string };
-      if (!res.ok) throw new Error(json.message ?? 'Could not reserve listing');
+      const json = (await res.json().catch(() => ({}))) as Partial<OfferSummary> & { message?: string };
+      if (!res.ok || !json.id) throw new Error(json.message ?? 'Could not reserve listing');
       router.push(`/vault/${json.id}`);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : 'Reservation failed');

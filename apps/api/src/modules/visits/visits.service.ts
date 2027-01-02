@@ -733,14 +733,19 @@ export class VisitsService implements OnModuleInit {
     const visit = this.getInternal(d.visitRequestId);
     if (d.expiresAt && new Date(d.expiresAt).getTime() < Date.now()) {
       d.status = 'expired';
+      let wonExpiry = true;
       if (this.db.isConnected) {
-        await this.db.query(
+        const expRes = await this.db.query(
           `UPDATE dispatch_assignments SET status = 'expired' WHERE id = $1 AND status = 'offered'`,
           [d.id],
         );
+        wonExpiry = Boolean(expRes.rowCount && expRes.rowCount > 0);
       }
-      await this.dispatchNextCaptain(visit);
-      this.emitVisitUpdate(visit);
+      if (wonExpiry) {
+        visit.activeDispatchId = null;
+        await this.dispatchNextCaptain(visit);
+        this.emitVisitUpdate(visit);
+      }
       throw new BadRequestException({ code: 'DISPATCH_EXPIRED', message: 'Dispatch offer expired and was reassigned.' });
     }
 
@@ -757,10 +762,11 @@ export class VisitsService implements OnModuleInit {
             [d.id, nowIso],
           );
           if (dUpd.rowCount === 0) return false;
-          await client.query(
-            `UPDATE visit_requests SET status = 'captain_dispatched' WHERE id = $1`,
+          const vUpd = await client.query(
+            `UPDATE visit_requests SET status = 'captain_dispatched' WHERE id = $1 AND status = 'owner_confirmed'`,
             [visit.id],
           );
+          if (vUpd.rowCount === 0) return false;
           return true;
         });
         if (!claimed) {

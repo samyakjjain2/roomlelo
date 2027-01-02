@@ -157,6 +157,8 @@ export default function LandlordDashboardPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not confirm availability.');
       }
+    } catch {
+      setToast('Network error confirming availability.');
     } finally {
       setBusyId(null);
     }
@@ -174,6 +176,8 @@ export default function LandlordDashboardPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not approve listing.');
       }
+    } catch {
+      setToast('Network error approving listing.');
     } finally {
       setBusyId(null);
     }

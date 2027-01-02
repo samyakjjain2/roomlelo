@@ -70,7 +70,14 @@ export function SwipePhotoCarousel({
   return (
     <div
       className={`relative w-full overflow-hidden bg-slate-900 ${heightClass} ${roundedClass}`}
-      onClick={stopLinkClick ? (e) => e.stopPropagation() : undefined}
+      onClick={
+        stopLinkClick
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          : undefined
+      }
     >
       <div
         ref={scrollerRef}

@@ -98,7 +98,11 @@ export default function LiveVisitTrackerPage({
 
     let closed = false;
     let es: EventSource | null = null;
-    void (async () => {
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+
+    const connectSse = async () => {
+      if (closed) return;
       try {
         const tRes = await apiFetch('/api/v1/auth/sse-ticket', { method: 'POST' });
         if (!tRes.ok || closed) return;
@@ -108,7 +112,10 @@ export default function LiveVisitTrackerPage({
         es = new EventSource(
           `${API_BASE}/api/v1/visits/${id}/stream?token=${encodeURIComponent(ticket)}`,
         );
-        es.onopen = () => setLiveConnected(true);
+        es.onopen = () => {
+          failures = 0;
+          setLiveConnected(true);
+        };
         es.onmessage = (ev) => {
           try {
             const next = JSON.parse(ev.data) as VisitSummary;
@@ -120,13 +127,26 @@ export default function LiveVisitTrackerPage({
             // ignore malformed ping
           }
         };
-        es.onerror = () => setLiveConnected(false);
+        es.onerror = () => {
+          setLiveConnected(false);
+          es?.close();
+          es = null;
+          failures += 1;
+          if (!closed && failures <= 5) {
+            reconnectTimer = setTimeout(() => {
+              void connectSse();
+            }, Math.min(15000, failures * 3000));
+          }
+        };
       } catch {
         setLiveConnected(false);
       }
-    })();
+    };
+
+    void connectSse();
     return () => {
       closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       es?.close();
     };
   }, [apiFetch, fetchVisit, id, ready, router, user]);

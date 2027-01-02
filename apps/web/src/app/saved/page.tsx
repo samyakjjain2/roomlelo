@@ -45,12 +45,16 @@ function SavedContent() {
   const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
 
   const loadAll = useCallback(async () => {
-    const [savedRes, alertsRes] = await Promise.all([
-      apiFetch('/api/v1/saved'),
-      apiFetch('/api/v1/alerts'),
-    ]);
-    if (savedRes.ok) setSavedItems((await savedRes.json()) as ListingSummary[]);
-    if (alertsRes.ok) setAlerts((await alertsRes.json()) as SearchAlert[]);
+    try {
+      const [savedRes, alertsRes] = await Promise.all([
+        apiFetch('/api/v1/saved'),
+        apiFetch('/api/v1/alerts'),
+      ]);
+      if (savedRes.ok) setSavedItems((await savedRes.json()) as ListingSummary[]);
+      if (alertsRes.ok) setAlerts((await alertsRes.json()) as SearchAlert[]);
+    } catch {
+      setToast('Network error loading saved homes and alerts.');
+    }
   }, [apiFetch]);
 
   useEffect(() => {

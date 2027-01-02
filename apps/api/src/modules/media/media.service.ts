@@ -406,7 +406,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       }
       const checksumHeader = headRes.headers.get('x-amz-checksum-sha256')?.trim();
       if (checksumHeader) {
-        sha256 = checksumHeader;
+        sha256 = /^[0-9a-f]{64}$/i.test(checksumHeader)
+          ? checksumHeader.toLowerCase()
+          : Buffer.from(checksumHeader, 'base64').toString('hex');
       }
     }
 
@@ -534,9 +536,9 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
 
   async attachToListing(assetIds: string[], ownerId: string, listingId: string): Promise<MediaAsset[]> {
     const attached: MediaAsset[] = [];
-    for (let i = 0; i < assetIds.length; i++) {
-      const id = assetIds[i];
-      if (!id) continue;
+    const uniqueIds = Array.from(new Set(assetIds.filter(Boolean)));
+    for (let i = 0; i < uniqueIds.length; i++) {
+      const id = uniqueIds[i]!;
       const asset = this.assets.get(id);
       if (
         asset &&

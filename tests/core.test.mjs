@@ -14,6 +14,7 @@ import { redactPreBookingPii } from '../apps/api/dist/modules/comms/pii-redactor
 import {
   hmacOtpHex,
   resolveJwtAccessSecret,
+  safeCompareExact,
   safeCompareHex,
   signAccessJwt,
   signSseTicket,
@@ -436,4 +437,17 @@ test('MediaService.getFileForStream restricts unattached/pending assets to owner
     svc.onModuleDestroy();
     fs.rmSync(tmpFile, { force: true });
   }
+});
+
+test('safeCompareExact is case-sensitive and move-in-confirm uses strict rate limit', () => {
+  assert.equal(safeCompareExact('AbCd123', 'AbCd123'), true);
+  assert.equal(safeCompareExact('AbCd123', 'abcd123'), false);
+  assert.equal(
+    resolveRateLimitPolicy('POST', '/api/v1/offers/123/move-in-confirm')?.bucket,
+    'booking_otp_confirm',
+  );
+  assert.equal(
+    resolveRateLimitPolicy('POST', '/api/v1/offers/123/move-in-confirm')?.limit,
+    10,
+  );
 });

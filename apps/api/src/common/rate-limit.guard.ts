@@ -43,7 +43,7 @@ export function resolveRateLimitPolicy(
   if (method === 'POST' && cleanPath === '/api/v1/auth/refresh') {
     return { bucket: 'auth_refresh', limit: 30 };
   }
-  if (method === 'POST' && cleanPath.startsWith('/api/v1/bookings/') && cleanPath.endsWith('/move-in-confirm')) {
+  if (method === 'POST' && cleanPath.startsWith('/api/v1/offers/') && cleanPath.endsWith('/move-in-confirm')) {
     return { bucket: 'booking_otp_confirm', limit: 10 };
   }
   if (method === 'POST' && cleanPath === '/api/v1/reports') {

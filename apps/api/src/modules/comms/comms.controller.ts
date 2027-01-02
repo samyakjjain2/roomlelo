@@ -26,7 +26,7 @@ import { CurrentUser } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   resolveJwtAccessSecret,
-  safeCompareHex,
+  safeCompareExact,
   verifySseToken,
   type AccessTokenPayload,
 } from '../auth/token.util';
@@ -180,7 +180,7 @@ export class CommsController {
   ) {
     const expected = this.config.get<string>('EXOTEL_WEBHOOK_SECRET')?.trim();
     if (expected) {
-      if (!exotelToken || !safeCompareHex(exotelToken, expected)) {
+      if (!exotelToken || !safeCompareExact(exotelToken, expected)) {
         throw new UnauthorizedException({
           code: 'EXOTEL_TOKEN_INVALID',
           message: 'Invalid call webhook token.',

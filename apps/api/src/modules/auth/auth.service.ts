@@ -462,6 +462,7 @@ export class AuthService {
         message: 'User not found',
       });
     }
+    this.assertAccountActive(user);
     return {
       id: user.id,
       phoneE164: user.phoneE164,
@@ -483,6 +484,7 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException({ code: 'USER_NOT_FOUND', message: 'User not found' });
     }
+    this.assertAccountActive(user);
 
     if (!user.roles.includes(targetRole)) {
       if (!enableIfMissing || !SELF_ENABLABE_ROLES.has(targetRole)) {

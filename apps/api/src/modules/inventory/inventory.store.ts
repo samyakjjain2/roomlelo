@@ -216,6 +216,7 @@ export class InventoryStore implements OnModuleInit {
              sort_order, sha256_hex, mime_type, size_bytes, public_url, created_at
       FROM media_assets
       WHERE listing_id IS NOT NULL
+        AND moderation_status <> 'rejected'
       ORDER BY sort_order ASC, created_at ASC
     `);
     const apiBase = (

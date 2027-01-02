@@ -7,6 +7,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   PayloadTooLargeException,
   Post,
@@ -169,14 +170,22 @@ export class MediaController {
       viewer?.sub,
       isAdmin,
     );
-    const stat = fs.statSync(filePath);
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(filePath);
+    } catch {
+      throw new NotFoundException({ code: 'MEDIA_FILE_MISSING', message: 'Media file not found' });
+    }
     const total = stat.size;
 
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader(
+      'Cache-Control',
+      viewer ? 'private, no-store' : 'public, max-age=31536000, immutable',
+    );
 
     let streamOptions: { start?: number; end?: number } | undefined;
     if (rangeHeader && rangeHeader.startsWith('bytes=')) {
