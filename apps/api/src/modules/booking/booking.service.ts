@@ -558,7 +558,12 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    if (offer.status !== 'accepted_awaiting_token') {
+    await this.expireStaleHolds();
+
+    if (
+      offer.status !== 'accepted_awaiting_token' ||
+      (offer.holdExpiresAt !== null && new Date(offer.holdExpiresAt).getTime() <= Date.now())
+    ) {
       this.logger.warn(
         `payment.captured arrived for offer ${offer.id} in state "${offer.status}" (payment ${paymentId}) — manual refund/reconciliation required.`,
       );
@@ -714,7 +719,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     offer.agreement = agreement;
     offer.status = 'kyc_and_esign';
     offer.updatedAt = new Date().toISOString();
-    return this.toPublic(offer, viewerId);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
   async signAgreement(
@@ -782,7 +787,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     offer.agreement.status = nextStatus;
     offer.agreement.signedAt = signedAt;
     offer.updatedAt = new Date().toISOString();
-    return this.toPublic(offer, viewerId);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
   private async incrementMoveInOtpAttempts(offerId: string): Promise<number> {
@@ -986,7 +991,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         )
         .catch(() => undefined);
     }
-    return this.toPublic(offer, viewerId);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
   async raiseDispute(offerId: string, reason: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
@@ -1017,7 +1022,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     offer.status = 'disputed';
     offer.disputeReason = reason;
     offer.updatedAt = new Date().toISOString();
-    return this.toPublic(offer, viewerId);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
   async refundEscrow(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {
@@ -1078,7 +1083,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     offer.status = 'refunded';
     offer.updatedAt = new Date().toISOString();
     await this.inventory.updateStatus(offer.listingId, 'active_verified', offer.landlordId, true);
-    return this.toPublic(offer, viewerId);
+    return this.toPublic(offer, viewerId, isAdmin);
   }
 
   async regenerateMoveInOtp(offerId: string, viewerId: string, isAdmin = false): Promise<OfferSummary> {

@@ -118,7 +118,10 @@ export default function LoginPage() {
         // ignore storage errors
       }
       const nextUrl = params.get('next');
-      const cleanPath = nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login';
+      const cleanPath =
+        nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') && !nextUrl.startsWith('/\\')
+          ? `/login?next=${encodeURIComponent(nextUrl)}`
+          : '/login';
       if (credential) {
         if (!redirectCore) {
           window.history.replaceState(null, '', cleanPath);

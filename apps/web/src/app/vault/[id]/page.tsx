@@ -33,6 +33,7 @@ export default function OfferVaultDetailPage({
   const [offer, setOffer] = useState<OfferSummary | null>(null);
   const [ledger, setLedger] = useState<OfferLedgerResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [ledgerError, setLedgerError] = useState(false);
   const [devHelpersEnabled, setDevHelpersEnabled] = useState(false);
   const [otpInput, setOtpInput] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
@@ -51,9 +52,15 @@ export default function OfferVaultDetailPage({
       } else {
         setLoadError(oRes.status === 403 ? 'You do not have access to this offer.' : 'Offer not found.');
       }
-      if (lRes.ok) setLedger((await lRes.json()) as OfferLedgerResponse);
+      if (lRes.ok) {
+        setLedgerError(false);
+        setLedger((await lRes.json()) as OfferLedgerResponse);
+      } else {
+        setLedgerError(true);
+      }
     } catch {
       setLoadError('Network error loading escrow vault.');
+      setLedgerError(true);
     }
   }, [apiFetch, id]);
 
@@ -420,6 +427,8 @@ export default function OfferVaultDetailPage({
                   <Badge tone={ledger.balanced ? 'verified' : 'danger'}>
                     {ledger.balanced ? 'BALANCED ✓' : 'UNBALANCED'}
                   </Badge>
+                ) : ledgerError ? (
+                  <Badge tone="danger">UNAVAILABLE</Badge>
                 ) : (
                   <Badge tone="neutral">LOADING</Badge>
                 )}

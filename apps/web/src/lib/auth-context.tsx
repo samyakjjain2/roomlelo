@@ -95,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     void bootRefreshPromise.then((data) => {
+      bootRefreshPromise = null;
       if (!active) return;
       if (data && authEpochRef.current === startEpoch) {
         persist({
@@ -330,7 +331,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           refreshToken: data.refreshToken,
           storageMode: data.storageMode,
           user: data.user,
-        });
+        }, true);
       }
       return data;
     },

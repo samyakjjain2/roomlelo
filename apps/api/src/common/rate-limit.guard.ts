@@ -46,6 +46,9 @@ export function resolveRateLimitPolicy(
   if (method === 'POST' && cleanPath.startsWith('/api/v1/offers/') && cleanPath.endsWith('/move-in-confirm')) {
     return { bucket: 'booking_otp_confirm', limit: 10 };
   }
+  if (method === 'POST' && cleanPath.startsWith('/api/v1/visits/') && cleanPath.endsWith('/checkin')) {
+    return { bucket: 'visit_otp_checkin', limit: 10 };
+  }
   if (method === 'POST' && cleanPath === '/api/v1/reports') {
     return { bucket: 'reports_create', limit: 20 };
   }

@@ -37,6 +37,19 @@ export function computeH3Indices(lat: number, lng: number): H3Indices {
  * Returns k-ring neighbor cells for Visit Captain dispatch cascade.
  */
 export function getDispatchRingCells(lat: number, lng: number, k: number): string[] {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    throw new RangeError(`Invalid coordinates for getDispatchRingCells: (${lat}, ${lng})`);
+  }
+  if (!Number.isInteger(k) || k < 0 || k > 10) {
+    throw new RangeError(`Invalid k-ring radius: ${k}`);
+  }
   const origin = latLngToCell(lat, lng, 9);
   return gridDisk(origin, k);
 }

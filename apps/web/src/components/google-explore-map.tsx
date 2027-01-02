@@ -126,7 +126,21 @@ function loadGoogleMapsScript(apiKey: string): Promise<GoogleMapsApi> {
     if (existing) {
       if (existing.dataset.loadFailed === 'true') {
         existing.remove();
+      } else if (window.google?.maps?.Map && window.google?.maps?.OverlayView) {
+        window.clearTimeout(timeout);
+        resolve(window.google.maps);
+        return;
       } else {
+        existing.addEventListener('load', () => {
+          window.clearTimeout(timeout);
+          if (window.google?.maps?.Map && window.google?.maps?.OverlayView) {
+            resolve(window.google.maps);
+          } else {
+            existing.dataset.loadFailed = 'true';
+            gmapsLoadPromise = null;
+            reject(new Error('Google Maps API unavailable'));
+          }
+        });
         existing.addEventListener('error', () => {
           existing.dataset.loadFailed = 'true';
           window.clearTimeout(timeout);

@@ -912,7 +912,7 @@ export const VerifyOtpRequestSchema = z.object({
 export type VerifyOtpRequest = z.infer<typeof VerifyOtpRequestSchema>;
 
 export const RefreshTokenRequestSchema = z.object({
-  refreshToken: z.string().min(16),
+  refreshToken: z.string().min(16).optional(),
 });
 export type RefreshTokenRequest = z.infer<typeof RefreshTokenRequestSchema>;
 

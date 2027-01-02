@@ -217,7 +217,11 @@ export class AuthController {
   ) {
     const rawBodyToken =
       body && typeof body === 'object' ? (body as { refreshToken?: unknown }).refreshToken : undefined;
-    if (rawBodyToken !== undefined && (typeof rawBodyToken !== 'string' || rawBodyToken.length < 16)) {
+    if (
+      rawBodyToken !== undefined &&
+      rawBodyToken !== '' &&
+      (typeof rawBodyToken !== 'string' || rawBodyToken.length < 16)
+    ) {
       throw new UnauthorizedException({
         code: 'REFRESH_INVALID',
         message: 'Provided refresh token format is invalid.',

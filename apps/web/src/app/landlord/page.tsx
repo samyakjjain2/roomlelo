@@ -201,6 +201,8 @@ export default function LandlordDashboardPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not update listing status.');
       }
+    } catch {
+      setToast('Network error updating listing status.');
     } finally {
       setBusyId(null);
     }

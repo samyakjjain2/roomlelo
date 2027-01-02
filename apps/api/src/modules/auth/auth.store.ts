@@ -148,20 +148,30 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
 
       let userRow = existing.rows[0];
       if (!userRow) {
-        const inserted = await this.pool.query<{
-          id: string;
-          phone_e164: string | null;
-          full_name: string;
-          email: string | null;
-          trust_score: string;
-          preferred_lang: string;
-          created_at: Date;
-        }>(
-          `INSERT INTO users (phone_e164, email, full_name) VALUES (NULL, $1, $2)
-           RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
-          [email, defaultName.length >= 2 ? defaultName : 'KamraLelo User'],
-        );
-        userRow = inserted.rows[0];
+        try {
+          const inserted = await this.pool.query<{
+            id: string;
+            phone_e164: string | null;
+            full_name: string;
+            email: string | null;
+            trust_score: string;
+            preferred_lang: string;
+            created_at: Date;
+          }>(
+            `INSERT INTO users (phone_e164, email, full_name) VALUES (NULL, $1, $2)
+             RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
+            [email, defaultName.length >= 2 ? defaultName : 'KamraLelo User'],
+          );
+          userRow = inserted.rows[0];
+        } catch (err) {
+          if ((err as { code?: string })?.code !== '23505') throw err;
+          const retry = await this.pool.query<typeof existing.rows[number]>(
+            `SELECT id, phone_e164, full_name, email, trust_score, preferred_lang, created_at
+             FROM users WHERE email = $1`,
+            [email],
+          );
+          userRow = retry.rows[0];
+        }
         if (!userRow) throw new Error('Failed to create email user row');
         await this.pool.query(
           `INSERT INTO user_roles (user_id, role) VALUES ($1, 'seeker') ON CONFLICT DO NOTHING`,
@@ -263,20 +273,30 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
 
       let userRow = existing.rows[0];
       if (!userRow) {
-        const inserted = await this.pool.query<{
-          id: string;
-          phone_e164: string;
-          full_name: string;
-          email: string | null;
-          trust_score: string;
-          preferred_lang: string;
-          created_at: Date;
-        }>(
-          `INSERT INTO users (phone_e164, full_name) VALUES ($1, $2)
-           RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
-          [phoneE164, fullName ?? `User ${phoneE164.slice(-4)}`],
-        );
-        userRow = inserted.rows[0];
+        try {
+          const inserted = await this.pool.query<{
+            id: string;
+            phone_e164: string;
+            full_name: string;
+            email: string | null;
+            trust_score: string;
+            preferred_lang: string;
+            created_at: Date;
+          }>(
+            `INSERT INTO users (phone_e164, full_name) VALUES ($1, $2)
+             RETURNING id, phone_e164, full_name, email, trust_score, preferred_lang, created_at`,
+            [phoneE164, fullName ?? `User ${phoneE164.slice(-4)}`],
+          );
+          userRow = inserted.rows[0];
+        } catch (err) {
+          if ((err as { code?: string })?.code !== '23505') throw err;
+          const retry = await this.pool.query<typeof existing.rows[number]>(
+            `SELECT id, phone_e164, full_name, email, trust_score, preferred_lang, created_at
+             FROM users WHERE phone_e164 = $1`,
+            [phoneE164],
+          );
+          userRow = retry.rows[0];
+        }
         if (!userRow) throw new Error('Failed to create user row');
         await this.pool.query(
           `INSERT INTO user_roles (user_id, role) VALUES ($1, 'seeker') ON CONFLICT DO NOTHING`,

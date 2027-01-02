@@ -67,6 +67,7 @@ export class VisitsService implements OnModuleInit {
   private readonly dispatches = new Map<string, DispatchAssignment>();
   private readonly otpAttempts = new Map<string, number>();
   private readonly maxOtpAttempts = 5;
+  private dispatchExpiryTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly inventory: InventoryStore,
@@ -77,6 +78,11 @@ export class VisitsService implements OnModuleInit {
   }
 
   async onModuleInit() {
+    this.dispatchExpiryTimer = setInterval(() => {
+      void this.expireStaleDispatches().catch(() => undefined);
+    }, 15_000);
+    this.dispatchExpiryTimer.unref();
+
     await this.db.ensureConnected();
     if (!this.db.isConnected) return;
 
@@ -89,6 +95,38 @@ export class VisitsService implements OnModuleInit {
       this.logger.warn(
         `VisitsService hydrate warning: ${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+  }
+
+  onModuleDestroy() {
+    if (this.dispatchExpiryTimer) {
+      clearInterval(this.dispatchExpiryTimer);
+      this.dispatchExpiryTimer = null;
+    }
+  }
+
+  private async expireStaleDispatches(): Promise<void> {
+    const nowMs = Date.now();
+    for (const d of this.dispatches.values()) {
+      if (d.status !== 'offered' || !d.expiresAt) continue;
+      if (new Date(d.expiresAt).getTime() > nowMs) continue;
+      d.status = 'expired';
+      let wonExpiry = true;
+      if (this.db.isConnected) {
+        const expRes = await this.db.query(
+          `UPDATE dispatch_assignments SET status = 'expired' WHERE id = $1 AND status = 'offered'`,
+          [d.id],
+        );
+        wonExpiry = Boolean(expRes.rowCount && expRes.rowCount > 0);
+      }
+      if (wonExpiry) {
+        const visit = this.visits.get(d.visitRequestId);
+        if (visit && visit.status === 'owner_confirmed') {
+          visit.activeDispatchId = null;
+          await this.dispatchNextCaptain(visit);
+          this.emitVisitUpdate(visit);
+        }
+      }
     }
   }
 

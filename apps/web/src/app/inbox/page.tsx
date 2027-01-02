@@ -113,9 +113,11 @@ function InboxContent() {
 
     let closed = false;
     let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let errCount = 0;
 
-    void (async () => {
+    const connectSse = async () => {
+      if (closed) return;
       try {
         const tRes = await apiFetch('/api/v1/auth/sse-ticket', { method: 'POST' });
         if (!tRes.ok || closed) return;
@@ -140,20 +142,26 @@ function InboxContent() {
           }
         };
         es.onerror = () => {
+          es?.close();
+          es = null;
           errCount += 1;
-          if (errCount >= 3) {
-            es?.close();
-            return;
-          }
           void loadMessages(activeThreadId);
+          if (!closed && errCount <= 5) {
+            reconnectTimer = setTimeout(() => {
+              void connectSse();
+            }, Math.min(15000, errCount * 3000));
+          }
         };
       } catch {
         // Fallback: messages still loaded via REST
       }
-    })();
+    };
+
+    void connectSse();
 
     return () => {
       closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       es?.close();
     };
   }, [activeThreadId, apiFetch, loadMessages, user]);

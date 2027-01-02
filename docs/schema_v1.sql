@@ -392,14 +392,14 @@ CREATE TABLE listings (
 CREATE TRIGGER trg_listings_updated_at BEFORE UPDATE ON listings
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Prevent duplicate active listings for the exact same unit/room
+-- Prevent duplicate active/paused listings for the exact same unit/room
 CREATE UNIQUE INDEX uq_active_unit_listing
   ON listings (unit_id)
-  WHERE room_id IS NULL AND status IN ('pending_verification', 'active_verified', 'stale_warning', 'reserved');
+  WHERE room_id IS NULL AND status IN ('pending_verification', 'active_verified', 'stale_warning', 'auto_paused', 'reserved');
 
 CREATE UNIQUE INDEX uq_active_room_listing
   ON listings (room_id)
-  WHERE room_id IS NOT NULL AND status IN ('pending_verification', 'active_verified', 'stale_warning', 'reserved');
+  WHERE room_id IS NOT NULL AND status IN ('pending_verification', 'active_verified', 'stale_warning', 'auto_paused', 'reserved');
 
 CREATE INDEX idx_listings_active_feed
   ON listings (status, rent_monthly_paise, freshness_score DESC)
@@ -569,11 +569,11 @@ CREATE TABLE invoices (
   offer_id            UUID NOT NULL REFERENCES offers(id) ON DELETE RESTRICT,
   recipient_user_id   UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   sac_code            TEXT NOT NULL DEFAULT '997222', -- real estate agency/intermediary services
-  taxable_paise       BIGINT NOT NULL,
-  cgst_paise          BIGINT NOT NULL DEFAULT 0,
-  sgst_paise          BIGINT NOT NULL DEFAULT 0,
-  igst_paise          BIGINT NOT NULL DEFAULT 0,
-  total_paise         BIGINT NOT NULL,
+  taxable_paise       BIGINT NOT NULL CHECK (taxable_paise >= 0),
+  cgst_paise          BIGINT NOT NULL DEFAULT 0 CHECK (cgst_paise >= 0),
+  sgst_paise          BIGINT NOT NULL DEFAULT 0 CHECK (sgst_paise >= 0),
+  igst_paise          BIGINT NOT NULL DEFAULT 0 CHECK (igst_paise >= 0),
+  total_paise         BIGINT NOT NULL CHECK (total_paise >= 0),
   pdf_r2_key          TEXT,
   issued_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
