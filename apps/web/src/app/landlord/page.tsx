@@ -19,6 +19,7 @@ import {
 import type { ListingSummary, VisitSummary } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, Button, buttonClasses, Card, Chip } from '@roomrenter/ui';
+import { BrandMark } from '../../components/brand-logo';
 import { useAuth } from '../../lib/auth-context';
 
 interface MineResponse {
@@ -219,40 +220,46 @@ export default function LandlordDashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
+              aria-label="Back to Home"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
             >
               <ArrowLeft className="h-4 w-4" />
-              Home
+              <span className="hidden sm:inline">Home</span>
             </Link>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-700 text-white">
-                <Home className="h-4 w-4" />
-              </div>
-              <span className="font-display text-sm font-bold text-slate-900">
-                Landlord Portal
+            <span className="hidden text-slate-300 sm:inline">|</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <BrandMark className="h-7 w-7 shrink-0 rounded-lg" />
+              <span className="truncate font-display text-sm font-bold text-slate-900">
+                Landlord<span className="hidden sm:inline"> Portal</span>
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link href="/account" className={buttonClasses({ size: 'sm', variant: 'ghost' })}>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/account"
+              className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden sm:inline-flex' })}
+            >
               {user.fullName.split(' ')[0]}
             </Link>
             {hasLandlordAccess && (
-              <Link href="/landlord/new" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+              <Link
+                href="/landlord/new"
+                className={buttonClasses({ size: 'sm', variant: 'primary', className: 'shrink-0 whitespace-nowrap' })}
+              >
                 <Plus className="h-4 w-4" />
-                Add Room / Flat
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add Room / Flat</span>
               </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pb-24 pt-6 sm:px-6 sm:py-8">
         {toast && (
           <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             <span className="flex items-center gap-2">
