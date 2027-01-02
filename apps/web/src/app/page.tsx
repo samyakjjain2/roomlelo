@@ -152,9 +152,10 @@ export default function HomePage() {
       setSuggestions([]);
       return;
     }
+    const ac = new AbortController();
     const timer = setTimeout(() => {
       void fetch(`${API_BASE}/api/v1/search/suggest?q=${encodeURIComponent(trimmed)}`, {
-        signal: AbortSignal.timeout(4000),
+        signal: ac.signal,
       })
         .then((r) => (r.ok ? r.json() : []))
         .then((rows: LocalitySuggestion[]) => {
@@ -162,7 +163,10 @@ export default function HomePage() {
         })
         .catch(() => undefined);
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
   }, [query]);
 
   async function toggleSave(listingId: string) {

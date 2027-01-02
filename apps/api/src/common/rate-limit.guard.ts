@@ -21,7 +21,7 @@ export function resolveRateLimitPolicy(
   method: string,
   path: string,
 ): { bucket: string; limit: number } | null {
-  const cleanPath = path.split('?')[0] ?? '/';
+  const cleanPath = (path.split('?')[0] ?? '/').replace(/\/+$/, '') || '/';
   if (cleanPath === '/' || cleanPath === '/api/v1/health') return null;
 
   if (
@@ -31,6 +31,17 @@ export function resolveRateLimitPolicy(
       cleanPath === '/api/v1/auth/google')
   ) {
     return { bucket: 'auth_verify', limit: 20 };
+  }
+  if (
+    method === 'POST' &&
+    (cleanPath === '/api/v1/auth/otp/send' ||
+      cleanPath === '/api/v1/auth/otp/request' ||
+      cleanPath === '/api/v1/auth/email-otp/send')
+  ) {
+    return { bucket: 'auth_otp_send', limit: 10 };
+  }
+  if (method === 'POST' && cleanPath === '/api/v1/reports') {
+    return { bucket: 'reports_create', limit: 20 };
   }
   if (method === 'POST' && cleanPath === '/api/v1/media/presign') {
     return { bucket: 'media_presign', limit: 30 };

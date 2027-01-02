@@ -122,14 +122,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const mapped = mapExceptionToResponse(exception);
     if (mapped.status >= 500) {
+      const safeUrl = (req.url ?? '').split('?')[0] ?? '';
       const stack = exception instanceof Error ? exception.stack : String(exception);
       this.logger.error(
-        `[${requestId}] ${req.method ?? 'HTTP'} ${req.url ?? ''} -> ${mapped.status}: ${stack}`,
+        `[${requestId}] ${req.method ?? 'HTTP'} ${safeUrl} -> ${mapped.status}: ${stack}`,
       );
       void reportApiError(exception, {
         requestId,
         method: req.method,
-        url: req.url,
+        url: safeUrl,
       });
     }
 

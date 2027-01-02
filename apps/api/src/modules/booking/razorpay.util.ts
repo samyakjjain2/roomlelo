@@ -33,6 +33,9 @@ export async function createRazorpayOrder(
   const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
   if (!keyId || !keySecret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be configured in production.');
+    }
     return {
       orderId: `order_${input.offerId.slice(0, 12)}`,
       mode: 'mock',

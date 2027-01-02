@@ -701,7 +701,7 @@ function ExploreContent() {
         </section>
 
         {/* Mobile Floating Map / List Toggle */}
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2 lg:hidden md:bottom-6">
+        <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 z-30 -translate-x-1/2 lg:hidden md:bottom-6">
           <div className="pointer-events-auto inline-flex items-center rounded-full border border-slate-900/15 bg-slate-950 p-1 text-xs font-bold text-white shadow-xl">
             <button
               type="button"
@@ -870,7 +870,7 @@ function ExploreContent() {
 
       {/* Mobile Slide-Up Map Pin Preview Card */}
       {previewItem && mobileView === 'map' && (
-        <div className="fixed bottom-[8.25rem] inset-x-3 z-40 lg:hidden md:bottom-20">
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+8.25rem)] inset-x-3 z-40 lg:hidden md:bottom-20">
           <div className="relative flex overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-2xl">
             <div className="w-28 shrink-0">
               <SwipePhotoCarousel

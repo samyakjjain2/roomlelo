@@ -56,6 +56,8 @@ function InboxContent() {
         const list = (await tRes.json()) as ChatThreadSummary[];
         setThreads(list);
         setActiveThreadId((prev) => prev ?? list[0]?.id ?? null);
+      } else {
+        setToast('Could not load conversations right now.');
       }
       if (cRes.ok) setCallLogs((await cRes.json()) as MaskedCallLog[]);
     } catch {
@@ -75,6 +77,8 @@ function InboxContent() {
           };
           setActiveThread(body.thread);
           setMessages(body.messages);
+        } else if (!res.ok && activeThreadIdRef.current === reqThreadId) {
+          setToast('Could not load messages for this conversation.');
         }
       } catch {
         // leave current messages intact on transient error
@@ -82,6 +86,14 @@ function InboxContent() {
     },
     [apiFetch],
   );
+
+  useEffect(() => {
+    const qThread = searchParams.get('thread');
+    if (qThread && qThread !== activeThreadIdRef.current) {
+      setActiveThreadId(qThread);
+      setMobileShowChat(true);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!ready) return;

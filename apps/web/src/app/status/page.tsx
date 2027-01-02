@@ -55,7 +55,7 @@ export default function StatusPage() {
     {
       name: 'Accounts & Visits',
       desc: 'Sign-in, saved homes, and visit requests',
-      ok: health?.dependencies.postgres.status === 'ok',
+      ok: health?.dependencies?.postgres?.status === 'ok',
     },
     {
       name: 'Safe Chat & Tools',

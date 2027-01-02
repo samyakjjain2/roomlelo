@@ -121,7 +121,7 @@ export default function AccountPage() {
       a.href = url;
       a.download = `roomlelo-data-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatusMsg('Downloaded your DPDP data export.');
     } catch {
       setStatusMsg('Network error exporting your data.');
@@ -263,7 +263,7 @@ export default function AccountPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 pb-24 pt-8 sm:px-6 md:py-8">
         {statusMsg && (
           <div
             role="status"

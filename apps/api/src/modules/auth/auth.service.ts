@@ -191,6 +191,7 @@ export class AuthService {
     await this.store.invalidateOtpChallenge(input.phoneE164);
 
     const user = await this.store.findOrCreateByPhone(input.phoneE164, input.fullName);
+    this.assertAccountActive(user);
 
     // Record DPDP consent choices submitted at login/signup
     if (input.consents?.length) {
@@ -314,6 +315,7 @@ export class AuthService {
     await this.store.invalidateOtpChallenge(challengeKey);
 
     const user = await this.store.findOrCreateByEmail(email, input.fullName);
+    this.assertAccountActive(user);
 
     if (input.consents?.length) {
       for (const c of input.consents) {
@@ -360,6 +362,7 @@ export class AuthService {
     }
 
     const user = await this.store.findOrCreateByEmail(identity.email, identity.fullName);
+    this.assertAccountActive(user);
 
     if (input.consents?.length) {
       for (const c of input.consents) {
@@ -378,6 +381,15 @@ export class AuthService {
       `Google Sign-In succeeded for ${identity.email.replace(/(.).+(@.+)/, '$1***$2')}`,
     );
     return this.issueSession(user, user.activeRole, randomUUID());
+  }
+
+  private assertAccountActive(user: { fullName: string | null; email: string | null; phoneE164: string | null }): void {
+    if (user.fullName === 'Deleted User' && !user.email && !user.phoneE164) {
+      throw new UnauthorizedException({
+        code: 'ACCOUNT_DELETED',
+        message: 'This account has been deleted and can no longer sign in.',
+      });
+    }
   }
 
   async refreshSession(rawRefreshToken: string): Promise<AuthSessionResponse> {

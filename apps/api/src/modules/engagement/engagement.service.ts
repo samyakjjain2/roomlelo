@@ -73,25 +73,39 @@ export class EngagementService implements OnModuleInit {
     userId: string,
     listingId: string,
   ): Promise<{ saved: boolean; listingId: string; totalSaved: number }> {
-    const listing = this.inventory.findByIdOrSlug(listingId);
+    let listing: ReturnType<InventoryStore['findByIdOrSlug']> | null = null;
+    try {
+      listing = this.inventory.findByIdOrSlug(listingId);
+    } catch (err) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(listingId)) {
+        throw err;
+      }
+    }
+    const resolvedId = listing?.id ?? listingId;
     const isSaveable =
-      listing.status === 'active_verified' ||
-      listing.status === 'stale_warning';
+      listing !== null &&
+      (listing.status === 'active_verified' || listing.status === 'stale_warning');
 
     if (this.db.isConnected) {
       return this.db.withTransaction(async (client) => {
         const existing = await client.query(
           `SELECT 1 FROM saved_listings WHERE user_id = $1 AND listing_id = $2`,
-          [userId, listing.id],
+          [userId, resolvedId],
         );
         let saved: boolean;
         if (existing.rowCount && existing.rowCount > 0) {
           await client.query(
             `DELETE FROM saved_listings WHERE user_id = $1 AND listing_id = $2`,
-            [userId, listing.id],
+            [userId, resolvedId],
           );
           saved = false;
         } else {
+          if (!listing) {
+            throw new NotFoundException({
+              code: 'LISTING_NOT_FOUND',
+              message: `Listing "${listingId}" not found`,
+            });
+          }
           if (!isSaveable) {
             throw new ConflictException({
               code: 'LISTING_UNAVAILABLE',
@@ -100,7 +114,7 @@ export class EngagementService implements OnModuleInit {
           }
           await client.query(
             `INSERT INTO saved_listings (user_id, listing_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-            [userId, listing.id],
+            [userId, resolvedId],
           );
           saved = true;
         }
@@ -108,27 +122,33 @@ export class EngagementService implements OnModuleInit {
           `SELECT COUNT(*)::text AS cnt FROM saved_listings WHERE user_id = $1`,
           [userId],
         );
-        return { saved, listingId: listing.id, totalSaved: Number(countRes.rows[0]?.cnt ?? 0) };
+        return { saved, listingId: resolvedId, totalSaved: Number(countRes.rows[0]?.cnt ?? 0) };
       });
     }
 
     const set = this.savedByUser.get(userId) ?? new Set<string>();
     let saved: boolean;
-    if (set.has(listing.id)) {
-      set.delete(listing.id);
+    if (set.has(resolvedId)) {
+      set.delete(resolvedId);
       saved = false;
     } else {
+      if (!listing) {
+        throw new NotFoundException({
+          code: 'LISTING_NOT_FOUND',
+          message: `Listing "${listingId}" not found`,
+        });
+      }
       if (!isSaveable) {
         throw new ConflictException({
           code: 'LISTING_UNAVAILABLE',
           message: 'Only active listings can be shortlisted.',
         });
       }
-      set.add(listing.id);
+      set.add(resolvedId);
       saved = true;
     }
     this.savedByUser.set(userId, set);
-    return { saved, listingId: listing.id, totalSaved: set.size };
+    return { saved, listingId: resolvedId, totalSaved: set.size };
   }
 
   async getSavedIds(userId: string): Promise<string[]> {

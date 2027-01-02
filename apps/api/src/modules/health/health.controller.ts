@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { HealthResponse } from '@roomrenter/contracts';
 import { Roles } from '../auth/auth.decorators';
@@ -13,8 +13,14 @@ export class HealthController {
 
   @Get()
   @ApiOperation({ summary: 'Check API and backing dependency health' })
-  getHealth(): Promise<HealthResponse> {
-    return this.healthService.checkAll();
+  async getHealth(
+    @Res({ passthrough: true }) res: { status: (code: number) => void },
+  ): Promise<HealthResponse> {
+    const health = await this.healthService.checkAll();
+    if (health.dependencies.postgres.status !== 'ok') {
+      res.status(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return health;
   }
 
   @Get('metrics')

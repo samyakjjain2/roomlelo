@@ -51,7 +51,7 @@ async function fetchSimilar(locality: string, excludeId: string): Promise<Listin
   try {
     const res = await fetch(
       `${API_BASE}/api/v1/search/listings?q=${encodeURIComponent(locality)}&limit=4`,
-      { cache: 'no-store' },
+      { cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
     if (!res.ok) return [];
     const data = (await res.json()) as SearchListingsResponse;
@@ -215,7 +215,7 @@ export default async function ListingDetailPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 px-0 pb-20 sm:space-y-6 sm:px-6 sm:py-6 lg:pb-10">
+      <main className="mx-auto max-w-6xl space-y-5 px-0 pb-36 sm:space-y-6 sm:px-6 sm:py-6 lg:pb-10">
         {/* Hero Media — Edge-to-Edge Swipeable Gallery on Mobile, Rounded Card on Desktop */}
         <div className="relative overflow-hidden border-b border-slate-200 sm:rounded-3xl sm:border">
           <SwipePhotoCarousel

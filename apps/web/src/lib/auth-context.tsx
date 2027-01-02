@@ -83,8 +83,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({}),
         signal: AbortSignal.timeout(15000),
       })
-        .then(async (res) => (res.ok ? ((await res.json()) as AuthSessionResponse) : null))
-        .catch(() => null);
+        .then(async (res) => {
+          if (res.ok) return (await res.json()) as AuthSessionResponse;
+          bootRefreshPromise = null;
+          return null;
+        })
+        .catch(() => {
+          bootRefreshPromise = null;
+          return null;
+        });
     }
 
     void bootRefreshPromise.then((data) => {
@@ -228,7 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken: token }),
+          body: JSON.stringify(token ? { refreshToken: token } : {}),
         });
         if (!res.ok) {
           // Only sign out if the same auth epoch is still active and server rejected token
@@ -285,7 +292,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         path === '/api/v1/auth/google' ||
         path === '/api/v1/auth/refresh' ||
         path === '/api/v1/auth/logout';
-      if (res.status !== 401 || !current?.refreshToken || isPublicAuthPath) {
+      if (res.status !== 401 || (!current?.refreshToken && !current?.user) || isPublicAuthPath) {
         return res;
       }
 
@@ -296,12 +303,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers.set('Authorization', `Bearer ${latest.accessToken}`);
         return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
       }
-      if (!latest?.refreshToken) {
+      if (!latest?.refreshToken && !latest?.user) {
         return res;
       }
 
       // Silent refresh rotation on 401
-      const refreshed = await rotateWithToken(latest.refreshToken);
+      const refreshed = await rotateWithToken(latest?.refreshToken ?? '');
       headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
       return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
     },

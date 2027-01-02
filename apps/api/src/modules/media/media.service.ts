@@ -190,6 +190,16 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         message: 'Too many pending uploads. Please try again in a minute.',
       });
     }
+    let userPending = 0;
+    for (const p of this.pending.values()) {
+      if (p.ownerId === ownerId) userPending++;
+    }
+    if (userPending >= 20) {
+      throw new BadRequestException({
+        code: 'USER_UPLOAD_QUEUE_FULL',
+        message: 'You have too many pending uploads. Please complete or wait for existing uploads.',
+      });
+    }
     const assetId = randomUUID();
     const token = randomBytes(20).toString('hex');
     const expiresInSec = 600;
@@ -285,6 +295,12 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         message: 'Invalid upload token',
       });
     }
+    if (this.completingIds.has(assetId)) {
+      throw new BadRequestException({
+        code: 'COMPLETION_IN_PROGRESS',
+        message: 'Upload completion is already in progress for this asset.',
+      });
+    }
     if (!buffer || buffer.length === 0) {
       throw new BadRequestException({ code: 'EMPTY_FILE', message: 'No file bytes received' });
     }
@@ -369,14 +385,18 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       // Inspect first 16 bytes via Range GET so disguised executables/HTML cannot pass R2 completion
       const rangeUrl = signR2GetUrl(r2, slot.objectKey, 60);
       const rangeRes = await fetch(rangeUrl, { headers: { Range: 'bytes=0-15' } }).catch(() => null);
-      if (rangeRes && (rangeRes.status === 200 || rangeRes.status === 206)) {
-        const headBuf = Buffer.from(await rangeRes.arrayBuffer());
-        if (!hasValidMagicBytes(headBuf, slot.mimeType)) {
-          throw new BadRequestException({
-            code: 'INVALID_FILE_SIGNATURE',
-            message: `Uploaded file content does not match declared type (${slot.mimeType}).`,
-          });
-        }
+      if (!rangeRes || (rangeRes.status !== 200 && rangeRes.status !== 206)) {
+        throw new BadRequestException({
+          code: 'UPLOAD_VERIFICATION_FAILED',
+          message: 'Could not verify uploaded file signature in cloud storage. Please retry upload.',
+        });
+      }
+      const headBuf = Buffer.from(await rangeRes.arrayBuffer());
+      if (!hasValidMagicBytes(headBuf, slot.mimeType)) {
+        throw new BadRequestException({
+          code: 'INVALID_FILE_SIGNATURE',
+          message: `Uploaded file content does not match declared type (${slot.mimeType}).`,
+        });
       }
       const checksumHeader = headRes.headers.get('x-amz-checksum-sha256')?.trim();
       if (checksumHeader) {

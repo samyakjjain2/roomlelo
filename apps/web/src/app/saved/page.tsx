@@ -180,7 +180,7 @@ function SavedContent() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pb-24 pt-8 sm:px-6 md:py-8">
         {toast && (
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-950">
             {toast}
@@ -389,9 +389,9 @@ function SavedContent() {
                   <input
                     id="alert-max-rent"
                     type="range"
-                    min={8000}
+                    min={3000}
                     max={60000}
-                    step={2000}
+                    step={1000}
                     value={maxRent}
                     onChange={(e) => setMaxRent(Number(e.target.value))}
                     className="w-full accent-indigo-800"

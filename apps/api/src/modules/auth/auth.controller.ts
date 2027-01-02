@@ -224,7 +224,9 @@ export class AuthController {
       });
     }
     const parsed = RefreshTokenRequestSchema.safeParse(body ?? {});
-    const token = parsed.success ? parsed.data.refreshToken : readCookie(req, REFRESH_COOKIE_NAME);
+    const token =
+      (parsed.success ? parsed.data.refreshToken : undefined) ??
+      readCookie(req, REFRESH_COOKIE_NAME);
     if (!token) {
       throw new UnauthorizedException({
         code: 'REFRESH_MISSING',

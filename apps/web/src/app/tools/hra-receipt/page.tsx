@@ -32,8 +32,8 @@ export default function HraReceiptGeneratorPage() {
 
   const safeRent = Number.isFinite(monthlyRent) && monthlyRent > 0 ? monthlyRent : 0;
   const safeMonths = Number.isFinite(monthsCount) ? Math.min(12, Math.max(0, Math.round(monthsCount))) : 0;
-  const annualRent = safeRent * 12;
-  const panRequired = annualRent > 100000;
+  const totalReceiptRent = safeRent * Math.min(12, Math.max(1, safeMonths || 1));
+  const panRequired = totalReceiptRent > 100000;
   const validPan = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(landlordPan.trim());
   const stampRequired = paymentMode === 'Cash' && safeRent > 5000;
 
@@ -163,7 +163,7 @@ export default function HraReceiptGeneratorPage() {
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <span>
-                  Annual rent is <strong>{formatInrFromPaise(annualRent * 100)}</strong> (&gt; ₹1,00,000/yr).
+                  Total rent is <strong>{formatInrFromPaise(totalReceiptRent * 100)}</strong> (&gt; ₹1,00,000).
                   {landlordPan.trim()
                     ? ' Enter a valid 10-character Landlord PAN (e.g. ABCDE1234F).'
                     : ' Income Tax rules mandate adding Landlord PAN for HRA claim.'}

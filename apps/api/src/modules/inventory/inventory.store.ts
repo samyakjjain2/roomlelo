@@ -480,10 +480,19 @@ export class InventoryStore implements OnModuleInit {
         message: 'Cannot confirm availability while a booking hold is active on this listing.',
       });
     }
+    if (
+      !isAdmin &&
+      listing.status !== 'active_verified' &&
+      listing.status !== 'stale_warning' &&
+      listing.status !== 'auto_paused'
+    ) {
+      throw new ForbiddenException({
+        code: 'INVALID_STATUS_FOR_CONFIRMATION',
+        message: 'Only active or auto-paused listings can be confirmed as available.',
+      });
+    }
     const nextStatus: ListingSummary['status'] =
-      listing.status === 'stale_warning' ||
-      listing.status === 'auto_paused' ||
-      listing.status === 'occupied'
+      listing.status === 'stale_warning' || listing.status === 'auto_paused'
         ? 'active_verified'
         : listing.status;
     if (this.pool) {
@@ -514,23 +523,28 @@ export class InventoryStore implements OnModuleInit {
         message: 'Listing has an active reservation hold and cannot be changed right now.',
       });
     }
-    if (
-      !isAdmin &&
-      (nextStatus === 'active_verified' || nextStatus === 'occupied' || nextStatus === 'auto_paused' || nextStatus === 'delisted') &&
-      (listing.status === 'draft' ||
-        listing.status === 'pending_verification' ||
-        listing.status === 'rejected')
-    ) {
-      throw new ForbiddenException({
-        code: 'MODERATION_REQUIRED',
-        message: 'Submit your listing for admin review before changing its live status.',
-      });
-    }
-    if (!isAdmin && nextStatus === 'active_verified' && listing.status === 'delisted') {
-      throw new ForbiddenException({
-        code: 'MODERATION_REQUIRED',
-        message: 'Delisted properties require admin review before going live again.',
-      });
+    if (!isAdmin) {
+      const allowedOwnerTargets: Record<ListingSummary['status'], readonly ListingSummary['status'][]> = {
+        draft: ['pending_verification', 'delisted'],
+        pending_verification: ['delisted'],
+        rejected: ['pending_verification', 'delisted'],
+        delisted: [],
+        reserved: [],
+        active_verified: ['active_verified', 'occupied', 'auto_paused', 'delisted'],
+        stale_warning: ['active_verified', 'occupied', 'auto_paused', 'delisted'],
+        auto_paused: ['active_verified', 'occupied', 'auto_paused', 'delisted'],
+        occupied: ['active_verified', 'occupied', 'auto_paused', 'delisted'],
+      };
+      const allowed = allowedOwnerTargets[listing.status] ?? [];
+      if (!allowed.includes(nextStatus)) {
+        throw new ForbiddenException({
+          code: 'MODERATION_REQUIRED',
+          message:
+            listing.status === 'delisted'
+              ? 'Delisted properties require admin review before changing status.'
+              : 'This status transition is not permitted without admin review.',
+        });
+      }
     }
     const nextFreshness = nextStatus === 'active_verified' ? 100 : listing.freshnessScore;
     if (this.pool) {

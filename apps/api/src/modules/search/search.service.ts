@@ -144,7 +144,8 @@ export class SearchService {
         return false;
       }
       if (f.confirmedWithinHours !== undefined) {
-        const ts = item.lastConfirmedAt ? new Date(item.lastConfirmedAt).getTime() : 0;
+        const ts = item.lastConfirmedAt ? new Date(item.lastConfirmedAt).getTime() : NaN;
+        if (!Number.isFinite(ts) || ts <= 0) return false;
         const ageHours = (Date.now() - ts) / (3600 * 1000);
         if (ageHours > f.confirmedWithinHours) return false;
       }
@@ -185,6 +186,7 @@ export class SearchService {
       ...filters,
       bhk: undefined,
       furnishing: undefined,
+      bbox: undefined,
     });
     const facets = this.computeFacets(facetPool);
 

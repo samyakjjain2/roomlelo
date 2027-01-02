@@ -138,6 +138,8 @@ export default function CaptainAppPage() {
         const b = (await res.json().catch(() => ({}))) as { message?: string };
         setToast(b.message ?? 'Could not respond to dispatch.');
       }
+    } catch {
+      setToast('Network error responding to dispatch.');
     } finally {
       setBusy(false);
     }
@@ -197,7 +199,7 @@ export default function CaptainAppPage() {
   const p = dash.profile;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 md:pb-12">
       {/* High-contrast outdoor header */}
       <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-900/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">

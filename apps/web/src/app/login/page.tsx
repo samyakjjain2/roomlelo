@@ -86,7 +86,11 @@ export default function LoginPage() {
     const googleErr = params.get('google_error');
     if (googleErr) {
       setError('Google sign-in could not be completed. Please try again.');
-      window.history.replaceState(null, '', '/login');
+      const cleanErrPath =
+        rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.startsWith('/\\')
+          ? `/login?next=${encodeURIComponent(rawNext)}`
+          : '/login';
+      window.history.replaceState(null, '', cleanErrPath);
       return;
     }
 

@@ -500,7 +500,32 @@ export class CommsService implements OnModuleInit {
         message: 'Only call participants can end this call.',
       });
     }
-    return this.completeCallWebhook(callId, durationSec, 'completed');
+    return this.finalizeCall(found, durationSec, 'completed');
+  }
+
+  private async finalizeCall(
+    found: MaskedCallLog,
+    durationSec: number,
+    status: MaskedCallLog['status'],
+  ): Promise<MaskedCallLog> {
+    if (
+      found.status === 'completed' ||
+      found.status === 'failed' ||
+      found.status === 'busy' ||
+      found.status === 'no_answer'
+    ) {
+      return found;
+    }
+    const rounded = Number.isFinite(durationSec) ? Math.min(14400, Math.max(0, Math.round(durationSec))) : 0;
+    if (this.db.isConnected) {
+      await this.db.query(
+        `UPDATE masked_call_logs SET duration_sec = $2, status = $3 WHERE id = $1`,
+        [found.id, rounded, status],
+      );
+    }
+    found.durationSec = rounded;
+    found.status = status;
+    return found;
   }
 
   listCallLogs(userId: string, isAdmin: boolean): MaskedCallLog[] {

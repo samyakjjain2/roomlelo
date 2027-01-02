@@ -84,10 +84,18 @@ async function main() {
     `);
 
     const localFileMap = new Map();
-    for (const dir of existingDirs) {
-      for (const name of fs.readdirSync(dir)) {
-        if (!localFileMap.has(name)) localFileMap.set(name, path.join(dir, name));
+    const walkDir = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walkDir(full);
+        } else if (entry.isFile() && !localFileMap.has(entry.name)) {
+          localFileMap.set(entry.name, full);
+        }
       }
+    };
+    for (const dir of existingDirs) {
+      walkDir(dir);
     }
     let migrated = 0;
     let skipped = 0;

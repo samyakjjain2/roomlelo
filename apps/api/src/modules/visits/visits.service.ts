@@ -802,7 +802,12 @@ export class VisitsService implements OnModuleInit {
 
   async startRoute(visitId: string, actorId: string, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
-    this.assertVisitParticipant(visit, actorId, isAdmin);
+    if (!isAdmin && visit.assignedCaptainId !== actorId) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN_CAPTAIN_ACTION',
+        message: 'Only the assigned Visit Captain can start the route.',
+      });
+    }
     if (visit.status !== 'captain_dispatched') {
       throw new BadRequestException({ code: 'INVALID_STATE', message: 'Visit must be captain_dispatched to start route' });
     }

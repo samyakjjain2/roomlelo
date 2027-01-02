@@ -153,8 +153,8 @@ function RentAgreementContent() {
                 id="ra-rent"
                 type="number"
                 min={1000}
-                value={monthlyRent}
-                onChange={(e) => setMonthlyRent(Number(e.target.value))}
+                value={monthlyRent || ''}
+                onChange={(e) => setMonthlyRent(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600"
               />
             </div>
@@ -207,8 +207,13 @@ function RentAgreementContent() {
                 type="number"
                 min={15}
                 max={90}
-                value={noticeDays}
-                onChange={(e) => setNoticeDays(Math.min(90, Math.max(15, Number(e.target.value))))}
+                value={noticeDays || ''}
+                onChange={(e) =>
+                  setNoticeDays(
+                    e.target.value === '' ? 0 : Math.min(90, Math.max(0, Number(e.target.value))),
+                  )
+                }
+                onBlur={() => setNoticeDays((d) => Math.min(90, Math.max(15, d || 15)))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600"
               />
             </div>

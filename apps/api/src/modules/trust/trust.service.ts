@@ -317,8 +317,12 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
     if (resolution === 'valid_pause') {
       try {
         await this.inventory.updateStatus(report.listingId, 'auto_paused', adminId, true);
-      } catch {
-        // ignore if already removed
+      } catch (err) {
+        this.logger.warn(
+          `Could not auto-pause listing ${report.listingId} while resolving report ${report.id}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
       }
       await this.logAudit(
         adminId,
