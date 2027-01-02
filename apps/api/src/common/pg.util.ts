@@ -18,7 +18,7 @@ export function needsSsl(connectionString: string): boolean {
 }
 
 export function normalizePgUrl(connectionString: string): string {
-  if (connectionString.includes('neon.tech')) {
+  if (connectionString.includes('neon.tech') || connectionString.includes('supabase.co')) {
     return connectionString.replace(
       /sslmode=(?:require|prefer|verify-ca)\b/gi,
       'sslmode=verify-full',
@@ -31,11 +31,12 @@ export function buildPgConfig(connectionString: string, timeoutMs = 5000): PoolC
   const normalizedUrl = normalizePgUrl(connectionString);
   const sslEnabled = needsSsl(normalizedUrl);
   const isProd = process.env.NODE_ENV === 'production';
+  const strictVerify = isProd || /sslmode=verify-(?:full|ca)\b/i.test(normalizedUrl);
 
   return {
     connectionString: normalizedUrl,
     connectionTimeoutMillis: timeoutMs,
-    ...(sslEnabled ? { ssl: { rejectUnauthorized: isProd } } : {}),
+    ...(sslEnabled ? { ssl: { rejectUnauthorized: strictVerify } } : {}),
   };
 }
 

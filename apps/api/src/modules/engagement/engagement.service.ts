@@ -275,11 +275,18 @@ export class EngagementService implements OnModuleInit {
     return Array.from(groups.entries())
       .map(([slug, g]) => {
         const rents = g.items.map((x) => x.rentMonthlyPaise).sort((a, b) => a - b);
+        const mid = Math.floor(rents.length / 2);
+        const medianRentPaise =
+          rents.length === 0
+            ? 0
+            : rents.length % 2 === 1
+              ? (rents[mid] ?? 0)
+              : Math.round(((rents[mid - 1] ?? 0) + (rents[mid] ?? 0)) / 2);
         return {
           slug,
           name: g.name,
           count: g.items.length,
-          medianRentPaise: rents[Math.floor(rents.length / 2)] ?? 0,
+          medianRentPaise,
         };
       })
       .sort((a, b) => b.count - a.count);

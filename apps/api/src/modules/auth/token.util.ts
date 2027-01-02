@@ -45,8 +45,8 @@ export function hmacOtpHex(otp: string, context: string, secret?: string | null)
 }
 
 export function safeCompareHex(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
+  const bufA = Buffer.from(a.toLowerCase(), 'utf8');
+  const bufB = Buffer.from(b.toLowerCase(), 'utf8');
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
@@ -114,7 +114,7 @@ export function signSseTicket(
 }
 
 export function verifySseToken(token: string, secret: string): AccessTokenPayload | null {
-  return verifySignedJwt(token, secret, ['SSE', 'JWT']);
+  return verifySignedJwt(token, secret, ['SSE']);
 }
 
 function verifySignedJwt(

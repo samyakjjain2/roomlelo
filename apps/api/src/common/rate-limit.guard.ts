@@ -40,6 +40,12 @@ export function resolveRateLimitPolicy(
   ) {
     return { bucket: 'auth_otp_send', limit: 10 };
   }
+  if (method === 'POST' && cleanPath === '/api/v1/auth/refresh') {
+    return { bucket: 'auth_refresh', limit: 30 };
+  }
+  if (method === 'POST' && cleanPath.startsWith('/api/v1/bookings/') && cleanPath.endsWith('/move-in-confirm')) {
+    return { bucket: 'booking_otp_confirm', limit: 10 };
+  }
   if (method === 'POST' && cleanPath === '/api/v1/reports') {
     return { bucket: 'reports_create', limit: 20 };
   }
@@ -63,7 +69,7 @@ export class RateLimitGuard implements CanActivate, OnModuleDestroy {
         commandTimeout: 1200,
         maxRetriesPerRequest: 0,
         lazyConnect: true,
-        retryStrategy: () => null,
+        retryStrategy: (times: number) => Math.min(times * 500, 30000),
       });
       client.on('ready', () => {
         this.redisReady = true;

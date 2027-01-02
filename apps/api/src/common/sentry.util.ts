@@ -40,6 +40,7 @@ export function buildSentryEventPayload(
   const errObj = error instanceof Error ? error : new Error(String(error));
   const message = errObj.message || 'Unhandled error';
 
+  const safeUrl = context.url ? context.url.split('?')[0] : undefined;
   return {
     event_id: eventId,
     timestamp: new Date().toISOString(),
@@ -51,11 +52,11 @@ export function buildSentryEventPayload(
       ...(context.requestId ? { requestId: context.requestId } : {}),
       ...(context.digest ? { digest: context.digest } : {}),
     },
-    ...(context.method || context.url
+    ...(context.method || safeUrl
       ? {
           request: {
             ...(context.method ? { method: context.method } : {}),
-            ...(context.url ? { url: context.url } : {}),
+            ...(safeUrl ? { url: safeUrl } : {}),
           },
         }
       : {}),

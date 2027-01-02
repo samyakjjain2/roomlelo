@@ -35,6 +35,8 @@ async function bootstrap() {
   });
   process.on('uncaughtException', (err) => {
     console.error('Uncaught exception:', err);
+    const forceExit = setTimeout(() => process.exit(1), 3000);
+    forceExit.unref();
     void reportApiError(err, { tags: { source: 'uncaughtException' } }).finally(() =>
       void app.close().finally(() => process.exit(1)),
     );
@@ -56,6 +58,10 @@ async function bootstrap() {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-XSS-Protection', '0');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
@@ -83,7 +89,7 @@ async function bootstrap() {
   // never block login/API calls from the live KamraLelo Vercel deployment.
   const knownProdOrigins =
     process.env.NODE_ENV === 'production'
-      ? ['https://kamralelo.vercel.app', 'https://roomlelo-pearl.vercel.app']
+      ? ['https://kamralelo.vercel.app']
       : ['http://localhost:3000'];
   const allowedOrigins = Array.from(new Set([...envOrigins, ...knownProdOrigins]));
 

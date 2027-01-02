@@ -45,7 +45,7 @@ function buildEmailHtml(otp: string, expiresInMin: number): string {
 }
 
 function parseFromHeader(raw?: string, provider: 'brevo' | 'resend' = 'resend'): { name: string; email: string } {
-  const value = raw?.trim() || (provider === 'resend' ? 'KamraLelo <onboarding@resend.dev>' : '');
+  const value = (raw?.trim() || (provider === 'resend' ? 'KamraLelo <onboarding@resend.dev>' : '')).replace(/[\r\n]/g, '');
   if (!value) {
     throw new Error('EMAIL_FROM must be set to your verified Brevo sender address.');
   }

@@ -361,7 +361,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
         });
       }
       const headUrl = signR2HeadUrl(r2, slot.objectKey, 60);
-      const headRes = await fetch(headUrl, { method: 'HEAD' }).catch(() => null);
+      const headRes = await fetch(headUrl, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
       if (!headRes || !headRes.ok) {
         throw new BadRequestException({
           code: 'UPLOAD_INCOMPLETE',
@@ -384,7 +387,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       verifiedSizeBytes = contentLen;
       // Inspect first 16 bytes via Range GET so disguised executables/HTML cannot pass R2 completion
       const rangeUrl = signR2GetUrl(r2, slot.objectKey, 60);
-      const rangeRes = await fetch(rangeUrl, { headers: { Range: 'bytes=0-15' } }).catch(() => null);
+      const rangeRes = await fetch(rangeUrl, {
+        headers: { Range: 'bytes=0-15' },
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
       if (!rangeRes || (rangeRes.status !== 200 && rangeRes.status !== 206)) {
         throw new BadRequestException({
           code: 'UPLOAD_VERIFICATION_FAILED',

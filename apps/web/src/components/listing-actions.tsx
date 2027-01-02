@@ -149,12 +149,20 @@ export function ListingActions({
     setMsg(null);
     setModalMsg(null);
     try {
+      let scheduledStartIso: string | undefined;
+      if (scheduledSlot) {
+        const parsedSlot = new Date(scheduledSlot);
+        if (Number.isNaN(parsedSlot.getTime())) {
+          throw new Error('Please choose a valid visit date and time.');
+        }
+        scheduledStartIso = parsedSlot.toISOString();
+      }
       const res = await apiFetch('/api/v1/visits', {
         method: 'POST',
         body: JSON.stringify({
           listingId,
           mode,
-          ...(scheduledSlot ? { scheduledStart: new Date(scheduledSlot).toISOString() } : {}),
+          ...(scheduledStartIso ? { scheduledStart: scheduledStartIso } : {}),
         }),
       });
       if (!res.ok) {
@@ -176,7 +184,7 @@ export function ListingActions({
 
   async function handleStartChat() {
     if (!user) {
-      router.push('/login');
+      loginWithNext();
       return;
     }
     if (startingChat) return;
@@ -202,7 +210,7 @@ export function ListingActions({
 
   async function handleReserveEscrow() {
     if (!user) {
-      router.push('/login');
+      loginWithNext();
       return;
     }
     setSubmitting(true);
@@ -224,7 +232,7 @@ export function ListingActions({
 
   async function handleQuickReport() {
     if (!user) {
-      router.push('/login');
+      loginWithNext();
       return;
     }
     if (

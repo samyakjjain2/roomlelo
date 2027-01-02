@@ -484,9 +484,14 @@ export default function AdminConsolePage() {
                       size="sm"
                       variant="primary"
                       className="w-full"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(WHATSAPP_BETA_BLURB);
-                        setToast('Copied Indore WhatsApp invite blurb!');
+                      onClick={async () => {
+                        try {
+                          if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+                          await navigator.clipboard.writeText(WHATSAPP_BETA_BLURB);
+                          setToast('Copied Indore WhatsApp invite blurb!');
+                        } catch {
+                          setToast('Could not copy automatically — please copy the text above.');
+                        }
                       }}
                     >
                       Copy WhatsApp Blurb

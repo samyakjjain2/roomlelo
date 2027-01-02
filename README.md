@@ -1,18 +1,18 @@
-# RoomLelo — Verified Rooms & Flats, On Demand
+# KamraLelo — Verified Rooms & Flats, On Demand
 
 > **Scope (v1.1):** Private Rooms & Whole Flats (`1RK / 1BHK / 2BHK / 3BHK+`) only.  
 > **Launch City:** **Indore, Madhya Pradesh** (clean zero-demo-data pilot).  
-> **Live Pilot:** Web on Vercel (`roomlelo-pearl.vercel.app`) · API on Render Singapore (`roomlelo-api.onrender.com`) · Neon PostgreSQL (`ap-southeast-1`)  
-> **Docs:** [Research Blueprint](./docs/roomrenter_research_blueprint.md) · [PostGIS Schema](./docs/schema_v1.sql) · [Technical Spec](./docs/tech_spec_v1.md) · [Mumbai Deploy Guide](./docs/deploy_guide_ap_south_1.md)
+> **Live Pilot:** Web on Vercel (`kamralelo.vercel.app`) · API on Render Singapore (`roomlelo-api.onrender.com`) · Neon PostgreSQL (`ap-southeast-1`)  
+> **Docs:** [Research Blueprint](./docs/roomrenter_research_blueprint.md) · [PostGIS Schema](./docs/schema_v1.sql) · [Technical Spec](./docs/tech_spec_v1.md)
 
 ## Monorepo Structure
-- `apps/web` — Next.js **15.5.9** App Router (SSR SEO, Map Discovery with Google Maps + CARTO/OSM fallback, Landlord Portal, Captain App, Inbox, Vault, Admin, Tools, Legal)
+- `apps/web` — Next.js **15.5.31** App Router (SSR SEO, Map Discovery with Google Maps + CARTO/OSM fallback, Landlord Portal, Captain App, Inbox, Vault, Admin, Tools, Legal)
 - `apps/api` — NestJS **11** Modular Monolith (`auth`, `inventory`, `media`, `search`, `engagement`, `visits`, `comms`, `ledger`, `booking`, `trust`, `health`)
 - `packages/contracts` — Shared Zod schemas & TypeScript types
 - `packages/geo-utils` — Canonical `INDORE_LOCALITIES`, Uber H3 Res-8/9 indices, k-ring dispatch helpers, Haversine, INR/paise formatting
 - `packages/ui` — Design tokens (`#085F55` Deep Teal, `#F59E0B` Amber) & shared React primitives
 - `infra/` — `docker-compose.yml` (`PostGIS 16`, `Redis 7`, `Typesense 27`, `MinIO`) + DB migrations (`v1`–`v6`), `deploy_check.mjs`, & `migrate_uploads_to_r2.mjs`
-- `tests/` — Automated unit tests (`node:test`, 21 passing) & Playwright E2E smoke tests (`tests/e2e/smoke.spec.mjs`)
+- `tests/` — Automated unit tests (`node:test`, 25 passing) & Playwright E2E smoke tests (`tests/e2e/smoke.spec.mjs`)
 
 ## Live App Routes
 | Route | Description |
@@ -31,6 +31,7 @@
 | `/vault` & `/vault/[id]` | Escrow booking vault & double-entry ledger (gated by `NEXT_PUBLIC_ESCROW_ENABLED`) |
 | `/admin` | Moderation queue, reports, disputes, H3 heatmap, funnel & integration readiness |
 | `/tools/hra-receipt` | Free HRA Rent Receipt Generator (**Income-tax Act, 2025 · Form 124**) |
+| `/tools/rent-agreement` | Free 11-Month Rent Agreement Generator (Indore, MP) |
 | `/tools/rent-estimator` | Indore Fair Rent Estimator (`min ₹3,000` for private rooms) |
 | `/terms`, `/privacy`, `/sitemap`, `/status` | Landlord & Tenant Terms, DPDP Privacy Policy, HTML Site Map & System Status |
 

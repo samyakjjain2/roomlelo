@@ -24,7 +24,7 @@ function RentAgreementContent() {
     Number.isFinite(initialRent) && initialRent >= 1000 ? Math.round(initialRent * 2) : 24000,
   );
   const [maintRupees, setMaintRupees] = useState(0);
-  const [moveInDate, setMoveInDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [moveInDate, setMoveInDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [lockInMonths, setLockInMonths] = useState(3);
   const [noticeDays, setNoticeDays] = useState(30);
   const [electricityNote, setElectricityNote] = useState<'Sub-meter / Actuals' | 'Included in Rent'>(

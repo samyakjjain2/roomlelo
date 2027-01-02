@@ -74,13 +74,18 @@ export class HealthService {
       return { status: 'down', detail: 'not configured' };
     }
     const start = Date.now();
-    const redis = new Redis(url, {
-      connectTimeout: 1200,
-      commandTimeout: 1200,
-      maxRetriesPerRequest: 0,
-      lazyConnect: true,
-      retryStrategy: () => null,
-    });
+    let redis: Redis;
+    try {
+      redis = new Redis(url, {
+        connectTimeout: 1200,
+        commandTimeout: 1200,
+        maxRetriesPerRequest: 0,
+        lazyConnect: true,
+        retryStrategy: () => null,
+      });
+    } catch {
+      return { status: 'down', detail: 'invalid configuration' };
+    }
     redis.on('error', () => undefined);
     try {
       await redis.connect();

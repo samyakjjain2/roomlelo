@@ -212,20 +212,22 @@ export class SearchService {
     const bhkRents = new Map<string, number[]>();
     const locBhkRents = new Map<string, number[]>();
     for (const item of base) {
-      const bArr = bhkRents.get(item.bhkType) ?? [];
+      const cbKey = `${normalize(item.city)}::${item.bhkType}`;
+      const bArr = bhkRents.get(cbKey) ?? [];
       bArr.push(item.rentMonthlyPaise);
-      bhkRents.set(item.bhkType, bArr);
+      bhkRents.set(cbKey, bArr);
 
-      const lbKey = `${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
+      const lbKey = `${normalize(item.city)}::${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
       const lbArr = locBhkRents.get(lbKey) ?? [];
       lbArr.push(item.rentMonthlyPaise);
       locBhkRents.set(lbKey, lbArr);
     }
     const priceFairnessById: NonNullable<SearchListingsResponse['priceFairnessById']> = {};
     for (const item of page) {
-      const lbKey = `${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
+      const lbKey = `${normalize(item.city)}::${hubName(item.locality).toLowerCase()}::${item.bhkType}`;
+      const cbKey = `${normalize(item.city)}::${item.bhkType}`;
       const localSamples = locBhkRents.get(lbKey) ?? [];
-      const citySamples = bhkRents.get(item.bhkType) ?? [];
+      const citySamples = bhkRents.get(cbKey) ?? [];
       const pool = localSamples.length >= 3 ? localSamples : citySamples;
 
       if (pool.length < 3) {
@@ -239,7 +241,11 @@ export class SearchService {
       }
 
       const sorted = [...pool].sort((a, b) => a - b);
-      const median = sorted[Math.floor(sorted.length / 2)] ?? item.rentMonthlyPaise;
+      const mid = Math.floor(sorted.length / 2);
+      const median =
+        sorted.length % 2 === 1
+          ? (sorted[mid] ?? item.rentMonthlyPaise)
+          : Math.round(((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2);
       const diffPct = Math.round(((item.rentMonthlyPaise - median) / Math.max(1, median)) * 100);
       const anomalySuspect = diffPct <= -40;
       const label = anomalySuspect

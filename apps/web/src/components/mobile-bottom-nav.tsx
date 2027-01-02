@@ -33,6 +33,7 @@ export function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? 'page' : undefined}
               className={`flex h-full flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
                 active ? 'text-[#312e81]' : 'text-slate-600 hover:text-slate-900'
               }`}

@@ -307,6 +307,17 @@ export class CommsService implements OnModuleInit {
     const t = this.threads.get(threadId);
     if (!t) throw new NotFoundException({ code: 'THREAD_NOT_FOUND', message: 'Chat thread not found' });
     this.assertParticipant(t, senderId);
+    try {
+      const listing = this.inventory.findByIdOrSlug(t.listingId);
+      if (listing.status === 'rejected' || listing.status === 'delisted') {
+        throw new ForbiddenException({
+          code: 'LISTING_CLOSED',
+          message: 'Messaging is disabled for delisted or rejected listings.',
+        });
+      }
+    } catch (err) {
+      if (err instanceof ForbiddenException) throw err;
+    }
 
     // Sync contact_unlocked from Postgres in case BookingService unlocked the thread after settlement
     if (!t.contactUnlocked && this.db.isConnected) {

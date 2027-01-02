@@ -232,6 +232,9 @@ export class LedgerService implements OnModuleInit {
     const totalCreditsPaise = entries
       .filter((e) => e.direction === 'credit')
       .reduce((s, e) => s + e.amountPaise, 0);
+    if (!Number.isSafeInteger(totalDebitsPaise) || !Number.isSafeInteger(totalCreditsPaise)) {
+      throw new Error('Ledger total exceeded safe integer bounds.');
+    }
     return {
       offerId,
       entries,
@@ -258,6 +261,9 @@ export class LedgerService implements OnModuleInit {
     const totalCreditsPaise = entries
       .filter((e) => e.direction === 'credit')
       .reduce((s, e) => s + e.amountPaise, 0);
+    if (!Number.isSafeInteger(totalDebitsPaise) || !Number.isSafeInteger(totalCreditsPaise)) {
+      throw new Error('Ledger total exceeded safe integer bounds.');
+    }
     return {
       offerId,
       entries,

@@ -81,6 +81,7 @@ export default function RootLayout({
                 <Link href="/explore" className="hover:text-[#1e1b4b] hover:underline">Explore</Link>
                 <Link href="/tools/rent-estimator" className="hover:text-[#1e1b4b] hover:underline">Rent Estimator</Link>
                 <Link href="/tools/hra-receipt" className="hover:text-[#1e1b4b] hover:underline">HRA Receipts</Link>
+                <Link href="/tools/rent-agreement" className="hover:text-[#1e1b4b] hover:underline">Rent Agreement</Link>
                 <Link href="/landlord" className="hover:text-[#1e1b4b] hover:underline">Landlords</Link>
                 <Link href="/sitemap" className="hover:text-[#1e1b4b] hover:underline">Site Map</Link>
                 <Link href="/privacy" className="hover:text-[#1e1b4b] hover:underline">Privacy &amp; DPDP</Link>

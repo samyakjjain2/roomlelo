@@ -26,7 +26,7 @@ const REQUIRED_FILES = [
 ];
 
 let failed = false;
-console.log('=== RoomLelo Phase 1 Pre-Flight Deployment Check ===');
+console.log('=== KamraLelo Phase 1 Pre-Flight Deployment Check ===');
 
 for (const rel of REQUIRED_FILES) {
   const exists = fs.existsSync(path.join(rootDir, rel));
@@ -84,4 +84,4 @@ if (failed) {
   console.error('\nPre-flight check FAILED.');
   process.exit(1);
 }
-console.log('\nSUCCESS: Deployment pack ready for Fly.io/Railway + Vercel + Neon!');
+console.log('\nSUCCESS: Deployment pack ready for Render + Vercel + Neon!');

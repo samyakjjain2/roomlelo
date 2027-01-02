@@ -57,7 +57,6 @@ export async function createRazorpayOrder(
         offerId: input.offerId,
         listingId: input.listingId,
         seekerId: input.seekerId,
-        city: 'Indore',
       },
     }),
     signal: AbortSignal.timeout(10000),

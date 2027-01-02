@@ -70,7 +70,7 @@ async function main() {
     await client.query('COMMIT');
     console.log('SUCCESS: Neon PostgreSQL schema_v1.sql applied cleanly!');
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => undefined);
     console.error('Migration failed:', err);
     process.exitCode = 1;
   } finally {
