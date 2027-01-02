@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Calendar, Home, MapPin, Navigation, Zap } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Navigation, Zap } from 'lucide-react';
 import type { VisitSummary } from '@roomrenter/contracts';
 import { formatInrFromPaise } from '@roomrenter/geo-utils';
 import { Badge, buttonClasses, Card } from '@roomrenter/ui';
+import { BrandMark } from '../../components/brand-logo';
 import { useAuth } from '../../lib/auth-context';
 
 function statusTone(s: VisitSummary['status']): 'verified' | 'live' | 'warning' | 'neutral' | 'danger' {
@@ -61,20 +62,21 @@ export default function MyVisitsPage() {
             <span className="text-slate-300">|</span>
             <span className="font-display text-sm font-bold text-slate-900">My Visits</span>
           </div>
-          <Link
-            href="/"
-            aria-label="KamraLelo Home"
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#312e81] text-white"
-          >
-            <Home className="h-4 w-4" />
+          <Link href="/" aria-label="KamraLelo Home" className="shrink-0">
+            <BrandMark className="h-8 w-8 rounded-lg" />
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
-        <div className="flex items-center justify-between">
-          <h1 className="font-display text-2xl font-bold text-slate-900">Property Visits ({visits.length})</h1>
-          <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary' })}>
+      <main className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-6 sm:px-6 sm:py-8">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-xl font-bold text-slate-900 sm:text-2xl">
+            Property Visits ({visits.length})
+          </h1>
+          <Link
+            href="/explore"
+            className={buttonClasses({ size: 'sm', variant: 'primary', className: 'shrink-0 whitespace-nowrap' })}
+          >
             Book New Visit
           </Link>
         </div>
@@ -94,7 +96,7 @@ export default function MyVisitsPage() {
             <Calendar className="mx-auto mb-2 h-8 w-8 text-slate-300" />
             <p className="text-sm font-semibold text-slate-800">No visits booked yet</p>
             <p className="mt-1 text-xs text-slate-500">
-              Open any room or flat listing and tap Visit Now to dispatch a Captain live.
+              Open any room or flat listing and tap Book Visit to schedule a tour with the owner.
             </p>
             <Link href="/explore" className={buttonClasses({ size: 'sm', variant: 'primary', className: 'mt-4' })}>
               Browse Verified Homes
