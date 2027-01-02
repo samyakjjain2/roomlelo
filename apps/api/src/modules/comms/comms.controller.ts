@@ -186,7 +186,7 @@ export class CommsController {
           message: 'Invalid call webhook token.',
         });
       }
-    } else if (process.env.NODE_ENV === 'production') {
+    } else if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
       throw new UnauthorizedException({
         code: 'EXOTEL_WEBHOOK_SECRET_MISSING',
         message: 'EXOTEL_WEBHOOK_SECRET must be configured in production.',

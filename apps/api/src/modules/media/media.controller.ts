@@ -24,7 +24,11 @@ import {
 } from '@roomrenter/contracts';
 import { CurrentUser } from '../auth/auth.decorators';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import type { AccessTokenPayload } from '../auth/token.util';
+import {
+  resolveJwtAccessSecret,
+  verifyAccessJwt,
+  type AccessTokenPayload,
+} from '../auth/token.util';
 import { MediaService } from './media.service';
 
 const MAX_RAW_UPLOAD_BYTES = 26 * 1024 * 1024;
@@ -149,9 +153,22 @@ export class MediaController {
   streamFile(
     @Param('assetId') assetId: string,
     @Headers('range') rangeHeader: string | undefined,
+    @Headers('authorization') authHeader: string | undefined,
     @Res() res: HttpResponse & NodeJS.WritableStream,
   ) {
-    const { filePath, mimeType } = this.mediaService.getFileForStream(assetId);
+    const bearerMatch = authHeader?.match(/^\s*Bearer\s+(\S+)\s*$/i);
+    const rawToken = bearerMatch?.[1] ?? '';
+    const viewer = rawToken
+      ? verifyAccessJwt(rawToken, resolveJwtAccessSecret(process.env.JWT_ACCESS_SECRET))
+      : null;
+    const isAdmin = Boolean(
+      viewer && (viewer.roles.includes('admin') || viewer.roles.includes('trust_safety')),
+    );
+    const { filePath, mimeType } = this.mediaService.getFileForStream(
+      assetId,
+      viewer?.sub,
+      isAdmin,
+    );
     const stat = fs.statSync(filePath);
     const total = stat.size;
 

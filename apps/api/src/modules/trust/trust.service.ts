@@ -449,6 +449,9 @@ export class TrustService implements OnModuleInit, OnModuleDestroy {
         const details = `Auto-flagged: priced ${Math.abs(diffPct)}% below ${l.bhkType.toUpperCase()} median (bait-and-switch risk).`;
         let createdAt = new Date().toISOString();
         if (this.db.isConnected) {
+          await this.db
+            .query(`ALTER TABLE reports_flags ALTER COLUMN reporter_id DROP NOT NULL`)
+            .catch(() => undefined);
           const res = await this.db.query<{ created_at: Date }>(
             `INSERT INTO reports_flags (id, reporter_id, entity_type, entity_id, reason, details, status)
              VALUES ($1, NULL, 'listing', $2, 'scam_attempt', $3, 'open')

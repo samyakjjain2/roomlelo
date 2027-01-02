@@ -375,7 +375,13 @@ export default function LiveVisitTrackerPage({
                   <UserCheck className="h-4 w-4 text-indigo-700" />
                   Visit Parties
                 </span>
-                <Badge tone="live">Landlord (Owner)</Badge>
+                <Badge tone="live">
+                  {isLandlord
+                    ? 'Landlord (Owner)'
+                    : user?.id === visit.assignedCaptain?.userId
+                      ? 'Visit Captain'
+                      : 'Admin'}
+                </Badge>
               </div>
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
                 <div className="flex items-center justify-between">
@@ -388,9 +394,9 @@ export default function LiveVisitTrackerPage({
                 </div>
               </div>
               <p className="text-[11px] leading-relaxed text-slate-600">
-                You are viewing this visit as the <strong>Property Owner (Landlord)</strong>. The
-                renter holds a private 4-digit Entry OTP on their phone—ask for it at the door and
-                enter it on the right.
+                {isLandlord
+                  ? 'You are viewing this visit as the Property Owner (Landlord). The renter holds a private 4-digit Entry OTP on their phone—ask for it at the door and enter it on the right.'
+                  : 'The renter holds a private 4-digit Entry OTP on their phone—verify it at the property door.'}
               </p>
             </Card>
           )}

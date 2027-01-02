@@ -65,7 +65,9 @@ export class AuthService {
   }
 
   private get allowDevOtp(): boolean {
-    return !this.isProd || this.config.get<string>('BETA_ALLOW_DEV_OTP') === 'true';
+    if (this.isProd) return false;
+    const env = (this.config.get<string>('NODE_ENV') ?? '').trim();
+    return env === 'development' || env === 'test';
   }
 
   private async dispatchMsg91Otp(phoneE164: string, otp: string): Promise<void> {

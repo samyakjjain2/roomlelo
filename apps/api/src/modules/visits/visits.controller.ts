@@ -154,7 +154,7 @@ export class VisitsController {
   ) {
     const dto = parseOrThrow(OwnerConfirmVisitRequestSchema, body);
     const allowDevOverride =
-      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV !== 'production';
+      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV === 'development';
     return this.service.ownerRespond(id, user.sub, dto.action, isAdmin(user) || allowDevOverride);
   }
 
@@ -244,7 +244,7 @@ export class CaptainsController {
   ) {
     const dto = parseOrThrow(DispatchRespondRequestSchema, body);
     const allowDevOverride =
-      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV !== 'production';
+      process.env.ALLOW_DEV_VISIT_OVERRIDE === 'true' && process.env.NODE_ENV === 'development';
     return this.service.respondDispatch(id, user.sub, dto.accept, allowDevOverride);
   }
 }

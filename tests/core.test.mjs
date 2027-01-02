@@ -400,3 +400,40 @@ test('resolveRateLimitPolicy enforces stricter buckets on auth verify and presig
   assert.equal(resolveRateLimitPolicy('POST', '/api/v1/media/presign')?.limit, 30);
   assert.equal(resolveRateLimitPolicy('GET', '/api/v1/search/listings')?.limit, 120);
 });
+
+test('MediaService.getFileForStream restricts unattached/pending assets to owner or admin', async () => {
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { MediaService } = await import('../apps/api/dist/modules/media/media.service.js');
+  const mockDb = { isConnected: false, ensureConnected: async () => false };
+  const svc = new MediaService(mockDb);
+  const tmpFile = path.join(os.tmpdir(), `kl-test-${Date.now()}.jpg`);
+  fs.writeFileSync(tmpFile, Buffer.from([0xff, 0xd8, 0xff, 0xe0]));
+  try {
+    svc.assets.set('asset-pending', {
+      id: 'asset-pending',
+      listingId: null,
+      ownerId: 'owner-1',
+      kind: 'photo',
+      roomTag: 'bedroom',
+      captureSource: 'live_camera',
+      moderationStatus: 'pending',
+      sortOrder: 0,
+      sha256: 'abc',
+      phash64: null,
+      mimeType: 'image/jpeg',
+      sizeBytes: 4,
+      url: 'http://localhost/file',
+      createdAt: new Date().toISOString(),
+      filePath: tmpFile,
+    });
+    assert.throws(() => svc.getFileForStream('asset-pending'));
+    assert.throws(() => svc.getFileForStream('asset-pending', 'other-user', false));
+    assert.equal(svc.getFileForStream('asset-pending', 'owner-1', false).mimeType, 'image/jpeg');
+    assert.equal(svc.getFileForStream('asset-pending', 'admin-1', true).mimeType, 'image/jpeg');
+  } finally {
+    svc.onModuleDestroy();
+    fs.rmSync(tmpFile, { force: true });
+  }
+});

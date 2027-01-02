@@ -162,10 +162,12 @@ export class InventoryController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Approve pending listing to active_verified (admin in prod; dev fast-track enabled)' })
   approve(@Param('id') id: string, @CurrentUser() user: AccessTokenPayload) {
-    if (process.env.NODE_ENV === 'production' && !isAdminUser(user)) {
+    const devSelfApprove =
+      process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_SELF_APPROVE === 'true';
+    if (!devSelfApprove && !isAdminUser(user)) {
       throw new ForbiddenException({
         code: 'APPROVAL_REQUIRES_ADMIN',
-        message: 'Only Trust & Safety admins can approve listings in production.',
+        message: 'Only Trust & Safety admins can approve listings.',
       });
     }
     const listing = this.store.findByIdOrSlug(id);

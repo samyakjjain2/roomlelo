@@ -420,6 +420,17 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
           throw new ForbiddenException({ code: 'LISTING_FORBIDDEN', message: 'You cannot attach media to another owner listing.' });
         }
       }
+    } else if (input.listingId) {
+      for (const existing of this.assets.values()) {
+        if (existing.listingId === input.listingId && existing.ownerId !== ownerId) {
+          throw new ForbiddenException({
+            code: 'LISTING_FORBIDDEN',
+            message: 'You cannot attach media to another owner listing.',
+          });
+        }
+      }
+    }
+    if (this.db.isConnected) {
       await this.db.query(
         `INSERT INTO media_assets (
           id, listing_id, uploader_id, kind, r2_key_original, room_tag,
@@ -524,9 +535,17 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     return attached;
   }
 
-  getFileForStream(assetId: string): { filePath: string; mimeType: string } {
+  getFileForStream(
+    assetId: string,
+    viewerId?: string,
+    isAdmin = false,
+  ): { filePath: string; mimeType: string } {
     const asset = this.assets.get(assetId);
     if (!asset || asset.moderationStatus === 'rejected' || !fs.existsSync(asset.filePath)) {
+      throw new NotFoundException({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
+    }
+    const isRestricted = asset.moderationStatus !== 'approved' || asset.listingId === null;
+    if (isRestricted && !isAdmin && (!viewerId || asset.ownerId !== viewerId)) {
       throw new NotFoundException({ code: 'FILE_NOT_FOUND', message: 'Media file not found' });
     }
     return { filePath: asset.filePath, mimeType: asset.mimeType };

@@ -578,29 +578,39 @@ export class VisitsService implements OnModuleInit {
     }
 
     const nowIso = new Date().toISOString();
+    const targetStatus: VisitSummary['status'] =
+      action === 'decline'
+        ? 'cancelled_owner'
+        : action === 'mark_rented'
+          ? 'timeout_unavailable'
+          : 'owner_confirmed';
+
+    if (this.db.isConnected) {
+      const upd = await this.db.query<{ id: string }>(
+        `UPDATE visit_requests
+         SET status = $2, owner_responded_at = $3
+         WHERE id = $1 AND status = 'requested'
+         RETURNING id`,
+        [visit.id, targetStatus, nowIso],
+      );
+      if (upd.rowCount === 0) {
+        throw new BadRequestException({
+          code: 'INVALID_VISIT_STATE',
+          message: 'Visit has already been confirmed or declined.',
+        });
+      }
+    }
+
     visit.ownerRespondedAt = nowIso;
     visit.updatedAt = nowIso;
+    visit.status = targetStatus;
 
     if (action === 'decline') {
-      visit.status = 'cancelled_owner';
-      if (this.db.isConnected) {
-        await this.db.query(
-          `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
-          [visit.id, visit.status, nowIso],
-        );
-      }
       this.emitVisitUpdate(visit);
       return this.toPublic(visit, actorId);
     }
 
     if (action === 'mark_rented') {
-      visit.status = 'timeout_unavailable';
-      if (this.db.isConnected) {
-        await this.db.query(
-          `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
-          [visit.id, visit.status, nowIso],
-        );
-      }
       try {
         await this.inventory.updateStatus(visit.listingId, 'occupied', visit.landlordId, true);
       } catch {
@@ -610,13 +620,6 @@ export class VisitsService implements OnModuleInit {
       return this.toPublic(visit, actorId);
     }
 
-    visit.status = 'owner_confirmed';
-    if (this.db.isConnected) {
-      await this.db.query(
-        `UPDATE visit_requests SET status = $2, owner_responded_at = $3 WHERE id = $1`,
-        [visit.id, visit.status, nowIso],
-      );
-    }
     if (visit.mode === 'instant_captain' || visit.mode === 'scheduled_captain') {
       await this.dispatchNextCaptain(visit);
     }
@@ -742,33 +745,54 @@ export class VisitsService implements OnModuleInit {
     }
 
     const nowIso = new Date().toISOString();
-    d.respondedAt = nowIso;
 
     if (accept) {
-      d.status = 'accepted';
-      visit.assignedCaptainId = d.captainId;
-      visit.status = 'captain_dispatched';
-      visit.updatedAt = nowIso;
       if (this.db.isConnected) {
-        await this.db.withTransaction(async (client) => {
-          await client.query(
-            `UPDATE dispatch_assignments SET status = 'accepted', responded_at = $2 WHERE id = $1`,
+        const claimed = await this.db.withTransaction(async (client) => {
+          const dUpd = await client.query<{ id: string }>(
+            `UPDATE dispatch_assignments
+             SET status = 'accepted', responded_at = $2
+             WHERE id = $1 AND status = 'offered'
+             RETURNING id`,
             [d.id, nowIso],
           );
+          if (dUpd.rowCount === 0) return false;
           await client.query(
             `UPDATE visit_requests SET status = 'captain_dispatched' WHERE id = $1`,
             [visit.id],
           );
+          return true;
         });
+        if (!claimed) {
+          throw new BadRequestException({
+            code: 'DISPATCH_ALREADY_HANDLED',
+            message: 'Offer already responded',
+          });
+        }
       }
+      d.respondedAt = nowIso;
+      d.status = 'accepted';
+      visit.assignedCaptainId = d.captainId;
+      visit.status = 'captain_dispatched';
+      visit.updatedAt = nowIso;
     } else {
-      d.status = 'rejected';
       if (this.db.isConnected) {
-        await this.db.query(
-          `UPDATE dispatch_assignments SET status = 'rejected', responded_at = $2 WHERE id = $1`,
+        const declined = await this.db.query<{ id: string }>(
+          `UPDATE dispatch_assignments
+           SET status = 'rejected', responded_at = $2
+           WHERE id = $1 AND status = 'offered'
+           RETURNING id`,
           [d.id, nowIso],
         );
+        if (declined.rowCount === 0) {
+          throw new BadRequestException({
+            code: 'DISPATCH_ALREADY_HANDLED',
+            message: 'Offer already responded',
+          });
+        }
       }
+      d.respondedAt = nowIso;
+      d.status = 'rejected';
       await this.dispatchNextCaptain(visit);
     }
 
@@ -958,6 +982,12 @@ export class VisitsService implements OnModuleInit {
   async complete(visitId: string, actorId: string, input: CompleteVisitRequest, isAdmin = false): Promise<VisitSummary> {
     const visit = this.getInternal(visitId);
     this.assertVisitParticipant(visit, actorId, isAdmin);
+    if (!isAdmin && actorId !== visit.seekerId) {
+      throw new ForbiddenException({
+        code: 'COMPLETE_FORBIDDEN',
+        message: 'Only the visitor (seeker) or an admin can complete and rate the visit.',
+      });
+    }
     if (visit.status !== 'checked_in') {
       throw new BadRequestException({ code: 'INVALID_STATE', message: 'Check in with OTP first.' });
     }

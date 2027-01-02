@@ -268,8 +268,8 @@ export function ListingActions({
           setModalOpen(true);
         }}
       >
-        {instantVisitReady ? <Zap className="h-4 w-4 text-amber-300" /> : <Calendar className="h-4 w-4" />}
-        {instantVisitReady ? 'Visit Now (Instant)' : 'Schedule Visit'}
+        <Calendar className="h-4 w-4" />
+        Book Property Visit
       </Button>
 
       <div className="grid grid-cols-3 gap-2">
@@ -384,23 +384,21 @@ export function ListingActions({
               })}
             </div>
 
-            {mode !== 'instant_captain' && (
-              <div>
-                <label htmlFor="visit-preferred-slot" className="mb-1 block text-xs font-semibold text-slate-700">Preferred Slot</label>
-                <input
-                  id="visit-preferred-slot"
-                  type="datetime-local"
-                  min={(() => {
-                    const now = new Date();
-                    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-                    return local.toISOString().slice(0, 16);
-                  })()}
-                  value={scheduledSlot}
-                  onChange={(e) => setScheduledSlot(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]"
-                />
-              </div>
-            )}
+            <div>
+              <label htmlFor="visit-preferred-slot" className="mb-1 block text-xs font-semibold text-slate-700">Preferred Slot</label>
+              <input
+                id="visit-preferred-slot"
+                type="datetime-local"
+                min={(() => {
+                  const now = new Date();
+                  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+                  return local.toISOString().slice(0, 16);
+                })()}
+                value={scheduledSlot}
+                onChange={(e) => setScheduledSlot(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#312e81]"
+              />
+            </div>
 
             {modalMsg && (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">

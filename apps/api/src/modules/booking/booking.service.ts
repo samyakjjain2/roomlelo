@@ -734,19 +734,39 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (!offer.agreement) {
       throw new BadRequestException({ code: 'AGREEMENT_MISSING', message: 'Initialize agreement first.' });
     }
-    const nextSeeker = party === 'seeker' ? true : offer.agreement.seekerSigned;
-    const nextLandlord = party === 'landlord' ? true : offer.agreement.landlordSigned;
-    const nextStatus: AgreementSummary['status'] =
+    let nextSeeker = party === 'seeker' ? true : offer.agreement.seekerSigned;
+    let nextLandlord = party === 'landlord' ? true : offer.agreement.landlordSigned;
+    let nextStatus: AgreementSummary['status'] =
       nextSeeker && nextLandlord ? 'completed' : 'partially_signed';
-    const signedAt = nextStatus === 'completed' ? new Date().toISOString() : null;
+    let signedAt: string | null = nextStatus === 'completed' ? new Date().toISOString() : null;
 
     if (this.db.isConnected) {
-      await this.db.query(
-        `UPDATE agreements
-         SET seeker_signed = $2, landlord_signed = $3, status = $4, signed_at = $5
-         WHERE offer_id = $1`,
-        [offer.id, nextSeeker, nextLandlord, nextStatus, signedAt],
-      );
+      const updated = await this.db.withTransaction(async (client) => {
+        const cur = await client.query<{ seeker_signed: boolean; landlord_signed: boolean }>(
+          `SELECT seeker_signed, landlord_signed FROM agreements WHERE offer_id = $1 FOR UPDATE`,
+          [offer.id],
+        );
+        const row = cur.rows[0];
+        if (!row) return null;
+        const sSigned = party === 'seeker' ? true : Boolean(row.seeker_signed);
+        const lSigned = party === 'landlord' ? true : Boolean(row.landlord_signed);
+        const status: AgreementSummary['status'] =
+          sSigned && lSigned ? 'completed' : 'partially_signed';
+        const sAt = status === 'completed' ? new Date().toISOString() : null;
+        await client.query(
+          `UPDATE agreements
+           SET seeker_signed = $2, landlord_signed = $3, status = $4, signed_at = $5
+           WHERE offer_id = $1`,
+          [offer.id, sSigned, lSigned, status, sAt],
+        );
+        return { sSigned, lSigned, status, sAt };
+      });
+      if (updated) {
+        nextSeeker = updated.sSigned;
+        nextLandlord = updated.lSigned;
+        nextStatus = updated.status;
+        signedAt = updated.sAt;
+      }
     }
 
     offer.agreement.seekerSigned = nextSeeker;
