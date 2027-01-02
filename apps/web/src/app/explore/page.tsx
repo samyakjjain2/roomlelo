@@ -994,7 +994,7 @@ function ExploreContent() {
             </div>
 
             <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span>H3 Cell: <code className="font-mono">{previewItem.h3Res9}</code></span>
+              <span>Locality: {previewItem.locality}</span>
               <span>Owner SLA: {previewItem.ownerSlaPct}%</span>
             </div>
 

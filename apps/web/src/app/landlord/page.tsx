@@ -447,9 +447,6 @@ export default function LandlordDashboardPage() {
                                 Verified
                               </Badge>
                             )}
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                              H3:{item.h3Res9.slice(0, 7)}
-                            </span>
                           </div>
                           <h3 className="font-display text-sm font-bold text-slate-900">
                             {item.title}

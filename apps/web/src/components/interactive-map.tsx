@@ -426,7 +426,7 @@ function CartoRasterFallbackMap({
       <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
         <div className="rounded-full border border-slate-200 bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur">
           {mode === 'clusters'
-            ? `H3 Clusters · Zoom ${zoom} (click cluster or zoom in)`
+            ? `Area Clusters · Zoom ${zoom} (click cluster or zoom in)`
             : `Price Pins · Zoom ${zoom}`}
         </div>
       </div>

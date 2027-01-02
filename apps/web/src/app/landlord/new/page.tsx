@@ -222,15 +222,19 @@ export default function NewListingWizardPage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
           <Link
             href="/landlord"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-slate-600 hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" />
-            Landlord Portal
+            <span className="hidden sm:inline">Landlord Portal</span>
+            <span className="sm:hidden">Back</span>
           </Link>
-          <span className="font-display text-sm font-bold text-slate-900">
-            60-Sec Room / Flat Wizard
+          <span className="truncate font-display text-sm font-bold text-slate-900">
+            <span className="hidden sm:inline">60-Sec Room / Flat Wizard</span>
+            <span className="sm:hidden">List Property</span>
           </span>
-          <Badge tone="live">Step {step + 1} / {STEPS.length}</Badge>
+          <Badge tone="live" className="shrink-0 whitespace-nowrap">
+            Step {step + 1}/{STEPS.length}
+          </Badge>
         </div>
         <div className="mx-auto flex max-w-4xl gap-1 px-4 pb-3">
           {STEPS.map((label, idx) => (
@@ -329,16 +333,16 @@ export default function NewListingWizardPage() {
                   <input
                     value={addressLine1}
                     onChange={(e) => setAddressLine1(e.target.value)}
-                    placeholder="e.g. 14, 80ft Road, near BDA Complex"
+                    placeholder="e.g. 42, Scheme 54, near C21 Mall"
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                   />
                 </div>
-                <div className="flex flex-wrap gap-3 text-xs">
-                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5">
                     <input type="checkbox" checked={hasLift} onChange={(e) => setHasLift(e.target.checked)} className="accent-indigo-700" />
                     Lift Available
                   </label>
-                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
+                  <label className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5">
                     <input type="checkbox" checked={isGated} onChange={(e) => setIsGated(e.target.checked)} className="accent-indigo-700" />
                     Gated Security
                   </label>
@@ -694,16 +698,22 @@ export default function NewListingWizardPage() {
             )}
 
             {/* Nav Buttons */}
-            <div className="flex justify-between border-t border-slate-100 pt-4">
-              <Button
-                variant="secondary"
-                disabled={step === 0}
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
-              >
-                Back
-              </Button>
+            <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
+              {step > 0 && (
+                <Button
+                  variant="secondary"
+                  className="px-5"
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
+                >
+                  Back
+                </Button>
+              )}
               {step < STEPS.length - 1 && (
-                <Button variant="primary" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>
+                <Button
+                  variant="primary"
+                  className="flex-1 sm:ml-auto sm:flex-none sm:px-6"
+                  onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+                >
                   Next: {STEPS[step + 1]}
                 </Button>
               )}
