@@ -9,6 +9,7 @@ import {
   Clock,
   Home,
   MapPin,
+  MessageSquare,
   PauseCircle,
   Plus,
   RefreshCw,
@@ -240,6 +241,13 @@ export default function LandlordDashboardPage() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link
+              href="/inbox"
+              className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden sm:inline-flex' })}
+            >
+              <MessageSquare className="h-4 w-4" />
+              Inbox
+            </Link>
+            <Link
               href="/account"
               className={buttonClasses({ size: 'sm', variant: 'ghost', className: 'hidden sm:inline-flex' })}
             >
@@ -454,6 +462,15 @@ export default function LandlordDashboardPage() {
                                 Verified
                               </Badge>
                             )}
+                            {(() => {
+                              const vCount = incomingVisits.filter((v) => v.listingId === item.id).length;
+                              if (vCount === 0) return null;
+                              return (
+                                <Badge tone="neutral">
+                                  {vCount} {vCount === 1 ? 'visit' : 'visits'}
+                                </Badge>
+                              );
+                            })()}
                           </div>
                           <h3 className="font-display text-sm font-bold text-slate-900">
                             {item.title}
@@ -556,6 +573,18 @@ export default function LandlordDashboardPage() {
                               Mark Rented
                             </Button>
                           )}
+                          <Link
+                            href={`/listings/${item.slug}`}
+                            className={buttonClasses({ size: 'sm', variant: 'ghost' })}
+                          >
+                            Preview
+                          </Link>
+                          <Link
+                            href={`/tools/rent-agreement?property=${encodeURIComponent(item.propertyName)}&rent=${Math.round(item.rentMonthlyPaise / 100)}`}
+                            className={buttonClasses({ size: 'sm', variant: 'ghost' })}
+                          >
+                            Agreement
+                          </Link>
                         </div>
                       </div>
                     </div>
