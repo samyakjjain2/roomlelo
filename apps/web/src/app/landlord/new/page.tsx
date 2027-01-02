@@ -309,21 +309,29 @@ export default function NewListingWizardPage() {
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                       Property Type
                     </label>
-                    <select
-                      value={propertyType}
-                      onChange={(e) => setPropertyType(e.target.value as PropertyType)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-700"
-                    >
-                      <option value="apartment_society">Apartment Society</option>
-                      <option value="standalone_building">Standalone Building</option>
-                      <option value="independent_house">Independent House</option>
-                      <option value="builder_floor">Builder Floor</option>
-                      <option value="villa">Villa</option>
-                    </select>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { key: 'apartment_society', label: 'Apartment Society' },
+                          { key: 'standalone_building', label: 'Standalone Building' },
+                          { key: 'independent_house', label: 'Independent House' },
+                          { key: 'builder_floor', label: 'Builder Floor' },
+                          { key: 'villa', label: 'Villa' },
+                        ] as const
+                      ).map((opt) => (
+                        <Chip
+                          key={opt.key}
+                          active={propertyType === opt.key}
+                          onClick={() => setPropertyType(opt.key)}
+                        >
+                          {opt.label}
+                        </Chip>
+                      ))}
+                    </div>
                   </div>
                 </div>
                 <div>
