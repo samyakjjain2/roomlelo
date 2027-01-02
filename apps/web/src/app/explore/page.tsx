@@ -252,8 +252,11 @@ function ExploreContent() {
     };
   }, [query]);
 
+  const latestSelectedPinRef = useRef<string | null>(null);
+
   const handleSelectPin = useCallback(
     (id: string) => {
+      latestSelectedPinRef.current = id;
       setSelectedId(id);
       const el = cardRefs.current[id];
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -266,7 +269,9 @@ function ExploreContent() {
       void fetch(`${API_BASE}/api/v1/listings/${encodeURIComponent(id)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((item: ListingSummary | null) => {
-          if (item && item.id === id) setPreviewItem(item);
+          if (item && item.id === id && latestSelectedPinRef.current === id) {
+            setPreviewItem(item);
+          }
         })
         .catch(() => undefined);
     },

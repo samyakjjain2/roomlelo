@@ -776,9 +776,8 @@ export class AuthStore implements OnModuleInit, OnModuleDestroy {
         `UPDATE users
             SET full_name = 'Deleted User',
                 phone_e164 = NULL,
-                email = NULL,
-                google_sub = NULL,
-                is_phone_verified = false
+                email = CONCAT('deleted+', id::text, '@deleted.kamralelo.invalid'),
+                updated_at = NOW()
           WHERE id = $1`,
         [userId],
       );

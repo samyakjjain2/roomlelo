@@ -384,7 +384,10 @@ export class AuthService {
   }
 
   private assertAccountActive(user: { fullName: string | null; email: string | null; phoneE164: string | null }): void {
-    if (user.fullName === 'Deleted User' && !user.email && !user.phoneE164) {
+    if (
+      user.fullName === 'Deleted User' &&
+      ((!user.email && !user.phoneE164) || Boolean(user.email?.endsWith('@deleted.kamralelo.invalid')))
+    ) {
       throw new UnauthorizedException({
         code: 'ACCOUNT_DELETED',
         message: 'This account has been deleted and can no longer sign in.',
@@ -428,6 +431,7 @@ export class AuthService {
         message: 'Account no longer exists',
       });
     }
+    this.assertAccountActive(user);
 
     // Atomic rotate: only one concurrent refresh wins; loser triggers family revocation
     const revokedNow = await this.store.revokeRefreshToken(tokenHash);

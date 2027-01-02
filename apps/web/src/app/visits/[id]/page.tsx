@@ -149,7 +149,7 @@ export default function LiveVisitTrackerPage({
       if (reconnectTimer) clearTimeout(reconnectTimer);
       es?.close();
     };
-  }, [apiFetch, fetchVisit, id, ready, router, user]);
+  }, [apiFetch, fetchVisit, id, ready, router, user?.id]);
 
   async function runAction(path: string, body?: object, note?: string) {
     setBusy(true);

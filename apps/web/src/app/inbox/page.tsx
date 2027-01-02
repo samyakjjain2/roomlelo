@@ -105,9 +105,12 @@ function InboxContent() {
     void loadThreads();
   }, [loadThreads, ready, router, user]);
 
+  const userId = user?.id ?? null;
+
   useEffect(() => {
     activeThreadIdRef.current = activeThreadId;
-    if (!activeThreadId || !user) return;
+    if (!activeThreadId || !userId) return;
+    setActiveThread(null);
     setMessages([]);
     void loadMessages(activeThreadId);
 
@@ -164,7 +167,7 @@ function InboxContent() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       es?.close();
     };
-  }, [activeThreadId, apiFetch, loadMessages, user]);
+  }, [activeThreadId, apiFetch, loadMessages, userId]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
