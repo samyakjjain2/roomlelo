@@ -573,7 +573,7 @@ export default function HomePage() {
                             p.set('q', s.name);
                             if (bhk !== 'all') p.set('bhk', bhk);
                             if (maxRent) p.set('maxRent', String(maxRent));
-                            if (instantOnly) p.set('instantOnly', 'true');
+                            if (instantOnly) p.set('instantVisitOnly', 'true');
                             router.push(`/explore?${p.toString()}`);
                           }}
                           className="flex w-full items-center justify-between px-4 py-2 text-left text-xs hover:bg-[#eef2ff]"

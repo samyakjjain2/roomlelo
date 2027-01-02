@@ -110,7 +110,6 @@ export class VisitsService implements OnModuleInit {
     for (const d of this.dispatches.values()) {
       if (d.status !== 'offered' || !d.expiresAt) continue;
       if (new Date(d.expiresAt).getTime() > nowMs) continue;
-      d.status = 'expired';
       let wonExpiry = true;
       if (this.db.isConnected) {
         const expRes = await this.db.query(
@@ -120,6 +119,7 @@ export class VisitsService implements OnModuleInit {
         wonExpiry = Boolean(expRes.rowCount && expRes.rowCount > 0);
       }
       if (wonExpiry) {
+        d.status = 'expired';
         const visit = this.visits.get(d.visitRequestId);
         if (visit && visit.status === 'owner_confirmed') {
           visit.activeDispatchId = null;
@@ -804,7 +804,12 @@ export class VisitsService implements OnModuleInit {
             `UPDATE visit_requests SET status = 'captain_dispatched' WHERE id = $1 AND status = 'owner_confirmed'`,
             [visit.id],
           );
-          if (vUpd.rowCount === 0) return false;
+          if (vUpd.rowCount === 0) {
+            throw new BadRequestException({
+              code: 'VISIT_NOT_READY',
+              message: 'Visit is no longer awaiting captain dispatch.',
+            });
+          }
           return true;
         });
         if (!claimed) {

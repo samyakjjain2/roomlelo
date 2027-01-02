@@ -44,7 +44,15 @@ async function main() {
   const client = new pg.Client({
     connectionString: normalizedUrl,
     connectionTimeoutMillis: 10000,
-    ...(useSsl ? { ssl: { rejectUnauthorized: process.env.NODE_ENV === 'production' } } : {}),
+    ...(useSsl
+      ? {
+          ssl: {
+            rejectUnauthorized:
+              process.env.NODE_ENV === 'production' ||
+              /sslmode=verify-(?:full|ca)\b/i.test(normalizedUrl),
+          },
+        }
+      : {}),
   });
 
   console.log(`Connecting to Neon/PostgreSQL (${normalizedUrl.replace(/:[^:@]+@/, ':***@')}) ...`);

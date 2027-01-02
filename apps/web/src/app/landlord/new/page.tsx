@@ -182,7 +182,7 @@ export default function NewListingWizardPage() {
           bhkType,
           furnishing,
           floorNumber,
-          carpetAreaSqft,
+          carpetAreaSqft: carpetAreaSqft > 0 ? carpetAreaSqft : undefined,
           parking2w,
           parking4w,
           appliances,
@@ -454,7 +454,14 @@ export default function NewListingWizardPage() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">Area (sq.ft)</label>
-                    <input type="number" value={carpetAreaSqft} onChange={(e) => setCarpetAreaSqft(Number(e.target.value))} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="Optional"
+                      value={carpetAreaSqft || ''}
+                      onChange={(e) => setCarpetAreaSqft(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums"
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">Parking (2W / 4W)</label>

@@ -506,12 +506,12 @@ CREATE TABLE offers (
 
   agreed_rent_paise     BIGINT NOT NULL CHECK (agreed_rent_paise > 0),
   agreed_deposit_paise  BIGINT NOT NULL CHECK (agreed_deposit_paise >= 0),
-  agreed_maint_paise    BIGINT NOT NULL DEFAULT 0,
+  agreed_maint_paise    BIGINT NOT NULL DEFAULT 0 CHECK (agreed_maint_paise >= 0),
   token_paise           BIGINT NOT NULL CHECK (token_paise > 0),
   platform_fee_paise    BIGINT NOT NULL CHECK (platform_fee_paise >= 0),
   gst_paise             BIGINT NOT NULL CHECK (gst_paise >= 0), -- 18% GST on platform fee
   move_in_date          DATE NOT NULL,
-  lock_in_months        SMALLINT NOT NULL DEFAULT 0,
+  lock_in_months        SMALLINT NOT NULL DEFAULT 0 CHECK (lock_in_months BETWEEN 0 AND 36),
 
   status                offer_status_t NOT NULL DEFAULT 'draft',
   hold_expires_at       TIMESTAMPTZ,
@@ -524,6 +524,9 @@ CREATE TABLE offers (
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_offers_listing_status ON offers (listing_id, status);
+CREATE UNIQUE INDEX uq_active_escrow_offer
+  ON offers (listing_id)
+  WHERE status IN ('token_paid_escrow', 'kyc_and_esign', 'move_in_verified');
 CREATE INDEX idx_offers_seeker ON offers (seeker_id, created_at DESC);
 CREATE INDEX idx_offers_landlord ON offers (landlord_id, created_at DESC);
 
@@ -606,6 +609,7 @@ CREATE TABLE chat_threads (
   seeker_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   landlord_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (seeker_id <> landlord_id),
   UNIQUE (listing_id, seeker_id)
 );
 

@@ -88,6 +88,21 @@ function ExploreContent() {
   const [nonVegAllowed, setNonVegAllowed] = useState(false);
   const [lowDepositOnly, setLowDepositOnly] = useState(false);
   const [confirmedWithinHours, setConfirmedWithinHours] = useState<string>('');
+
+  const spKey = sp.toString();
+  useEffect(() => {
+    const p = new URLSearchParams(spKey);
+    const nextQ = p.get('q') ?? '';
+    const nextBhk = p.get('bhk') ?? '';
+    const nextMaxRaw = p.get('maxRent');
+    const nextMax = nextMaxRaw ? Number(nextMaxRaw) : NaN;
+    setQuery(nextQ);
+    setBhk(VALID_BHK.has(nextBhk) ? (nextBhk as BhkType) : 'all');
+    setMaxRent(
+      Number.isFinite(nextMax) && nextMax > 0 ? Math.min(60000, Math.round(nextMax)) : 60000,
+    );
+    setInstantVisitOnly(p.get('instantVisitOnly') === 'true');
+  }, [spKey]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [sort, setSort] = useState<SearchSort>('recommended');
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
